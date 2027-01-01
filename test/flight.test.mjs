@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { sceneOf, dice, KIND } from "../src/scene.js";
 import { columnsOf } from "../src/rays.js";
-import { cameraOf, tracer, sheets } from "../src/trace.js";
+import { cameraOf, tracer, sheets, joined } from "../src/trace.js";
 import { bake } from "../src/clouds.js";
 import { windowFor, windowOf, flightTo, inRoom, indoorsAt, onScreen, tour } from "../src/flight.js";
 import { roomsWith, WIDE, HIGH } from "../src/room.js";
@@ -150,7 +150,7 @@ test("nobody changes places while the eye comes through the glass", () => {
       const s = sheets(wide, high),
         { row } = tracer({ ...scene, columns }, camera, noise, { home: small, target: goal.id, indoors });
       for (let y = 0; y < high; y++) row(y, 1, s);
-      return s.sharp;
+      return joined(s); // with the light that falls on the glass and what it mirrors, or a veil could vanish in one step
     },
     apart = (a, b) => {
       let off = 0,
@@ -164,7 +164,7 @@ test("nobody changes places while the eye comes through the glass", () => {
   // the last picture of the city and the first one of the room are the same, if they are taken from the same place
   const here = way.moment(t),
     jump = apart(shot(here, null), shot(here, indoorsAt(goal, here.eye)));
-  assert.ok(jump < 0.05, `${(100 * jump).toFixed(1)}% is different`);
+  assert.ok(jump < 0.01, `${(100 * jump).toFixed(1)}% is different`);
   // and on the way through there is never one that fits to neither side: a ray that starts too close to the glass would miss it
   let was = null;
   for (let k = -2; k <= 12; k++) {

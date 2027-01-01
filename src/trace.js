@@ -252,7 +252,7 @@ export function tracer(scene, camera, noise, { home = camera, indoors = null, ta
     const mid = -(ox * dx + oy * dy + (oz - 20) * dz),
       off = (ox + dx * mid) ** 2 + (oy + dy * mid) ** 2 + (oz + dz * mid - 20) ** 2,
       end = min(one.t, mid + 150),
-      part = 0.5 + 0.5 * Math.tanh((end - mid) / 42),
+      part = max(0, 0.5 * (Math.tanh((end - mid) / 42) + Math.tanh(mid / 42))), // only what lies in front of the eye
       air = 0.05 * exp(-off / 4600) * part;
     if (air > 0.0006) {
       const at = min(one.t, mid),
