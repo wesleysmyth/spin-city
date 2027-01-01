@@ -36,7 +36,7 @@ function shape(sides) {
 
 export function cityOn(canvas) {
   const gl = canvas.getContext("webgl2", { antialias: false, alpha: false, powerPreference: "high-performance", preserveDrawingBuffer: false });
-  if (!gl || !gl.getExtension("EXT_color_buffer_float")) throw new NoGraphics("This browser shows no WebGL 2.");
+  if (!gl || !["EXT_color_buffer_float", "EXT_color_buffer_half_float"].filter((name) => gl.getExtension(name)).length) throw new NoGraphics("This browser shows no WebGL 2."); // light is kept in 16 bits, so either of the two will do: some phones have only the second
   gl.getExtension("OES_texture_float_linear");
 
   const made = (kind, text) => { const s = gl.createShader(kind); gl.shaderSource(s, text); gl.compileShader(s); return s; };

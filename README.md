@@ -6,7 +6,7 @@
   <img alt="A flight from a whole city above the clouds to one of its windows. Somebody waves. The screen behind them shows the whole city, the flight goes on into that screen, and everything begins again" src="docs/endless.webp" width="100%">
 </a>
 
-That flight has no cut and no end. Nothing in it is a model, a texture or a photograph: the towers, the people, the cats, the clouds and the planet are all worked out by plain JavaScript, without any packages. What stands where, and who lives there, follows from two things only: a name on GitHub, and its public calendar of contributions.
+That flight has no cut and no end. Nothing in it is a ready-made model, a picture file or a photograph: the towers, the people, the cats, the clouds and the planet are all worked out by plain JavaScript, without any packages. What stands where, and who lives there, follows from two things only: a name on GitHub, and its public calendar of contributions.
 
 **[Build yours in the browser.](https://wesleysmyth.github.io/spin-city/)** Type a GitHub name, that is all. No login. Then press *Dive without end*.
 

@@ -137,6 +137,11 @@ async function keep() {
   const url = URL.createObjectURL(await sheet.convertToBlob({ type: "image/png" })), a = document.createElement("a"); a.href = url; a.download = `spin-city-${scene.login}${year ? "-" + year : ""}.png`; a.click(); setTimeout(() => URL.revokeObjectURL(url), 30000);
 }
 
+// A flight needs no finger, and a phone that isn't touched goes dark. So the screen is asked to stay on, but only while something flies
+let awake = null;
+function watch(on) { if (on === Boolean(awake)) return; if (on) awake = (navigator.wakeLock?.request("screen") ?? Promise.resolve()).catch(() => null); else { awake.then((lock) => lock?.release()); awake = null; } }
+document.addEventListener("visibilitychange", () => { if (document.hidden) watch(false); }); // the browser lets go of it then, and the next picture asks again
+
 function fit() { const w = max(1, Math.round(innerWidth * scale)), h = max(1, Math.round(innerHeight * scale)); if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; } }
 function turn(now) {
   requestAnimationFrame(turn); const long = min(0.1, (now - last) / 1000 || 0.016); if (document.hidden) { last = now; return; } last = now; clock += calm ? 0 : long;
@@ -144,7 +149,7 @@ function turn(now) {
   if (next && fall) stop(); if (next && dim <= 0.02) { city.build(next); city.year = next; labels(city.scene); next = null; aim = 1; if (eye.far < 90) { Object.assign(eye, HERO); Object.assign(want, HERO); } dive = null; document.body.classList.remove("diving"); $("tip").hidden = true; document.body.classList.add("ready"); if (falls) { falls = false; plunge(); } } dim += clamp(aim - dim, -long * 2.4, long * 1.1); if (!city.scene) return;
   if (fall) falling(long); else if (dive) { dive.time += long; if (dive.time > LONG) { dive.time = LONG; view = viewOf(canvas.width / canvas.height); arrive(); } }
   else if (flight >= 0) { flight += long; if (flight > 48) { fly(-1); Object.assign(eye, HERO); Object.assign(want, HERO); idle = 0; } } else { intro = min(1, intro + long / 6.5); idle += long; if (!calm && idle > 4 && intro >= 1 && want.far > 120) want.turn += long * 1.5 * min(1, (idle - 4) / 3); const k = 1 - exp(-long * 7); for (const key of ["turn", "up", "far", "x", "y", "aim"]) eye[key] += (want[key] - eye[key]) * k; }
-  scale = pace.next(scale, long * 1000, min(devicePixelRatio || 1, 2), Boolean(fall));
+  watch(Boolean(fall) || flight >= 0); scale = pace.next(scale, long * 1000, min(devicePixelRatio || 1, 2), Boolean(fall));
   fit(); view = viewOf(canvas.width / canvas.height); city.show(view, { time: clock, picked, dim: dim * dim, samples: scale > 1.5 ? 2 : 4, steps: scale < 0.8 ? 56 : 84 }); if (fall?.fresh) { city.remember(); fall.fresh = false; }
 }
 
