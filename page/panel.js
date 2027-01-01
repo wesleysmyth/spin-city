@@ -14,7 +14,7 @@ export const open = () => $("profile").open;
 // login: the name that the visitor typed. Whoever came by a link looks at somebody else's city, so for them the field stays empty
 export function show(login) { $("profile").showModal(); if (login && login !== $("mine").value) { $("mine").value = login; fill(login); } (login ? $("title") : $("mine")).focus(); } // with a name there is nothing to type, and a phone would put its keyboard over the steps
 
-$("whose").addEventListener("submit", (e) => { e.preventDefault(); const name = nameOf($("mine").value); if (name) fill(name); });
+$("whose").addEventListener("submit", (e) => { e.preventDefault(); const name = nameOf($("mine").value); if (name) { $("mine").blur(); fill(name); } }); // or the keyboard of a phone would lie on the steps
 $("shut").onclick = () => $("profile").close();
 $("profile").addEventListener("click", (e) => { if (e.target === $("profile")) $("profile").close(); }); // next to the panel
 $("copy").onclick = async () => {
