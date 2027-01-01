@@ -24,6 +24,18 @@ The same city, 20 times closer. This tower is November 30.
 
 70 times closer. One window, one contribution.
 
+![A desk behind the glass. On the screen is the whole city, behind it a bookcase: one can read PLAN B, NOT A BUG, MERGE and eight volumes of P VS NP on the backs of the books](docs/closer-4.jpg)
+
+300 times closer, and through the glass. You can read the books, and no two shelves are alike.
+
+## A quiet year is a forest
+
+| 60 contributions | 350 | 1,400 |
+|---|---|---|
+| [![A terraced hill of trees with a few small towers](docs/year-60.jpg)](docs/year-60.jpg) | [![Trees, and a dozen towers between them](docs/year-350.jpg)](docs/year-350.jpg) | [![A small town on one side, woods on the other](docs/year-1400.jpg)](docs/year-1400.jpg) |
+
+Every day off is a park. The fewer windows there are, the larger they are. (These three years are made up.)
+
 ## Put it on your profile
 
 **1.** In the repository that has your own name (`YOU/YOU`), add the file `.github/workflows/city.yml`:
@@ -87,7 +99,7 @@ Plain JavaScript without any packages or build step. The page, the Action and th
 - `scene.js` is the plan: which tower stands where, and which of its windows are lit. `details.js` and `walls.js` add everything that one finds only from near. For a busy year that makes some 60,000 pieces, and every one of them is a simple upright shape: four sides, eight, or round.
 - `rays.js`, `trace.js` and `surface.js` are a ray tracer. For the still it sends two rays through every pixel, looks for the pixels that differ from their neighbours, and sends ten more through those.
 - `room.js` is the room behind a window. Nothing about it is stored: who is at home, what hangs on the wall and what is on the screen follows from the number of the window. So there can be forty thousand of them.
-- `facade.js` is the wall around it: frames with their screws, rivets, vents, pipes, the number of the room, and the light that falls out of it. It is written down once, in words that both a processor and a graphics card understand.
+- `facade.js` is the wall around it: frames with their screws, rivets, vents, pipes, the number of the room, and the light that falls out of it. It is written down once, in words that both a processor and a graphics card understand. So is `shelf.js`, the books: their bindings, the paper one sees from above, and the titles.
 - `clouds.js` and `sky.js` make the weather and the planet, `finish.js` the traffic, the glow and the colours, and `jpeg.js` the file.
 - `flight.js` is the flight without an end. It picks the window, and whoever lives there gets up and waves. Somewhere in the picture is a window, behind it a screen, and on the screen the picture, with the window in it. There is exactly one point that lies at the same place in all of them. The camera flies to that point.
 - `page/` has the same city once more for graphics cards, in real time.
