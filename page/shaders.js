@@ -2,7 +2,7 @@
 import { KIND, TAU, STEP, IN, OUT, EDGE, CORE, CLOUDS, HUES } from "../src/scene.js";
 import { NEAR, HIGH, WIDE, BOTTOM } from "../src/clouds.js";
 import { SIGNS } from "../src/details.js";
-import { facade, beam } from "../src/facade.js";
+import { facade, beam, gable } from "../src/facade.js";
 import { room } from "./room.js";
 const f = (v) => (Number.isInteger(v) ? v + ".0" : String(v));
 const head = `#version 300 es
@@ -110,7 +110,8 @@ void outside(float x, float y, float wide, int id, int shaft, int column, int st
   amber = 0.0;
   ${facade}
 }
-void strip(float e, float along, float wide, float tone, int id, float size) { ${beam} }`
+void strip(float e, float along, float wide, float tone, int id, float size) { ${beam} }
+void blank(float x, float y, float wide, int id, float size, float now) { ${gable} }`
     : ""
 }
 void tower(float u, float v, vec2 dd) {
@@ -125,7 +126,21 @@ void tower(float u, float v, vec2 dd) {
     return;
   }
   float n = vGrid.y, rows = vGrid.x; base = 0.03; mirror = 0.1; rough = 0.08;
-  if (n < 0.5) { base = 0.1; mirror = 0.22; rough = 0.12; return; }
+  if (n < 0.5) {
+    base = 0.1; mirror = 0.22; rough = 0.12;
+${
+  rooms
+    ? `    float high = 2.0 * vBox.z * 0.975 / rows, half_ = (vForm.w < 1.0 ? TAU * 0.5 * vBox.x : vFace.z * length(vec2(vFace.y, vFace.x) * vBox.xy)) * vForm.z / high, size = max(dd.y * 0.5 * rows / 0.975, dd.x * half_), near_ = clamp((0.035 - size) / 0.02, 0.0, 1.0); // as in src/surface.js
+    if (near_ > 0.0) {
+      blank((1.0 - u) * half_, (v / 0.975 + 1.0) * 0.5 * rows, 2.0 * half_, int(vGrid.z + 0.5), size, uTime);
+      base = mix(0.1, base, near_);
+      mirror = mix(0.22, mirror, near_);
+      light = near_ * (spill * hue + amber * vec3(1.0, 0.66, 0.34));
+    }
+`
+    : ""
+}    return;
+  }
   vec2 cells = vec2(n, rows), p = (vec2(u / 0.96, v / 0.975) + 1.0) * 0.5 * cells, w = min(dd / vec2(0.96, 0.975) * 0.5 * cells, vec2(4.0)), q = fract(p);
   ivec2 c = ivec2(floor(p));
   bool wall = p.x < 0.0 || p.y < 0.0 || c.x >= int(n) || c.y >= int(rows);

@@ -3,7 +3,7 @@ import { KIND, TAU, STEP, IN, RING, OUT, EDGE, hueOf, yearAround } from "./scene
 import { TOP, FOOT } from "./rays.js";
 import { roomsWith } from "./room.js";
 import { lettersOf } from "./shelf.js";
-import { facadeWith, beamWith } from "./facade.js";
+import { facadeWith, beamWith, gableWith } from "./facade.js";
 const { abs, floor, min, max, exp, atan2, hypot, PI, SQRT2, imul } = Math;
 export const chance = (x, y, z) => {
   let h = (imul(x | 0, 374761393) + imul(y | 0, 668265263) + imul(z | 0, 1442695041)) | 0;
@@ -43,6 +43,8 @@ export function surfaceOf(
   const { glyph, digit } = lettersOf(atlas),
     room = roomsWith(chance, picture, target, glyph),
     outside = facadeWith(chance, digit),
+    gable = gableWith(chance, digit),
+    END = { u: 1 }, // of a face
     plain = {},
     beam = beamWith(chance),
     METRE = 0.68; // a storey of most towers, in the measures of the city
@@ -72,11 +74,23 @@ export function surfaceOf(
       return;
     }
     if (!n) {
+      // no windows: the narrow end of a house or a bevelled edge. From afar it only catches the light
       m.base = 0.1;
       m.mirror = 0.22;
       m.rough = 0.12;
+      const ch = (2 * HZ[q] * 0.975) / rows,
+        size = pixel / ch,
+        near = min(1, (0.035 - size) / 0.02);
+      if (!(near > 0)) return;
+      const half = (along(q, f, END) * spot.w) / ch;
+      gable(plain, (1 - spot.u) * half, ((spot.v / 0.975 + 1) / 2) * rows, 2 * half, FIRST[FACES[q] + f], size, now);
+      m.base += (plain.base - m.base) * near;
+      m.mirror += (plain.mirror - m.mirror) * near;
+      m.rough = plain.rough;
+      add(near * plain.spill, r, g, u);
+      add(near * plain.amber, 1, 0.66, 0.34);
       return;
-    } // a bevelled edge that only catches the light
+    }
     const x = ((spot.u / 0.96 + 1) / 2) * n,
       y = ((spot.v / 0.975 + 1) / 2) * rows,
       i = floor(x),
