@@ -1,0 +1,23 @@
+name: Spin City
+description: Your year on GitHub as a ray-traced city above the clouds, for your profile page
+author: wesleysmyth
+branding: { icon: sunset, color: purple }
+inputs:
+  user:
+    description: Whose year. Without it, the owner of this repository
+    default: ${{ github.repository_owner }}
+  year:
+    description: A calendar year such as 2026. Without it, the last 365 days
+    default: ""
+  branch:
+    description: The branch for the two pictures. It holds nothing else and always has one commit
+    default: spin-city
+  width:
+    description: How many pixels wide the still is. A smaller one is ready sooner
+    default: "3840"
+  token:
+    description: Reads the contributions and writes that branch
+    default: ${{ github.token }}
+runs:
+  using: node24
+  main: src/action.js

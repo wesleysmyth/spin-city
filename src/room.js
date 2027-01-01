@@ -1,0 +1,94 @@
+// A room behind a lit window, and in it the one who made this contribution. Nothing is stored: everything follows from the number of the window.
+// The room is measured in heights of its window (about 2.4 m). x runs across, y upwards, z away from the glass. page/shaders.js has the same room for graphics cards.
+const { abs, min, max, hypot, floor, sqrt, sin, exp, PI } = Math;
+export const DEEP = 1.3, SIDE = 0.14, TOP = 1.06, LAMP = [0.9, 0.62]; // the room is a little wider and higher than the glass
+const WOOD = 1, DARK = 2, CLOTH = 3, SKIN = 4, HAIR = 5, SCREEN = 6, BULB = 7, LEAF = 8, CUP = 9, CAT = 10, JEANS = 11;
+
+const box = (x, y, z, a, b, c) => { const p = abs(x) - a, q = abs(y) - b, r = abs(z) - c, u = max(p, 0), v = max(q, 0), w = max(r, 0); return sqrt(u * u + v * v + w * w) + min(max(p, q, r), 0); };
+const limb = (x, y, z, ax, ay, az, bx, by, bz, r) => { const px = x - ax, py = y - ay, pz = z - az, dx = bx - ax, dy = by - ay, dz = bz - az, h = min(1, max(0, (px * dx + py * dy + pz * dz) / (dx * dx + dy * dy + dz * dz))), u = px - dx * h, v = py - dy * h, w = pz - dz * h; return sqrt(u * u + v * v + w * w) - r; };
+const egg = (x, y, z, a, b, c) => { const u = x / a, v = y / b, w = z / c; return (sqrt(u * u + v * v + w * w) - 1) * min(a, b, c); };
+
+export function roomsWith(chance) {
+  let id = 0, like = 1, time = 0, who = 0, sx = 0, sz = 0, ct = 1, st = 0, plant = 0, px = 0, m = 0, best = 9, up = 0, waves = false;
+  const h = (n) => chance(id, n, 77), near = (d, k) => { if (d < best) { best = d; m = k; } };
+  // who = 0 sits at the desk, 1 stands at the window, 2 is a cat
+  function enter(window, wide, now) {
+    id = window; like = wide; time = now; const k = h(5), t = h(6); who = k < 0.84 ? 0 : k < 0.95 ? 1 : 2; waves = h(9) < 0.5;
+    const way = who || like < 0.85 || t < 0.36 ? 0 : t < 0.68 ? 1 : -1; ct = way ? 0 : 1; st = way; // which way the desk stands: to the back, to the right, to the left
+    sx = like * (0.5 + (who ? (h(1) < 0.5 ? -0.16 : 0.16) : way ? 0 : (h(1) - 0.5) * 0.3)) - way * 0.24; sz = who ? 0.72 : way ? 0.52 + 0.16 * h(2) : 0.42; plant = h(7) < 0.5 ? 1 : 0; px = (h(8) < 0.5) === (way > 0) ? 0.02 : like - 0.02; up = sin(now * 7 + id);
+  }
+  function things(x, y, z) {
+    best = 9; const u = (x - sx) * ct - (z - sz) * st, w = (x - sx) * st + (z - sz) * ct, s = abs(u), k = u < 0 ? -1 : 1;
+    // the desk with a screen, a keyboard and a mug, and the chair
+    if (box(u, y - 0.32, w - 0.3, 0.36, 0.34, 0.5) < 0.12) {
+      near(box(u, y - 0.3, w - 0.42, 0.34, 0.012, 0.17), WOOD); near(box(s - 0.32, y - 0.15, w - 0.42, 0.012, 0.15, 0.15), DARK);
+      near(box(u, y - 0.495, w - 0.5, 0.185, 0.108, 0.008) - 0.004, SCREEN); near(box(u, y - 0.35, w - 0.51, 0.02, 0.05, 0.01), DARK); near(box(u, y - 0.316, w - 0.5, 0.07, 0.004, 0.045), DARK); near(box(u, y - 0.317, w - 0.335, 0.1, 0.005, 0.034), CUP);
+      near(max(hypot(u - 0.24, w - 0.36) - 0.019, abs(y - 0.335) - 0.024), CUP);
+      near(box(u, y - 0.2, w, 0.085, 0.014, 0.085) - 0.01, DARK); near(box(u, y - 0.37, w + 0.105, 0.075, 0.1, 0.006) - 0.012, DARK); near(limb(u, y, w, 0, 0.03, 0, 0, 0.2, 0, 0.011), DARK); near(box(u, y - 0.02, w, 0.1, 0.006, 0.012) - 0.004, DARK); near(box(u, y - 0.02, w, 0.012, 0.006, 0.1) - 0.004, DARK);
+    }
+    if (who === 0 && box(u, y - 0.33, w - 0.1, 0.16, 0.36, 0.24) < 0.1) { // somebody types
+      const nod = 0.004 * up, hand = 0.342 + 0.006 * sin(time * 11 + id + k * 1.7);
+      near(egg(u, y - 0.345, w + 0.01, 0.085, 0.145, 0.06), CLOTH); near(limb(s, y, w, 0.05, 0.445, 0, 0.075, 0.435, 0, 0.034), CLOTH); near(limb(u, y, w, 0, 0.46, 0.005, 0, 0.52, 0.015, 0.02), SKIN);
+      near(limb(s, y, w, 0.098, 0.43, 0.005, 0.118, 0.325, 0.09, 0.024), CLOTH); near(limb(s, y, w, 0.118, 0.325, 0.09, 0.05, hand, 0.27, 0.018), h(12) < 0.5 ? SKIN : CLOTH); near(egg(s - 0.045, y - hand, w - 0.3, 0.02, 0.011, 0.03), SKIN);
+      head(u, y - 0.575 - nod, w - 0.022);
+      near(limb(s, y, w, 0.045, 0.235, 0.02, 0.055, 0.235, 0.2, 0.036), JEANS); near(limb(s, y, w, 0.055, 0.235, 0.2, 0.055, 0.04, 0.22, 0.027), JEANS); near(egg(s - 0.055, y - 0.018, w - 0.25, 0.024, 0.018, 0.05), CUP);
+    }
+    if (who === 1) { // somebody looks out, and some of them have seen you
+      const X = x - like * (h(1) < 0.5 ? 0.66 : 0.34), Z = 0.2 - z, S = abs(X), a = waves ? 1 : 0, far = box(X, y - 0.4, Z, 0.2, 0.42, 0.1); if (far < 0.08) {
+        near(limb(S, y, Z, 0.042, 0.36, 0, 0.05, 0.04, 0, 0.036), JEANS); near(egg(S - 0.052, y - 0.018, Z - 0.03, 0.028, 0.018, 0.055), CUP); near(egg(X, y - 0.49, Z, 0.09, 0.165, 0.058), CLOTH); near(limb(S, y, Z, 0.05, 0.595, 0, 0.078, 0.585, 0, 0.033), CLOTH); near(limb(X, y, Z, 0, 0.6, 0, 0, 0.67, 0.005, 0.02), SKIN); head(X, y - 0.73, Z);
+        near(limb(X, y, Z, -0.1, 0.58, 0, -0.125, 0.45, 0.012, 0.025), CLOTH); if (waves) { const sway = 0.035 * sin(time * 6 + id); near(limb(X, y, Z, 0.1, 0.58, 0, 0.165, 0.5, 0.03, 0.025), CLOTH); near(limb(X, y, Z, 0.165, 0.5, 0.03, 0.175 + sway, 0.64, 0.05, 0.019), CLOTH); near(egg(X - 0.177 - sway * 1.3, y - 0.675, Z - 0.052, 0.022, 0.032, 0.011), SKIN); near(limb(X, y, Z, -0.125, 0.45, 0.012, -0.12, 0.34, 0.03, 0.018), SKIN); }
+        else { near(limb(X, y, Z, 0.1, 0.58, 0, 0.13, 0.46, 0.02, 0.025), CLOTH); near(limb(X, y, Z, 0.13, 0.46, 0.02, 0.05, 0.5, 0.09, 0.019), CLOTH); near(max(hypot(X - 0.035, Z - 0.1) - 0.02, abs(y - 0.515) - 0.026), CUP); near(limb(X, y, Z, -0.125, 0.45, 0.012, -0.12, 0.34, 0.03, 0.018), SKIN); }
+      } else near(far, CLOTH);
+    }
+    if (who === 2 || h(10) < 0.07) { // a cat on the sill
+      const X = x - like * (0.25 + 0.5 * h(1)), Z = 0.1 - z, S = abs(X), far = box(X - 0.03, y - 0.13, Z, 0.13, 0.15, 0.08); if (far < 0.06) { near(egg(X, y - 0.085, Z + 0.012, 0.056, 0.09, 0.06), CAT); near(egg(S - 0.022, y - 0.045, Z - 0.035, 0.014, 0.05, 0.016), CAT); near(egg(X, y - 0.196, Z - 0.012, 0.046, 0.04, 0.04), CAT); near(limb(S, y, Z, 0.027, 0.222, -0.012, 0.034, 0.248, -0.012, 0.008), CAT); const q = 0.03 * sin(time * 1.6 + id); near(limb(X, y, Z, 0.04, 0.014, 0.03, 0.12, 0.016, 0.01, 0.012), CAT); near(limb(X, y, Z, 0.12, 0.016, 0.01, 0.145, 0.06 + q, 0, 0.011), CAT); } else near(far, CAT);
+    }
+    if (plant && hypot(x - px, z - 1.08) < 0.3) { const X = abs(x - px), Z = abs(z - 1.08), r = hypot(X, Z); near(max(r - 0.05 - 0.15 * y, abs(y - 0.07) - 0.07), CUP); near(limb(X, y, Z, 0, 0.14, 0, 0.03, 0.42, 0.02, 0.008), WOOD); near(egg(X - 0.07, y - 0.42, Z - 0.03, 0.075, 0.022, 0.035), LEAF); near(egg(X - 0.03, y - 0.53, Z - 0.075, 0.035, 0.026, 0.075), LEAF); near(egg(X - 0.06, y - 0.62, Z - 0.02, 0.06, 0.03, 0.03), LEAF); near(egg(X, y - 0.7, Z, 0.022, 0.085, 0.022), LEAF); }
+    near(egg(x - like / 2, y - LAMP[0], z - LAMP[1], 0.06, 0.042, 0.06), BULB); near(limb(x, y, z, like / 2, LAMP[0], LAMP[1], like / 2, 1.1, LAMP[1], 0.004), DARK);
+    return best;
+  }
+  function head(u, y, w) { near(egg(u, y, w, 0.046, 0.057, 0.052), SKIN); const long = h(13); near(max(egg(u, y - 0.012, w + 0.008, 0.053, 0.06, 0.058), (w - 0.022) * 0.8 - (y - 0.018) * 0.6), HAIR); if (long < 0.4) near(egg(u, y + 0.03, w + 0.035, 0.05, 0.075, 0.026), HAIR); else if (long < 0.55) near(egg(u, y - 0.068, w + 0.02, 0.024, 0.022, 0.024), HAIR); if (h(14) < 0.3) { near(box(abs(u) - 0.052, y, w, 0.007, 0.018, 0.016) - 0.005, DARK); near(max(abs(hypot(u, y) - 0.064) - 0.005, abs(w) - 0.007, -y), DARK); } }
+
+  // x and y: where on the glass, from 0 to 1. d: the way one looks, in heights of the window. The light goes into o.r, o.g, o.b
+  return function room(window, x, y, dx, dy, dz, wide, r, g, b, o, now = 0) {
+    enter(window, wide, now); const l = 1 / (hypot(dx, dy, dz) || 1), vx = dx * l, vy = dy * l, vz = max(1e-3, dz * l), ox = x * like, oy = y;
+    const tx = (vx > 0 ? like + SIDE - ox : -SIDE - ox) / (vx || 1e-9), ty = (vy > 0 ? TOP - oy : -oy) / (vy || 1e-9), tz = DEEP / vz, end = min(tx, ty, tz); let t = 0.004, hit = false;
+    for (let i = 0; i < 64 && t < end; i++) { const d = things(ox + vx * t, oy + vy * t, vz * t); if (d < 0.0016) { hit = true; break; } t += max(0.002, d * 0.9); }
+    if (!hit) t = end; const X = ox + vx * t, Y = oy + vy * t, Z = vz * t, warm = h(3), wr = r * 0.55 + 0.45 * (warm < 0.5 ? 1 : 0.62), wg = g * 0.55 + 0.45 * (warm < 0.5 ? 0.8 : 0.74), wb = b * 0.55 + 0.45 * (warm < 0.5 ? 0.6 : 0.95); let nx = 0, ny = 0, nz = 0, cr, cg, cb, glow = 0;
+    if (hit) {
+      const kind = m, e = 0.003, c = things(X, Y, Z); nx = things(X + e, Y, Z) - c; ny = things(X, Y + e, Z) - c; nz = things(X, Y, Z + e) - c; const q = 1 / (hypot(nx, ny, nz) || 1); nx *= q; ny *= q; nz *= q;
+      const u = (X - sx) * ct - (Z - sz) * st, w = (X - sx) * st + (Z - sz) * ct, tone = h(15), pick = h(16);
+      if (kind === WOOD) { const s = 0.85 + 0.15 * sin(u * 60 + sin(w * 40)); cr = 0.5 * s; cg = 0.31 * s; cb = 0.18 * s; }
+      else if (kind === DARK) { cr = 0.07; cg = 0.075; cb = 0.1; }
+      else if (kind === CLOTH) { const q = pick * 6; cr = q < 1 ? 0.75 : q < 2 ? 0.12 : q < 3 ? 0.9 : q < 4 ? 0.2 : q < 5 ? 0.55 : 0.85; cg = q < 1 ? 0.16 : q < 2 ? 0.35 : q < 3 ? 0.62 : q < 4 ? 0.55 : q < 5 ? 0.3 : 0.85; cb = q < 1 ? 0.2 : q < 2 ? 0.7 : q < 3 ? 0.16 : q < 4 ? 0.42 : q < 5 ? 0.75 : 0.88; if (tone < 0.3 && (Y * 40) % 1 < 0.45) { cr *= 0.45; cg *= 0.45; cb *= 0.5; } }
+      else if (kind === SKIN) { cr = 0.92 - 0.6 * tone; cg = 0.66 - 0.46 * tone; cb = 0.52 - 0.4 * tone; const fx = who === 1 ? X - like * (h(1) < 0.5 ? 0.66 : 0.34) : u, fy = Y - (who === 1 ? 0.73 : 0.575), fz = who === 1 ? 0.2 - Z : w - 0.022; if (fz > 0.02 && fy > -0.05) { if (hypot(abs(fx) - 0.018, fy - 0.004) < 0.0062) cr = cg = cb = 0.03; const s = fy + 0.026 - fx * fx * 9; if (abs(s) < 0.0024 && abs(fx) < 0.016) { cr = 0.45; cg = 0.12; cb = 0.12; } } }
+      else if (kind === HAIR) { const q = h(17); cr = q < 0.45 ? 0.05 : q < 0.7 ? 0.26 : q < 0.85 ? 0.75 : q < 0.93 ? 0.6 : 0.55; cg = q < 0.45 ? 0.035 : q < 0.7 ? 0.14 : q < 0.85 ? 0.52 : q < 0.93 ? 0.2 : 0.55; cb = q < 0.45 ? 0.03 : q < 0.7 ? 0.07 : q < 0.85 ? 0.24 : q < 0.93 ? 0.08 : 0.6; }
+      else if (kind === LEAF) { cr = 0.1; cg = 0.42; cb = 0.2; } else if (kind === JEANS) { cr = 0.1 + 0.12 * pick; cg = 0.13 + 0.1 * pick; cb = 0.26; } else if (kind === CAT) { const q = h(18), s = sin(Y * 90 + X * 20) > 0.3 ? 0.55 : 1; cr = q < 0.35 ? 0.04 : q < 0.7 ? 0.85 * s : 0.8; cg = q < 0.35 ? 0.04 : q < 0.7 ? 0.45 * s : 0.78; cb = q < 0.35 ? 0.05 : q < 0.7 ? 0.16 * s : 0.74; const fx = X - like * (0.25 + 0.5 * h(1)), fy = Y - 0.2; if (0.1 - Z > 0.04 && hypot(abs(fx) - 0.017, fy) < 0.0075) { cr = 0.5; cg = 1.6; cb = 0.4; glow = 0.5; } }
+      else if (kind === BULB) { cr = 1; cg = 0.86; cb = 0.64; glow = 3.2; } else if (kind === CUP) { cr = 0.8; cg = 0.8; cb = 0.84; if (pick < 0.5) { cr = 0.85; cg = 0.3; cb = 0.25; } }
+      else { // the screen: what one writes there, line by line
+        cr = cg = cb = 0.05; if (w < 0.497 && abs(u) < 0.18 && abs(Y - 0.495) < 0.103) {
+          const row = floor((0.598 - Y) * 78), a = (u + 0.18) / 0.36, scroll = row + floor(now * 0.7 + id * 3), indent = 0.05 + 0.06 * floor(3 * chance(scroll, id, 5)), long = indent + 0.15 + 0.6 * chance(scroll, id, 6), word = floor(a * 11), c = chance(scroll, word, id), on = ((0.598 - Y) * 78) % 1 < 0.55 && a > indent && a < long && chance(floor(a * 42), scroll, id) > 0.16 && chance(scroll, id, 8) > 0.14; glow = 1;
+          if (h(19) < 0.2) { const i = floor(a * 17), j = floor((0.58 - Y) / 0.02), lit = j >= 0 && j < 7 && (a * 17) % 1 < 0.78 && ((0.58 - Y) / 0.02) % 1 < 0.78 ? chance(i, j, id) : -1; cr = lit < 0 ? 0.03 : 0.06 + 0.1 * lit; cg = lit < 0 ? 0.05 : 0.12 + 1.5 * lit * lit; cb = lit < 0 ? 0.08 : 0.12 + 0.5 * lit; } // or a year, as a field of little squares
+          else if (on) { cr = c < 0.3 ? 1.5 : c < 0.55 ? 0.35 : c < 0.8 ? 1.2 : 0.5; cg = c < 0.3 ? 0.5 : c < 0.55 ? 1.2 : c < 0.8 ? 1.25 : 1.4; cb = c < 0.3 ? 0.9 : c < 0.55 ? 1.5 : c < 0.8 ? 1.3 : 0.6; } else { cr = 0.05; cg = 0.09; cb = 0.17; }
+        }
+      }
+    } else if (t === tz) { // the back wall
+      nz = -1; cr = wr * 0.62; cg = wg * 0.62; cb = wb * 0.62; const a = (X + SIDE) / (like + 2 * SIDE), q = h(4);
+      if (Y < 0.035) { cr *= 0.5; cg *= 0.5; cb *= 0.5; }
+      else if (q < 0.5) { const shelf = Y * 5.2, j = floor(shelf), f = shelf - j, X2 = (a * 2.2) % 1; if (Y > 0.19 && a > 0.06 && a < 0.94) { if (f < 0.09 || X2 < 0.02) { cr = 0.32; cg = 0.2; cb = 0.12; } else { const i = floor(X * 42), c = chance(i, j, id), tall = 0.5 + 0.4 * chance(i, j, id + 3); if (f < tall && c > 0.14) { cr = 0.15 + 0.75 * chance(i, j, id + 5); cg = 0.15 + 0.55 * chance(i, j, id + 6); cb = 0.15 + 0.6 * chance(i, j, id + 7); if (f > tall * 0.7 && f < tall * 0.78) { cr += 0.3; cg += 0.28; cb += 0.15; } const e = (X * 42) % 1; if (e < 0.14) { cr *= 0.3; cg *= 0.3; cb *= 0.3; } } else { cr *= 0.22; cg *= 0.2; cb *= 0.2; } } } }
+      else if (q < 0.86) { const fx = X - like * (0.3 + 0.4 * h(20)), fy = Y - 0.68, big = 0.15; if (abs(fx) < big * 1.35 && abs(fy) < big) { if (abs(fx) > big * 1.27 || abs(fy) > big * 0.91) { cr = cg = cb = 0.05; } else if (q < 0.68) { const d = hypot(fx, fy), ring = abs(hypot(fx * 0.55 + fy * 0.25, fy * 1.9 - fx * 0.5) - 0.085); cr = 0.08; cg = 0.06; cb = 0.2; if (d < 0.062) { const s = 0.7 + 0.3 * sin(fy * 90); cr = 0.95 * s; cg = 0.55 * s; cb = 0.6 * s; } if (ring < 0.008) { cr = 0.95; cg = 0.85; cb = 0.7; } } else { const i = floor((fx + 0.2) * 52), j = floor((fy + 0.07) * 52), c = j >= 0 && j < 7 && ((fx + 0.2) * 52) % 1 < 0.75 && ((fy + 0.07) * 52) % 1 < 0.75 ? chance(i, j, id) : -1; cr = c < 0 ? 0.9 : 0.75 * (1 - c); cg = c < 0 ? 0.9 : 0.9 - 0.45 * c; cb = c < 0 ? 0.88 : 0.75 * (1 - c); } } }
+      else if (abs(X - like * 0.3) < 0.17 && Y < 0.86) { const fx = abs(X - like * 0.3); cr = 0.4; cg = 0.25; cb = 0.15; if (fx > 0.155 || Y > 0.845) { cr = cg = cb = 0.75; } else if (abs(fx - 0.075) < 0.05 && (abs(Y - 0.62) < 0.15 || abs(Y - 0.24) < 0.16)) { cr *= 0.75; cg *= 0.75; cb *= 0.75; } }
+    } else if (t === ty) { ny = vy > 0 ? -1 : 1; if (ny > 0) { const plank = floor(X * 11), s = 0.75 + 0.35 * chance(plank, floor(Z * 2.3 + chance(plank, 1, id) * 3), id), e = (X * 11) % 1; cr = 0.42 * s; cg = 0.27 * s; cb = 0.17 * s; if (e < 0.05) { cr *= 0.5; cg *= 0.5; cb *= 0.5; } const d = hypot((X - like * 0.5) / 0.48, (Z - 0.6) / 0.4); if (d < 1 && h(21) < 0.6) { const k = d > 0.9 || (d > 0.55 && d < 0.62) ? 1.5 : 0.8; cr = r * 0.5 * k + 0.05; cg = g * 0.5 * k + 0.05; cb = b * 0.5 * k + 0.05; } } else { cr = cg = cb = 0.72; } }
+    else { nx = vx > 0 ? -1 : 1; cr = wr * 0.6; cg = wg * 0.6; cb = wb * 0.6; if (Y < 0.035) { cr *= 0.5; cg *= 0.5; cb *= 0.5; } }
+    if (glow > 0.9) { o.r = cr * glow; o.g = cg * glow; o.b = cb * glow; } else {
+      // the lamp, the glow of the screen, and shade where things stand close together
+      const Lx = like / 2 - X, Ly = LAMP[0] - 0.05 - Y, Lz = LAMP[1] - Z, d2 = Lx * Lx + Ly * Ly + Lz * Lz, L = 1 / sqrt(d2), lamp = (0.3 + 0.7 * max(0, (nx * Lx + ny * Ly + nz * Lz) * L)) * (2.1 / (1 + 3.2 * d2));
+      const qx = sx + 0.5 * st - X, qy = 0.495 - Y, qz = sz + 0.5 * ct - Z, q2 = qx * qx + qy * qy + qz * qz, Q = 1 / sqrt(q2 + 1e-4), face = max(0, (qx * st + qz * ct) * Q), cool = who === 0 ? max(0, (nx * qx + ny * qy + nz * qz) * Q) * face * (0.14 / (0.05 + q2)) : 0;
+      const shade = min(1, max(0.25, things(X + nx * 0.07, Y + ny * 0.07, Z + nz * 0.07) / 0.07)) * (0.55 + 0.45 * min(1, max(0, things(X + Lx * L * 0.2, Y + Ly * L * 0.2, Z + Lz * L * 0.2) / 0.09))), all = 0.26 + lamp;
+      o.r = cr * (all * 1.06 * shade + cool * 0.45) + cr * glow; o.g = cg * (all * 0.96 * shade + cool * 0.8) + cg * glow; o.b = cb * (all * 0.84 * shade + cool * 1.15) + cb * glow;
+    }
+    const k = h(22); if (k < 0.3) { const edge = 0.1 + 0.25 * k, f = min(x, 1 - x); if (f < edge) { const fold = 0.5 + 0.3 * sin(x * like * 110 + 2 * sin(y * 3)); o.r = o.r * 0.12 + (r * 0.6 + 0.3) * fold; o.g = o.g * 0.12 + (g * 0.6 + 0.3) * fold; o.b = o.b * 0.12 + (b * 0.6 + 0.3) * fold; } } // curtains
+    else if (k > 0.9 && y > 0.6) { const s = (y * 26) % 1 < 0.55 ? 1 : 0.15; o.r = o.r * (1 - s) + 0.6 * s * (r * 0.5 + 0.4); o.g = o.g * (1 - s) + 0.6 * s * (g * 0.5 + 0.4); o.b = o.b * (1 - s) + 0.6 * s * (b * 0.5 + 0.4); } // a blind
+    return who;
+  };
+}

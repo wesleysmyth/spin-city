@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Spin City: a year on GitHub as a city above the clouds</title>
+<meta name="description" content="Type a GitHub name and fly through that year: a city above the clouds in which every lit window is one contribution.">
+<meta name="theme-color" content="#0b0820">
+<meta property="og:title" content="Spin City: a year on GitHub as a city above the clouds">
+<meta property="og:description" content="Every lit window is one contribution. Type a GitHub name and fly through the year.">
+<meta property="og:image" content="https://wesleysmyth.github.io/spin-city/docs/city.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="page/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="page/style.css">
+<link rel="modulepreload" href="page/live.js">
+<script type="module" src="page/app.js"></script>
+</head>
+<body>
+<canvas id="city" tabindex="0" role="img" aria-label="A city above the clouds"></canvas>
+<header>
+  <p id="who"></p>
+  <p id="many"></p>
+  <p id="days"></p>
+  <p id="rule"></p>
+</header>
+<div id="tip" hidden><b></b><span></span></div>
+<footer>
+  <div id="span"><i></i><div><span id="from"></span><span id="to"></span></div></div>
+  <div id="middle">
+    <p id="say" role="status" hidden></p>
+    <form id="ask">
+      <label for="name" class="said">GitHub name</label>
+      <input id="name" name="user" placeholder="type any GitHub name" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="80" enterkeyhint="go">
+      <button id="go">Build the city</button>
+    </form>
+    <nav id="years" aria-label="Years"></nav>
+  </div>
+  <div id="more">
+    <button type="button" id="dive">Visit one light</button>
+    <button type="button" id="fly">Fly through the year</button>
+    <button type="button" id="keep">4K picture</button>
+    <button type="button" id="share">Share</button>
+    <a href="https://github.com/wesleysmyth/spin-city">For your README</a>
+  </div>
+</footer>
+<noscript>The city needs JavaScript. <img src="docs/city.jpg" alt="A city above the clouds"></noscript>
+</body>
+</html>
