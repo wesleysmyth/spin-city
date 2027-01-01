@@ -3,7 +3,10 @@
 **A year on GitHub as a city above the clouds. Every lit window is one contribution, and behind every lit window somebody is at home.**
 
 <a href="https://wesleysmyth.github.io/spin-city/?user=wesleysmyth&dive">
-  <img alt="A flight from a whole city above the clouds to one of its windows. Somebody waves. The screen behind them shows the whole city, the flight goes on into that screen, and everything begins again" src="docs/endless.webp" width="100%">
+  <picture>
+    <source media="(min-width: 768px)" srcset="docs/endless.webp">
+    <img alt="A flight from a whole city above the clouds to one of its windows. Somebody waves. The screen behind them shows the whole city, the flight goes on into that screen, and everything begins again" src="docs/endless-small.webp" width="100%">
+  </picture>
 </a>
 
 That flight has no cut and no end. Nothing in it is a ready-made model, a picture file or a photograph: the towers, the people, the cats, the clouds and the planet are all worked out by plain JavaScript, without any packages. What stands where, and who lives there, follows from two things only: a name on GitHub, and its public calendar of contributions.
