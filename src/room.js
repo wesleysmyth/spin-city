@@ -20,13 +20,15 @@ export function roomsWith(chance) {
   function things(x, y, z) {
     best = 9; const u = (x - sx) * ct - (z - sz) * st, w = (x - sx) * st + (z - sz) * ct, s = abs(u), k = u < 0 ? -1 : 1;
     // the desk with a screen, a keyboard and a mug, and the chair
-    if (box(u, y - 0.32, w - 0.3, 0.36, 0.34, 0.5) < 0.12) {
+    const desk = box(u, y - 0.32, w - 0.3, 0.36, 0.34, 0.5), sits = who === 0 ? box(u, y - 0.33, w - 0.1, 0.16, 0.36, 0.24) : 9; if (desk >= 0.12) near(desk, DARK); // from afar only the way to all of it, or a ray would step right over it
+    else {
       near(box(u, y - 0.3, w - 0.42, 0.34, 0.012, 0.17), WOOD); near(box(s - 0.32, y - 0.15, w - 0.42, 0.012, 0.15, 0.15), DARK);
       near(box(u, y - 0.495, w - 0.5, 0.185, 0.108, 0.008) - 0.004, SCREEN); near(box(u, y - 0.35, w - 0.51, 0.02, 0.05, 0.01), DARK); near(box(u, y - 0.316, w - 0.5, 0.07, 0.004, 0.045), DARK); near(box(u, y - 0.317, w - 0.335, 0.1, 0.005, 0.034), CUP);
       near(max(hypot(u - 0.24, w - 0.36) - 0.019, abs(y - 0.335) - 0.024), CUP);
       near(box(u, y - 0.2, w, 0.085, 0.014, 0.085) - 0.01, DARK); near(box(u, y - 0.37, w + 0.105, 0.075, 0.1, 0.006) - 0.012, DARK); near(limb(u, y, w, 0, 0.03, 0, 0, 0.2, 0, 0.011), DARK); near(box(u, y - 0.02, w, 0.1, 0.006, 0.012) - 0.004, DARK); near(box(u, y - 0.02, w, 0.012, 0.006, 0.1) - 0.004, DARK);
     }
-    if (who === 0 && box(u, y - 0.33, w - 0.1, 0.16, 0.36, 0.24) < 0.1) { // somebody types
+    if (sits >= 0.1) near(sits, CLOTH);
+    else { // somebody types
       const nod = 0.004 * up, hand = 0.342 + 0.006 * sin(time * 11 + id + k * 1.7);
       near(egg(u, y - 0.345, w + 0.01, 0.085, 0.145, 0.06), CLOTH); near(limb(s, y, w, 0.05, 0.445, 0, 0.075, 0.435, 0, 0.034), CLOTH); near(limb(u, y, w, 0, 0.46, 0.005, 0, 0.52, 0.015, 0.02), SKIN);
       near(limb(s, y, w, 0.098, 0.43, 0.005, 0.118, 0.325, 0.09, 0.024), CLOTH); near(limb(s, y, w, 0.118, 0.325, 0.09, 0.05, hand, 0.27, 0.018), h(12) < 0.5 ? SKIN : CLOTH); near(egg(s - 0.045, y - hand, w - 0.3, 0.02, 0.011, 0.03), SKIN);
@@ -43,7 +45,7 @@ export function roomsWith(chance) {
     if (who === 2 || h(10) < 0.07) { // a cat on the sill
       const X = x - like * (0.25 + 0.5 * h(1)), Z = 0.1 - z, S = abs(X), far = box(X - 0.03, y - 0.13, Z, 0.13, 0.15, 0.08); if (far < 0.06) { near(egg(X, y - 0.085, Z + 0.012, 0.056, 0.09, 0.06), CAT); near(egg(S - 0.022, y - 0.045, Z - 0.035, 0.014, 0.05, 0.016), CAT); near(egg(X, y - 0.196, Z - 0.012, 0.046, 0.04, 0.04), CAT); near(limb(S, y, Z, 0.027, 0.222, -0.012, 0.034, 0.248, -0.012, 0.008), CAT); const q = 0.03 * sin(time * 1.6 + id); near(limb(X, y, Z, 0.04, 0.014, 0.03, 0.12, 0.016, 0.01, 0.012), CAT); near(limb(X, y, Z, 0.12, 0.016, 0.01, 0.145, 0.06 + q, 0, 0.011), CAT); } else near(far, CAT);
     }
-    if (plant && hypot(x - px, z - 1.08) < 0.3) { const X = abs(x - px), Z = abs(z - 1.08), r = hypot(X, Z); near(max(r - 0.05 - 0.15 * y, abs(y - 0.07) - 0.07), CUP); near(limb(X, y, Z, 0, 0.14, 0, 0.03, 0.42, 0.02, 0.008), WOOD); near(egg(X - 0.07, y - 0.42, Z - 0.03, 0.075, 0.022, 0.035), LEAF); near(egg(X - 0.03, y - 0.53, Z - 0.075, 0.035, 0.026, 0.075), LEAF); near(egg(X - 0.06, y - 0.62, Z - 0.02, 0.06, 0.03, 0.03), LEAF); near(egg(X, y - 0.7, Z, 0.022, 0.085, 0.022), LEAF); }
+    const green = plant ? hypot(x - px, z - 1.08) - 0.2 : 9; if (green >= 0.1) near(green, LEAF); else { const X = abs(x - px), Z = abs(z - 1.08), r = hypot(X, Z); near(max(r - 0.05 - 0.15 * y, abs(y - 0.07) - 0.07), CUP); near(limb(X, y, Z, 0, 0.14, 0, 0.03, 0.42, 0.02, 0.008), WOOD); near(egg(X - 0.07, y - 0.42, Z - 0.03, 0.075, 0.022, 0.035), LEAF); near(egg(X - 0.03, y - 0.53, Z - 0.075, 0.035, 0.026, 0.075), LEAF); near(egg(X - 0.06, y - 0.62, Z - 0.02, 0.06, 0.03, 0.03), LEAF); near(egg(X, y - 0.7, Z, 0.022, 0.085, 0.022), LEAF); }
     near(egg(x - like / 2, y - LAMP[0], z - LAMP[1], 0.06, 0.042, 0.06), BULB); near(limb(x, y, z, like / 2, LAMP[0], LAMP[1], like / 2, 1.1, LAMP[1], 0.004), DARK);
     return best;
   }

@@ -20,13 +20,15 @@ void head(vec3 p) {
 }
 float things(vec3 q) {
   rBest = 9.0; float id = float(rId); vec3 p = vec3((q.x - rSx) * rCt - (q.z - rSz) * rSt, q.y, (q.x - rSx) * rSt + (q.z - rSz) * rCt), s = vec3(abs(p.x), p.yz); float k = p.x < 0.0 ? -1.0 : 1.0;
-  if (cube(p - vec3(0, 0.32, 0.3), vec3(0.36, 0.34, 0.5)) < 0.12) {
+  float desk = cube(p - vec3(0, 0.32, 0.3), vec3(0.36, 0.34, 0.5)), sits = rWho == 0 ? cube(p - vec3(0, 0.33, 0.1), vec3(0.16, 0.36, 0.24)) : 9.0, green = rPlant > 0.0 ? length(q.xz - vec2(rPx, 1.08)) - 0.2 : 9.0; if (desk >= 0.12) near(desk, 2);
+  else {
     near(cube(p - vec3(0, 0.3, 0.42), vec3(0.34, 0.012, 0.17)), 1); near(cube(s - vec3(0.32, 0.15, 0.42), vec3(0.012, 0.15, 0.15)), 2);
     near(cube(p - vec3(0, 0.495, 0.5), vec3(0.185, 0.108, 0.008)) - 0.004, 6); near(cube(p - vec3(0, 0.35, 0.51), vec3(0.02, 0.05, 0.01)), 2); near(cube(p - vec3(0, 0.316, 0.5), vec3(0.07, 0.004, 0.045)), 2); near(cube(p - vec3(0, 0.317, 0.335), vec3(0.1, 0.005, 0.034)), 9);
     near(max(length(p.xz - vec2(0.24, 0.36)) - 0.019, abs(p.y - 0.335) - 0.024), 9);
     near(cube(p - vec3(0, 0.2, 0), vec3(0.085, 0.014, 0.085)) - 0.01, 2); near(cube(p - vec3(0, 0.37, -0.105), vec3(0.075, 0.1, 0.006)) - 0.012, 2); near(limb(p, vec3(0, 0.03, 0), vec3(0, 0.2, 0), 0.011), 2); near(cube(p - vec3(0, 0.02, 0), vec3(0.1, 0.006, 0.012)) - 0.004, 2); near(cube(p - vec3(0, 0.02, 0), vec3(0.012, 0.006, 0.1)) - 0.004, 2);
   }
-  if (rWho == 0 && cube(p - vec3(0, 0.33, 0.1), vec3(0.16, 0.36, 0.24)) < 0.1) {
+  if (sits >= 0.1) near(sits, 3);
+  else {
     float hand = 0.342 + 0.006 * sin(rTime * 11.0 + id + k * 1.7);
     near(egg(p - vec3(0, 0.345, -0.01), vec3(0.085, 0.145, 0.06)), 3); near(limb(s, vec3(0.05, 0.445, 0), vec3(0.075, 0.435, 0), 0.034), 3); near(limb(p, vec3(0, 0.46, 0.005), vec3(0, 0.52, 0.015), 0.02), 4);
     near(limb(s, vec3(0.098, 0.43, 0.005), vec3(0.118, 0.325, 0.09), 0.024), 3); near(limb(s, vec3(0.118, 0.325, 0.09), vec3(0.05, hand, 0.27), 0.018), rBare ? 4 : 3); near(egg(s - vec3(0.045, hand, 0.3), vec3(0.02, 0.011, 0.03)), 4);
@@ -47,7 +49,7 @@ float things(vec3 q) {
       near(limb(a, vec3(0.04, 0.014, 0.03), vec3(0.12, 0.016, 0.01), 0.012), 10); near(limb(a, vec3(0.12, 0.016, 0.01), vec3(0.145, 0.06 + 0.03 * sin(rTime * 1.6 + id), 0), 0.011), 10);
     } else near(far, 10);
   }
-  if (rPlant > 0.0 && length(q.xz - vec2(rPx, 1.08)) < 0.3) { vec3 a = vec3(abs(q.x - rPx), q.y, abs(q.z - 1.08)); near(max(length(a.xz) - 0.05 - 0.15 * a.y, abs(a.y - 0.07) - 0.07), 9); near(limb(a, vec3(0, 0.14, 0), vec3(0.03, 0.42, 0.02), 0.008), 1); near(egg(a - vec3(0.07, 0.42, 0.03), vec3(0.075, 0.022, 0.035)), 8); near(egg(a - vec3(0.03, 0.53, 0.075), vec3(0.035, 0.026, 0.075)), 8); near(egg(a - vec3(0.06, 0.62, 0.02), vec3(0.06, 0.03, 0.03)), 8); near(egg(a - vec3(0, 0.7, 0), vec3(0.022, 0.085, 0.022)), 8); }
+  if (green >= 0.1) near(green, 8); else { vec3 a = vec3(abs(q.x - rPx), q.y, abs(q.z - 1.08)); near(max(length(a.xz) - 0.05 - 0.15 * a.y, abs(a.y - 0.07) - 0.07), 9); near(limb(a, vec3(0, 0.14, 0), vec3(0.03, 0.42, 0.02), 0.008), 1); near(egg(a - vec3(0.07, 0.42, 0.03), vec3(0.075, 0.022, 0.035)), 8); near(egg(a - vec3(0.03, 0.53, 0.075), vec3(0.035, 0.026, 0.075)), 8); near(egg(a - vec3(0.06, 0.62, 0.02), vec3(0.06, 0.03, 0.03)), 8); near(egg(a - vec3(0, 0.7, 0), vec3(0.022, 0.085, 0.022)), 8); }
   near(egg(q - vec3(rWide * 0.5, ${f(LAMP[0])}, ${f(LAMP[1])}), vec3(0.06, 0.042, 0.06)), 7); near(limb(q, vec3(rWide * 0.5, ${f(LAMP[0])}, ${f(LAMP[1])}), vec3(rWide * 0.5, 1.1, ${f(LAMP[1])}), 0.004), 2);
   return rBest;
 }
