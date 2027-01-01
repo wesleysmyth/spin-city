@@ -87,8 +87,8 @@ export function cityOn(canvas) {
     const long = (list) => { const high = max(1, Math.ceil(list.length / 2048)), flat = new Uint8Array(high * 2048); flat.set(list); return texture(2048, high, gl.R8UI, gl.RED_INTEGER, gl.UNSIGNED_BYTE, flat, { smooth: false }); };
     const number = (b) => { const c = b.cols.length ? b.cols : [0, 0, 0], grid = b.sides === 4 ? [c[0], 0, c[1]] : b.sides === 8 ? [c[0], c[1], c[2]] : [c[0], 0, 0]; return [b.x, b.y, b.z, b.hz, b.hx, b.hy, b.ca, b.sa, ...b.hue, b.power, b.taper, b.cut, b.kind, b.level ?? 0, b.rows, ...grid, b.first, b.kind === KIND.sign ? b.first : b.seed, b.sides, b.day]; };
     const point = (from) => { for (let i = 0; i < 6; i++) gl.vertexAttribPointer(i + 1, 4, gl.FLOAT, false, 96, from * 96 + i * 16); };
-    // small things are sorted by place, and there by size: so only those have to be drawn that are larger than a pixel from here
-    const length = (b) => max(b.hx, b.hy, b.hz), sorted = (list) => { const cells = new Map(); for (const b of list) { const key = floor((Math.atan2(b.y, b.x) / TAU + 0.5) * 24) * 32 + floor(hypot(b.x, b.y) / 14); if (!cells.has(key)) cells.set(key, []); cells.get(key).push(b); } const all = [], parts = []; for (const cell of cells.values()) { cell.sort((a, b) => length(b) - length(a)); const mid = ["x", "y", "z"].map((k) => cell.reduce((s, b) => s + b[k], 0) / cell.length); parts.push({ from: all.length, mid, reach: max(...cell.map((b) => hypot(b.x - mid[0], b.y - mid[1], b.z - mid[2]) + length(b))), sizes: cell.map(length) }); all.push(...cell); } return { all, parts }; };
+    // small things are sorted by place, and there by size: so only those have to be drawn that are larger than a pixel from here. Places twice as small would save 4 corners in 100, and cost three times as many orders to the card
+    const length = (b) => max(b.hx, b.hy, b.hz), sorted = (list) => { const cells = new Map(); for (const b of list) { const key = floor((Math.atan2(b.y, b.x) / TAU + 0.5) * 12) * 32 + floor(hypot(b.x, b.y) / 24); if (!cells.has(key)) cells.set(key, []); cells.get(key).push(b); } const all = [], parts = []; for (const cell of cells.values()) { cell.sort((a, b) => length(b) - length(a)); const mid = ["x", "y", "z"].map((k) => cell.reduce((s, b) => s + b[k], 0) / cell.length); parts.push({ from: all.length, mid, reach: max(...cell.map((b) => hypot(b.x - mid[0], b.y - mid[1], b.z - mid[2]) + length(b))), sizes: cell.map(length) }); all.push(...cell); } return { all, parts }; };
     const group = (test, sides, rounds, fine = false, shade = !fine) => {
       let list = boxes.filter(test), parts = null; if (!list.length) return []; if (fine) ({ all: list, parts } = sorted(list));
       const vao = gl.createVertexArray(), points = shape(sides); gl.bindVertexArray(vao); stored(points); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0); stored(new Float32Array(list.flatMap(number))); const things = buffers.at(-1);
@@ -158,6 +158,9 @@ export function cityOn(canvas) {
     const weight = [0.07, 0.055, 0.042, 0.032, 0.025, 0.02, 0.016]; gl.enable(gl.BLEND); for (let i = s.levels.length - 1; i > 0; i--) { gl.blendFunc(gl.ONE, gl.ONE); use("up", { uFrom: s.levels[i], uWeight: weight[i] / weight[i - 1] }); screen(s.steps[i - 1], s.levels[i - 1].wide, s.levels[i - 1].high); } gl.disable(gl.BLEND);
     use("tone", { uLight: s.whole, uGlow: s.levels[0], uTime: time, uDim: dim, uExact: home ? min(1, home.at[2] * 2) : 0 }); gl.activeTexture(gl.TEXTURE0); screen(null, canvas.width, canvas.height); gl.depthMask(true);
   }
+  // the card finishes a program only when it draws with it for the first time, and that takes as long as ten pictures. So it draws one point, which nobody sees, before anybody falls
+  let warm = false;
+  function doors() { if (draw.room === null || draw.indoor === null) return null; if (!warm && indoorsToo() && sheets) { warm = true; gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST); use("indoor", { uLens: [1, 1], uSize: [1, 1], uLike: 1.5, uPicture: shown }); screen(sheets.mixed, 1, 1); } return warm; }
   // what stands at this place of the picture: where, which day, and if it is a lit window, which of the lights of that day
   function placeAt(view, x, y) {
     if (!city) return null; const k = inverse(view.see), to = (z) => { const p = [x, y, z, 1], o = [0, 0, 0, 0]; for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) o[r] += k[c * 4 + r] * p[c]; return o.slice(0, 3).map((v) => v / o[3]); }, d = unit(to(0.5).map((v, i) => v - view.eye[i]));
@@ -180,5 +183,5 @@ export function cityOn(canvas) {
   }
   // the endless dive: through another window each time, onto a screen with the picture from which it began
   function endless(home) { const goal = windowFor(city.scene, city.columns, home, Math.random); return goal && { ...goal, ...flightTo(home, goal.pane, goal.screen), nth: rank(goal.id, goal.day), inside: (eye) => { const at = inRoom(goal.pane, eye); return at[2] > 0 ? { id: goal.id, pane: goal.pane, hue: goal.hue, at } : null; } }; }
-  return { gl, build, show, placeAt, oneLight, endless, remember, doors: indoorsToo, cut: () => { if (sheets) sheets.was = null; }, get scene() { return city?.scene; }, first };
+  return { gl, build, show, placeAt, oneLight, endless, remember, doors, cut: () => { if (sheets) sheets.was = null; }, get scene() { return city?.scene; }, first };
 }

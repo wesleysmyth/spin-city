@@ -32,3 +32,5 @@ form { display: flex; } input { flex: 1; min-width: 0; padding: 0.7rem 0.95rem; 
 #tip { position: fixed; top: 0; left: 0; display: grid; padding: 0.55rem 0.8rem; border: 1px solid var(--line); border-left: 3px solid var(--hue, var(--ice)); border-radius: 2px; background: rgb(10 8 30 / 0.82); font-size: 0.8125rem; pointer-events: none; } #tip[hidden] { display: none; } #tip b { color: #fff; font-size: 1rem; font-variant-numeric: tabular-nums; } #tip span { color: var(--dim); }
 @media (max-width: 60rem) { footer { grid-template-columns: 1fr; gap: 0.8rem; } #span { display: none; } #more { justify-content: flex-start; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } #more > * { flex: none; } #middle { order: 2; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+.flat header, .flat #span, .flat #ask, .flat #years, .flat #more button:not(#share) { display: none; } /* the picture has its own words, and there is no city to fly through */
+.flat #middle, .flat #more { opacity: 1; }

@@ -53,7 +53,7 @@ function plunge() {
 function stop() { const deep = fall?.time > ROUND * 0.35; fall = null; say(""); $("tip").hidden = true; document.body.classList.remove("diving", "falling"); if (deep) { dim = 0; city.cut(); } idle = 0; }
 function falling(long) {
   if (!fall.way) { // the eye has to be out there, and the rooms have to be ready
-    for (const key of ["turn", "up", "far", "x", "y", "aim"]) eye[key] += (want[key] - eye[key]) * (1 - exp(-long * 4)); if (!city.doors() || Math.abs(eye.far - want.far) > 1 || dim < 1) return;
+    for (const key of ["turn", "up", "far", "x", "y", "aim"]) eye[key] += (want[key] - eye[key]) * (1 - exp(-long * 4)); const open = city.doors(); if (open === null) { stop(); visitLight(); return; } if (!open || Math.abs(eye.far - want.far) > 1 || dim < 1) return;
     say(""); const v = viewOf(canvas.width / canvas.height), { width: wide, height: high } = canvas; Object.assign(fall, { lens: v.lens, shift: v.shift, ratio: wide / high, home: cameraFrom({ wide, high, k: (v.lens * high) / 2, cx: wide * (0.5 + v.shift[0]), cy: high * (0.5 + v.shift[1]), eye: v.eye, back: v.back, right: v.right, over: v.up }) }); begin(); return;
   }
   if (Math.abs(canvas.width / canvas.height - fall.ratio) > 0.01) { stop(); return; }
@@ -81,7 +81,7 @@ function zoom(f, x, y) {
 }
 
 // ---- the page ----
-const canvas = $("city"); let city, life, year, picked = -1, dim = 0, aim = 1, next = null, scale = min(devicePixelRatio || 1, 2), slow = 0, seen = 0, last = 0, clock = 0, view;
+const canvas = $("city"); let city, life, year, away = 0, losses = 0, picked = -1, dim = 0, aim = 1, next = null, scale = min(devicePixelRatio || 1, 2), slow = 0, seen = 0, last = 0, clock = 0, view;
 const say = (text, trouble = false) => { const s = $("say"); s.textContent = text; s.classList.toggle("trouble", trouble); s.hidden = !text; };
 function labels(scene) {
   write($("who"), scene.login, 30, 0.095); write($("many"), grouped(scene.total), 88, 0.07); write($("days"), `contribution${scene.total === 1 ? "" : "s"} in ${scene.days} day${scene.days === 1 ? "" : "s"}`, 17, 0.1); write($("rule"), scene.total ? "every lit window is one" : "the lights are out this year", 12, 0.11); write($("from"), scene.span.first, 11, 0.11); write($("to"), scene.span.end, 11, 0.11);
@@ -139,6 +139,7 @@ async function keep() {
 function fit() { const w = max(1, Math.round(innerWidth * scale)), h = max(1, Math.round(innerHeight * scale)); if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; } }
 function turn(now) {
   requestAnimationFrame(turn); const long = min(0.1, (now - last) / 1000 || 0.016); if (document.hidden) { last = now; return; } last = now; clock += calm ? 0 : long;
+  if (city.gl.isContextLost()) { if (away < 8 && (away += long) >= 8) flat("The graphics card doesn't come back, so here is the picture instead."); return; }
   if (next && fall) stop(); if (next && dim <= 0.02) { city.build(next); city.year = next; labels(city.scene); next = null; aim = 1; if (eye.far < 90) { Object.assign(eye, HERO); Object.assign(want, HERO); } dive = null; document.body.classList.remove("diving"); $("tip").hidden = true; document.body.classList.add("ready"); if (falls) { falls = false; plunge(); } } dim += clamp(aim - dim, -long * 2.4, long * 1.1); if (!city.scene) return;
   if (fall) falling(long); else if (dive) { dive.time += long; if (dive.time > LONG) { dive.time = LONG; view = viewOf(canvas.width / canvas.height); arrive(); } }
   else if (flight >= 0) { flight += long; if (flight > 48) { fly(-1); Object.assign(eye, HERO); Object.assign(want, HERO); idle = 0; } } else { intro = min(1, intro + long / 6.5); idle += long; if (!calm && idle > 4 && intro >= 1 && want.far > 120) want.turn += long * 1.5 * min(1, (idle - 4) / 3); const k = 1 - exp(-long * 7); for (const key of ["turn", "up", "far", "x", "y", "aim"]) eye[key] += (want[key] - eye[key]) * k; }
@@ -147,6 +148,14 @@ function turn(now) {
   fit(); view = viewOf(canvas.width / canvas.height); city.show(view, { time: clock, picked, dim: dim * dim, samples: scale > 1.5 ? 2 : 4, steps: scale < 0.8 ? 56 : 84 }); if (fall?.fresh) { city.remember(); fall.fresh = false; }
 }
 
+// A browser may take the card away at any time, most often from a page in the background. Everything that was on it has to be made again then
+const flat = (text) => { document.body.classList.add("ready", "flat"); say(text, true); };
+canvas.addEventListener("webglcontextlost", (e) => { away = 0; if (++losses < 4) e.preventDefault(); say("The picture is gone. One moment …"); }); // without preventDefault it never comes back: three times are enough
+canvas.addEventListener("webglcontextrestored", () => {
+  next ??= city.year; falls ||= Boolean(fall) && losses < 3; dim = 0; document.body.classList.remove("flat"); say("");
+  try { city = cityOn(canvas); } catch (error) { console.error(error); city = { gl: city.gl }; flat("The city can't be drawn here, so here is the picture instead."); }
+});
+
 $("ask").addEventListener("submit", (e) => { e.preventDefault(); const name = nameOf($("name").value); if (name) { $("name").blur(); visit(name); } });
 $("fly").onclick = () => { if (flight >= 0) land(); else fly(0); };
 $("dive").onclick = () => visitLight(); $("fall").onclick = plunge; $("fall").hidden = calm;
@@ -154,5 +163,5 @@ $("keep").onclick = async () => { say("Drawing 3840 x 2160 …"); await new Prom
 $("share").onclick = async () => { try { if (navigator.share && matchMedia("(pointer: coarse)").matches) await navigator.share({ title: document.title, url: location.href }); else { await navigator.clipboard.writeText(location.href); say("The link is copied."); setTimeout(() => say(""), 2500); } } catch { /* closed again */ } };
 
 try {
-  city = cityOn(canvas); const who = nameOf(asked.get("user") ?? ""), y = Number(asked.get("year")) || null; if (who) visit(who, y); else await sample(); falls = asked.has("dive") && !calm; window.spin = { city, plunge, falling: () => fall, eye, want, ready: () => Boolean(city.scene), at: (t, v) => { clock = t; Object.assign(eye, v); Object.assign(want, v); intro = 1; dim = aim = 1; }, fly, dive: (time) => { if (!dive) visitLight(); if (dive && time !== undefined) dive.time = time; return dive; }, zoom, tell }; requestAnimationFrame(turn);
-} catch (error) { console.error(error); document.body.classList.add("ready", "flat"); say(error instanceof NoGraphics ? "This browser shows no WebGL 2, so here is the picture instead." : "The city can't be drawn here, so here is the picture instead.", true); }
+  city = cityOn(canvas); const who = nameOf(asked.get("user") ?? ""), y = Number(asked.get("year")) || null; if (who) visit(who, y); else await sample(); falls = asked.has("dive") && !calm; window.spin = { get city() { return city; }, plunge, falling: () => fall, eye, want, ready: () => Boolean(city.scene), at: (t, v) => { clock = t; Object.assign(eye, v); Object.assign(want, v); intro = 1; dim = aim = 1; }, fly, dive: (time) => { if (!dive) visitLight(); if (dive && time !== undefined) dive.time = time; return dive; }, zoom, tell }; requestAnimationFrame(turn);
+} catch (error) { console.error(error); flat(error instanceof NoGraphics ? "This browser shows no WebGL 2, so here is the picture instead." : "The city can't be drawn here, so here is the picture instead."); }
