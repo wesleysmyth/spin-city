@@ -25,7 +25,10 @@ export async function lifeOf(login, { get = fetch, today = new Date().toISOStrin
   } catch {
     throw new Trouble("The numbers don't arrive. Is there a connection to the internet?");
   }
-  if (answer.status === 404) throw new Trouble(`GitHub knows nobody called ${login}.`);
+  if (answer.status === 404)
+    throw new Trouble(
+      `Nobody on GitHub is called ${login}. Organisations have no contributions of their own, so they get no city.`,
+    );
   if (answer.status === 429) throw new Trouble("Too many questions at once. Please try again in a minute.");
   if (!answer.ok) throw new Trouble(`The numbers don't arrive (${answer.status}). Please try again later.`);
   const days = (await answer.json()).contributions

@@ -244,7 +244,7 @@ test("what goes wrong is said in one sentence", async () => {
       nobody.run({ INPUT_WIDTH: "99999" }),
     ]);
     assert.match(a.said, /::error::.*permissions: contents: write/);
-    assert.match(b.said, /^::error::GitHub knows nobody called ann\./);
+    assert.match(b.said, /^::error::Nobody on GitHub is called ann\. Organisations/);
     assert.match(c.said, /::error::GitHub answered 422 .*Cannot force-push to this branch/);
     assert.match(d.said, /"last" is not a year/);
     assert.match(e.said, /from 640 to 7680/);

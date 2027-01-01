@@ -29,7 +29,9 @@ export async function yearOf(
   const { data, errors } = await answer.json(),
     user = data?.user;
   if (errors?.some((e) => e.type === "NOT_FOUND") || user === null)
-    throw new Trouble(`GitHub knows nobody called ${login}. Organisations have no contributions of their own.`);
+    throw new Trouble(
+      `Nobody on GitHub is called ${login}. Organisations have no contributions of their own, so they get no city.`,
+    );
   if (!user || !NAME.test(user.login))
     throw new Trouble(`GitHub did not answer the question: ${errors?.[0]?.message ?? "no reason given"}`);
   // for the year that is still running GitHub also sends the days to come

@@ -93,7 +93,7 @@ test("the year that is still running ends today, although GitHub sends its days 
 });
 test("when something goes wrong the page says what", async () => {
   await assert.rejects(lifeOf("not a name"), /only letters/);
-  await assert.rejects(lifeOf("nobody-1", { get: answer([], 404) }), /knows nobody called nobody-1/);
+  await assert.rejects(lifeOf("microsoft", { get: answer([], 404) }), /is called microsoft\. Organisations/); // many type one, and it is there, only without a calendar
   await assert.rejects(lifeOf("nobody-2", { get: answer([], 429) }), /in a minute/);
   await assert.rejects(
     lifeOf("nobody-3", {
