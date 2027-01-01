@@ -264,7 +264,7 @@ export function tracer(scene, camera, noise, { home = camera, indoors = null, ta
     const flat = dx * dx + dy * dy,
       near = -(ox * dx + oy * dy) / flat,
       h = oz + dz * near;
-    if (near < one.t && h > CORE) {
+    if (near > 0 && near < one.t && h > CORE) {
       const d2 = (ox + dx * near) ** 2 + (oy + dy * near) ** 2,
         i = exp(-(h - CORE) / 110) * (2.4 * exp(-d2 / 0.35) + 0.42 * exp(-d2 / 7) + 0.035 * exp(-d2 / 240));
       sharp[0] += i * 0.4;

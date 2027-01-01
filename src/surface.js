@@ -155,14 +155,16 @@ export function surfaceOf(
     if (inside > 0) {
       // near enough to look inside. Seen from outside, u runs from right to left
       const l = 1 / (hypot(spot.nx, spot.ny) || 1),
-        gh = ch * 0.74;
+        gh = ch * 0.74,
+        ahead = -(way[0] * spot.nx + way[1] * spot.ny) * l,
+        clear = min(1, max(0, ((ahead * pixel) / spread / gh - 0.05) / 0.75)); // right at the glass nobody sees a mirror image on it
       room(
         id,
         1 - (fx - 0.1) / 0.8,
         (fy - 0.14) / 0.74,
         (way[1] * spot.nx - way[0] * spot.ny) * l,
         way[2],
-        -(way[0] * spot.nx + way[1] * spot.ny) * l,
+        ahead,
         (cw * 0.8) / gh,
         r,
         g,
@@ -178,7 +180,7 @@ export function surfaceOf(
       m.r *= k;
       m.g *= k;
       m.b *= k;
-      m.mirror = 0.05;
+      m.mirror = 0.05 * clear * clear * (3 - 2 * clear);
       m.rough = 0;
       if (inside === 1) return;
     }

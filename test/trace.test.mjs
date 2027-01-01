@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { sceneOf, dice, KIND } from "../src/scene.js";
 import { columnsOf, raysThrough } from "../src/rays.js";
 import { bake } from "../src/clouds.js";
-import { cameraOf, tracer, sheets } from "../src/trace.js";
+import { cameraOf, cameraFrom, tracer, sheets } from "../src/trace.js";
 import { year } from "./years.mjs";
 
 // where a ray enters a prism, worked out again in the simplest way: it is inside while it is on the right side of every wall
@@ -100,4 +100,34 @@ test("a row gives the same numbers whoever works on it: the picture doesn't depe
     assert.deepEqual(a[key], b[key], key);
     assert.ok(a[key].every(Number.isFinite), `a number got lost in ${key}`);
   }
+});
+test("whoever turns their back on the beam of light doesn't see it", () => {
+  const scene = sceneOf({ login: "nobody", days: year(() => 0) }),
+    wide = 32,
+    high = 18,
+    middle = (way) => {
+      // ten steps beside the beam, high above the roofs, looking straight at it (1) or straight away from it (-1)
+      const camera = cameraFrom({
+          wide,
+          high,
+          k: 20,
+          cx: wide / 2,
+          cy: high / 2,
+          eye: [10, 0, 120],
+          back: [way, 0, 0],
+          right: [0, way, 0],
+          over: [0, 0, 1],
+        }),
+        sheet = sheets(wide, high),
+        { row } = tracer({ ...scene, columns: columnsOf(scene.boxes) }, camera, bake());
+      for (let y = 0; y < high; y++) row(y, 1, sheet);
+      // the beam is an upright stripe: how much brighter the middle of a row is than the row to both sides, in the middle one of all rows
+      const blue = (x, y) => sheet.sharp[(y * wide + x) * 3 + 2];
+      return Array.from({ length: high }, (_, y) => (blue(15, y) + blue(16, y) - blue(6, y) - blue(25, y)) / 2).sort(
+        (p, q) => p - q,
+      )[high >> 1];
+    };
+  const seen = middle(1),
+    behind = middle(-1);
+  assert.ok(seen > 0.3 && Math.abs(behind) < seen / 10, `${seen} in front, ${behind} behind`);
 });
