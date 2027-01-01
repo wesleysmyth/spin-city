@@ -6,6 +6,7 @@ import { jpegOf } from "../src/jpeg.js";
 import { livingOf } from "../src/living.js";
 import { smaller } from "../src/resize.js";
 import { lifeOf, nameOf } from "../src/years.js";
+import { yearOf } from "../src/github.js";
 import { year } from "./years.mjs";
 const answer = (contributions, status = 200) => async () => ({ status, ok: status < 400, json: async () => ({ contributions }) });
 
@@ -23,6 +24,10 @@ test("a smaller copy keeps the light", () => {
 test("a year on the page: days in order, none from tomorrow, and nothing that isn't a number", async () => {
   const days = [{ date: "2026-12-31", count: 2 }, { date: "2027-01-02", count: 9 }, { date: "2025-03-01", count: 1 }, { date: "2027-01-01", count: 3 }, { date: "<b>", count: 1 }, { date: "2026-05-05", count: "7" }, { date: "2026-05-06", count: -1 }], life = await lifeOf("ann", { get: answer(days), today: "2027-01-01" });
   assert.deepEqual(life.of().days.map((d) => d.count), [1, 2, 3]); assert.deepEqual(life.years, [2027, 2026, 2025]); assert.deepEqual(life.of(2026).days, [{ date: "2026-12-31", count: 2 }]);
+});
+test("the year that is still running ends today, although GitHub sends its days to come as well", async () => { // or they would all be parks, and the crane would stand on December 31
+  const weeks = [{ contributionDays: [{ date: "2027-01-01", contributionCount: 4 }, { date: "2027-01-02", contributionCount: 0 }, { date: "2027-01-03", contributionCount: 0 }] }, { contributionDays: [{ date: "2027-12-31", contributionCount: 0 }] }], get = async () => ({ status: 200, ok: true, json: async () => ({ data: { user: { login: "ann", contributionsCollection: { contributionCalendar: { weeks } } } } }) });
+  assert.deepEqual((await yearOf("ann", { token: "t", year: 2027, get, today: "2027-01-02" })).days, [{ date: "2027-01-01", count: 4 }, { date: "2027-01-02", count: 0 }]);
 });
 test("when something goes wrong the page says what", async () => {
   await assert.rejects(lifeOf("not a name"), /only letters/); await assert.rejects(lifeOf("nobody-1", { get: answer([], 404) }), /knows nobody called nobody-1/); await assert.rejects(lifeOf("nobody-2", { get: answer([], 429) }), /in a minute/); await assert.rejects(lifeOf("nobody-3", { get: async () => { throw new TypeError("no net"); } }), /connection/); await assert.rejects(lifeOf("nobody-4", { get: answer([]) }), /no days/);

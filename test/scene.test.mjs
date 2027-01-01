@@ -18,6 +18,9 @@ test("only towers have windows, so nothing else in the city can be counted by mi
   const scene = sceneOf({ login: "someone", days: year((i) => i % 30) }), slots = scene.boxes.filter((b) => b.kind === KIND.tower).reduce((n, b) => n + b.rows * b.cols.reduce((a, c) => a + c, 0), 0);
   assert.equal(slots, scene.windows.length); assert.ok(scene.boxes.filter((b) => b.kind !== KIND.tower).every((b) => b.cols.length === 0));
 });
+test("no lamp on a tower could be taken for a lit window", () => { // or the promise that every one of them is a contribution sounds wrong to whoever looks
+  for (const b of sceneOf({ login: "x", days: year((i) => (i * 7919) % 223) }).boxes) if (b.kind === KIND.light && b.day >= 0) for (const wide of [2 * b.hx, 2 * b.hy]) assert.ok(!(wide > 0.3 && wide < 1.5 && 2 * b.hz > 0.4 && 2 * b.hz < 1.4), `${wide.toFixed(2)} x ${(2 * b.hz).toFixed(2)}`);
+});
 test("no two towers stand in each other", () => { // all on a grid of rings and weeks, so it is enough to look at neighbours in the same ring
   const seen = sceneOf({ login: "someone", days: year((i) => 1 + (i % 50)) }).boxes.filter((b) => b.kind === KIND.tower).map((b) => ({ r: Math.hypot(b.x, b.y), a: Math.atan2(b.y, b.x), half: b.hx * Math.max(1, 1 - b.taper), day: b.day }));
   for (const p of seen) for (const q of seen) if (p.day < q.day && Math.abs(p.r - q.r) < 2) { const gap = Math.abs(((p.a - q.a + 3 * Math.PI) % (2 * Math.PI)) - Math.PI) * Math.min(p.r, q.r); assert.ok(gap > p.half + q.half, `${p.day} and ${q.day}`); }

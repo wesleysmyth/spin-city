@@ -60,7 +60,7 @@ export function detailsOf({ login, days, total, size, houses, angle, box, marks 
     }
     const put = place(a, r, z, 0, { day: i }), foot = parts[0], top = parts.at(-1), roof = h, rx = top.hx * (1 - top.taper), ry = top.hy * (1 - top.taper);
     // the door, with a roof over it and somebody in front
-    put(0, foot.hy + 0.2, 1.05 * 2.5 * m, 1.1 * m, 0.5 * m, 0.1 * m); put(0, foot.hy + 0.03, 0, 0.7 * m, 0.05, 2.3 * m, light(WARM, 1.1));
+    put(0, foot.hy + 0.2, 1.05 * 2.5 * m, 1.1 * m, 0.5 * m, 0.1 * m); put(0, foot.hy + 0.03, 0, 0.7 * m, 0.05, 2.3 * m, { kind: KIND.folk, hue: hue.map((v) => v * 0.35) }); // it stays dark: whatever is lit and looks like a window has to be one
     if (roll() < 0.7) person(a + between(-1, 1) * 0.5 / r, r + foot.hy + between(0.35, 0.75), z);
     // the date, from top to bottom
     if (h > 5.5) { const text = `${MONTHS[+date.slice(5, 7) - 1]} ${+date.slice(8)}`, w = min(0.62, 1.5 * m), long = text.length * w * 1.25, e = roll() < 0.5 ? -1 : 1; if (long < h * 0.8) { const low = max(3 * m, min(h * 0.55, foot.hz * 2 - long - 0.3)), x = e * (foot.hx * 0.98), first = marks.length; for (const c of text) marks.push(SIGNS.indexOf(c)); put(x, foot.hy + 0.14 + w / 2, low, 0.05, w / 2, long, { kind: KIND.sign, hue, first, rows: text.length }); put(x, foot.hy + 0.07, low + long * 0.2, 0.03, 0.1, 0.06); put(x, foot.hy + 0.07, low + long * 0.8, 0.03, 0.1, 0.06); } }
@@ -72,7 +72,7 @@ export function detailsOf({ login, days, total, size, houses, angle, box, marks 
       for (let k = 0; k < 3; k++) put(x0 + between(-q, q) * rx, between(-q, q) * ry, roof, 0.03 * 1, 0.03, m * between(2, 6), round_);
       if (roll() < 0.4) { const x = x0 + between(-q, q) * rx, y = between(-q, q) * ry; put(x, y, roof, 0.1 * m, 0.1 * m, 1.1 * m, round_); put(x, y, roof + 1.1 * m, 0.25 * m, 0.25 * m, 0.5 * m, { sides: 0, taper: -3 }); }
     }
-    if (h > 9 && foot.sides !== 0) { const e = roll() < 0.5 ? -1 : 1; put(e * (foot.hx + 0.12), -foot.hy * 0.3, 0, 0.05, 0.16, foot.hz * 2); put(e * (foot.hx + 0.2), -foot.hy * 0.3, foot.hz * 2 * between(0.15, 0.85), 0.1, 0.2, 0.55, light(WARM, 1.4)); } // a lift outside on the wall
+    if (h > 9 && foot.sides !== 0) { const e = roll() < 0.5 ? -1 : 1; put(e * (foot.hx + 0.12), -foot.hy * 0.3, 0, 0.05, 0.16, foot.hz * 2); put(e * (foot.hx + 0.2), -foot.hy * 0.3, foot.hz * 2 * between(0.15, 0.85), 0.1, 0.2, 0.55); } // a lift outside on the wall
   }
 
   const last = days.length - 1, hueAt = (i) => hueOf(i / max(1, last)), byDay = new Map(houses.map((h) => [h.i, h]));
@@ -93,7 +93,7 @@ export function detailsOf({ login, days, total, size, houses, angle, box, marks 
   {
     const a = angle(last), k = new Date(days[last].date + "T00:00:00Z").getUTCDay(), r = IN + RING * (k + 0.5) - 0.15, z = (7 - k) * RISE, h = (byDay.get(last)?.h ?? 0) + 7, side = -r * 3.5 * STEP * 0.9, put = place(a + side / r, r + 2.4, z, 0, { day: last }), jib = place(a + side / r, r + 2.4, z + h, -0.9, { day: last }), w = 0.22, yellow = light([1, 0.6, 0.08], 0.32);
     for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) put(x * w, y * w, 0, 0.035, 0.035, h, yellow); for (let q = 0; q < h; q += 0.55) { put(0, -w, q, w, 0.02, 0.05, yellow); put(0, w, q, w, 0.02, 0.05, yellow); put(-w, 0, q + 0.27, 0.02, w, 0.05, yellow); put(w, 0, q + 0.27, 0.02, w, 0.05, yellow); }
-    for (const y of [-0.16, 0.16]) jib(4.2, y, 0, 6.2, 0.03, 0.07, yellow); jib(4.2, 0, 0.42, 6.2, 0.03, 0.07, yellow); for (let q = -1.8; q < 10.4; q += 0.42) { jib(q, 0, 0, 0.02, 0.17, 0.04, yellow); jib(q, 0, 0.04, 0.02, 0.02, 0.4, yellow); } jib(-1.7, 0, -0.9, 0.5, 0.3, 0.9); jib(0, 0, -0.75, 0.34, 0.34, 0.7, light(WARM, 0.6)); jib(0, 0, 0.45, 0.04, 0.04, 1.4); jib(0, 0, 1.85, 0.1, 0.1, 0.14, { ...round_, ...light(RED, 5) }); jib(10.3, 0, 0.45, 0.07, 0.07, 0.12, { ...round_, ...light(RED, 5) }); jib(7.4, 0, -4.2, 0.015, 0.015, 4.2); jib(7.4, 0, -4.7, 0.5, 0.12, 0.5, light([1, 0.6, 0.08], 0.5));
+    for (const y of [-0.16, 0.16]) jib(4.2, y, 0, 6.2, 0.03, 0.07, yellow); jib(4.2, 0, 0.42, 6.2, 0.03, 0.07, yellow); for (let q = -1.8; q < 10.4; q += 0.42) { jib(q, 0, 0, 0.02, 0.17, 0.04, yellow); jib(q, 0, 0.04, 0.02, 0.02, 0.4, yellow); } jib(-1.7, 0, -0.9, 0.5, 0.3, 0.9); jib(0, 0, -0.75, 0.34, 0.34, 0.7); jib(0, 0, 0.45, 0.04, 0.04, 1.4); jib(0, 0, 1.85, 0.1, 0.1, 0.14, { ...round_, ...light(RED, 5) }); jib(10.3, 0, 0.45, 0.07, 0.07, 0.12, { ...round_, ...light(RED, 5) }); jib(7.4, 0, -4.2, 0.015, 0.015, 4.2); jib(7.4, 0, -4.7, 0.5, 0.12, 0.5, { kind: KIND.folk, hue: [0.5, 0.3, 0.1] }); // the next window, still dark
     for (let n = 0; n < 5; n++) person(a + between(-1, 1) * 1.4 / r, r + between(3.1, 3.6), z);
   }
 

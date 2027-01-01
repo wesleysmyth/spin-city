@@ -127,7 +127,7 @@ const STYLES = {
   twins({ part, trim, h, wx, wy }) {
     part({ along: -wx * 0.57, hx: wx * 0.41, hy: wy * 0.9, high: h, sides: 8, cut: 1.2, taper: 0.12 });
     part({ along: wx * 0.57, hx: wx * 0.41, hy: wy * 0.9, high: h * 0.84, sides: 8, cut: 1.2, taper: 0.12 });
-    for (const at of [0.34, 0.66]) trim({ low: h * at, hx: wx * 0.24, hy: wy * 0.22, high: 0.55, kind: KIND.light, power: 0.9 });
+    for (const at of [0.34, 0.66]) trim({ low: h * at, hx: wx * 0.24, hy: wy * 0.22, high: 0.55 });
   },
   pagoda({ part, trim, h, wx, wy }) {
     const n = max(3, min(7, round(h / 4.5))), r = min(wx, wy);
