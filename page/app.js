@@ -2,7 +2,7 @@
 import { cityOn, looking, held, NoGraphics } from "./live.js";
 import { paceOf } from "./pace.js";
 import { cameraFrom, FRONT } from "../src/trace.js";
-import { lifeOf, nameOf, quiet, Trouble } from "../src/years.js";
+import { askYear, askYears, nameOf, quiet, Trouble } from "../src/years.js";
 import { grouped, hueOf, TAU } from "../src/scene.js";
 import { strokes, widthOf } from "../src/letters.js";
 import * as panel from "./panel.js";
@@ -402,7 +402,9 @@ function zoom(f, x, y) {
 // ---- the page ----
 const canvas = $("city");
 let city,
-  life,
+  login = "",
+  years = null,
+  questions = 0,
   typed = "",
   year,
   away = 0,
@@ -455,39 +457,64 @@ function settle(now) {
   aim = 0;
   if (calm || !city.scene) dim = 0;
 }
-function choose(y) {
-  const now = life.of(y);
-  year = y;
-  settle(now);
-  $("few").hidden = !quiet(now);
-  const q = new URLSearchParams();
-  q.set("user", life.login);
-  if (y) q.set("year", y);
-  history.replaceState(null, "", "?" + q);
-  $("years").replaceChildren(
-    ...[null, ...life.years].map((n) => {
+function choices() {
+  // the earlier years cost the service a question each, so they only come when somebody asks for them
+  const nav = $("years"),
+    held = nav.contains(document.activeElement),
+    button = (text, act, pressed) => {
       const b = document.createElement("button");
       b.type = "button";
-      b.textContent = n ?? "last 365 days";
-      b.setAttribute("aria-pressed", String(n === y || (!n && !y)));
-      b.onclick = () => choose(n);
+      b.textContent = text;
+      if (pressed !== undefined) b.setAttribute("aria-pressed", String(pressed));
+      b.onclick = act;
       return b;
-    }),
+    };
+  nav.replaceChildren(
+    ...[null, ...(years ?? (year ? [year] : []))].map((n) =>
+      button(n ?? "last 365 days", () => visit(login, n), n === year),
+    ),
+    ...(years ? [] : [button("earlier years", earlier)]),
   );
+  if (held) nav.querySelector("[aria-pressed=true]")?.focus();
 }
-async function visit(login, y = null) {
-  say(`Asking for the year of ${login} …`);
-  $("go").disabled = true;
+async function earlier() {
+  const mine = ++questions;
+  say(`Asking for the earlier years of ${login} …`);
   try {
-    life = await lifeOf(login);
-    choose(life.years.includes(y) ? y : null);
+    const found = await askYears(login);
+    if (mine !== questions) return;
+    years = year && !found.includes(year) ? [year, ...found].sort((a, b) => b - a) : found;
+    say("");
+    choices();
+  } catch (error) {
+    if (mine === questions) trouble(error);
+  }
+}
+function trouble(error) {
+  if (!(error instanceof Trouble)) console.error(error);
+  say(error instanceof Trouble ? error.message : "Something went wrong here. Please try again.", true);
+}
+async function visit(name, y = null) {
+  const mine = ++questions; // whoever asks again before the answer is there only wants the last one
+  say(`Asking for the year of ${name} …`);
+  try {
+    const now = await askYear(name, y);
+    if (mine !== questions) return;
+    if (name !== login) years = null;
+    login = name;
+    year = y;
+    settle(now);
+    $("few").hidden = !quiet(now);
+    const q = new URLSearchParams({ user: login });
+    if (y) q.set("year", y);
+    history.replaceState(null, "", "?" + q);
+    choices();
     say("");
   } catch (error) {
-    if (!(error instanceof Trouble)) console.error(error);
-    say(error instanceof Trouble ? error.message : "Something went wrong here. Please try again.", true);
+    if (mine !== questions) return;
+    trouble(error);
     if (!city.scene && !next) await sample();
   }
-  $("go").disabled = false;
 }
 async function sample() {
   const { login, from, counts } = await (await fetch(new URL("sample.json", import.meta.url))).json(),
@@ -886,8 +913,8 @@ $("share").onclick = async () => {
 try {
   city = cityOn(canvas);
   const who = nameOf(asked.get("user") ?? ""),
-    y = Number(asked.get("year")) || null;
-  if (who) visit(who, y);
+    y = Number(asked.get("year"));
+  if (who) visit(who, y >= 2005 && y <= new Date().getUTCFullYear() ? y : null);
   else await sample();
   falls = asked.has("dive") && !calm;
   window.spin = {

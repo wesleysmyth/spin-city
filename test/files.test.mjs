@@ -7,7 +7,7 @@ import { render } from "../src/render.js";
 import { jpegOf } from "../src/jpeg.js";
 import { livingOf } from "../src/living.js";
 import { smaller } from "../src/resize.js";
-import { lifeOf, nameOf, quiet } from "../src/years.js";
+import { askYear, askYears, nameOf, quiet } from "../src/years.js";
 import { yearOf } from "../src/github.js";
 import { year } from "./years.mjs";
 const answer =
@@ -65,13 +65,70 @@ test("a year on the page: days in order, none from tomorrow, and nothing that is
       { date: "2026-05-05", count: "7" },
       { date: "2026-05-06", count: -1 },
     ],
-    life = await lifeOf("ann", { get: answer(days), today: "2027-01-01" });
+    { days: clean } = await askYear("ann", null, { get: answer(days), today: "2027-01-01" });
   assert.deepEqual(
-    life.of().days.map((d) => d.count),
+    clean.map((d) => d.count),
     [1, 2, 3],
   );
-  assert.deepEqual(life.years, [2027, 2026, 2025]);
-  assert.deepEqual(life.of(2026).days, [{ date: "2026-12-31", count: 2 }]);
+});
+test("a name costs one small question, and the earlier years only come when somebody wants them", async () => {
+  // all years at once are one question to GitHub for each of them: up to nine seconds, and a full house would be too much for a free service
+  const asked = [],
+    get = async (url) => {
+      asked.push(url);
+      return answer(
+        url.endsWith("y=all")
+          ? [
+              { date: "2024-06-01", count: 0 },
+              { date: "2025-03-01", count: 1 },
+              { date: "2026-12-31", count: 2 },
+            ]
+          : [{ date: "2026-12-31", count: 2 }],
+      )();
+    },
+    today = "2026-12-31";
+  await Promise.all([askYear("bea", null, { get, today }), askYear("Bea", null, { get, today })]); // pressed twice
+  await askYear("bea", null, { get, today });
+  assert.equal(asked.length, 1);
+  assert.match(asked[0], /\/bea\?y=last$/);
+  assert.deepEqual(await askYears("bea", { get, today }), [2026, 2025]); // and 2024 was dark
+  assert.deepEqual((await askYear("bea", 2025, { get, today })).days, [{ date: "2025-03-01", count: 1 }]);
+  assert.deepEqual(await askYears("bea", { get, today }), [2026, 2025]);
+  assert.equal(asked.length, 2);
+  await askYear("cleo", 2019, { get, today });
+  assert.match(asked[2], /\/cleo\?y=2019$/);
+});
+test("when the first service has trouble, the second one is asked", async () => {
+  const second = {
+      status: 200,
+      ok: true,
+      json: async () => ({ contributions: [{ date: "2026-12-31", contributionCount: 5 }] }),
+    },
+    from = (first) => async (url) => (url.includes("jogruber") ? first() : second),
+    today = "2026-12-31",
+    troubles = [
+      answer([], 503),
+      answer([], 429),
+      async () => ({ status: 200, ok: true, json: async () => JSON.parse("<html>") }),
+      async () => {
+        throw new TypeError("no net");
+      },
+    ];
+  for (const [i, first] of troubles.entries())
+    assert.deepEqual((await askYear("dan-" + i, null, { get: from(first), today })).days, [
+      { date: "2026-12-31", count: 5 },
+    ]);
+  const asked = [];
+  await assert.rejects(
+    askYear("nobody-1", null, {
+      get: async (url) => {
+        asked.push(url);
+        return answer([], 404)();
+      },
+    }),
+    /Nobody/,
+  );
+  assert.equal(asked.length, 1); // who isn't there isn't there for the second one either
 });
 test("only a quiet year gets the word about private work", () => {
   // whoever works where nobody can look sees a city that is far too small, and the reason is a switch in the profile
@@ -106,17 +163,30 @@ test("the year that is still running ends today, although GitHub sends its days 
   ]);
 });
 test("when something goes wrong the page says what", async () => {
-  await assert.rejects(lifeOf("not a name"), /only letters/);
-  await assert.rejects(lifeOf("microsoft", { get: answer([], 404) }), /is called microsoft\. Organisations/); // many type one, and it is there, only without a calendar
-  await assert.rejects(lifeOf("nobody-2", { get: answer([], 429) }), /in a minute/);
+  const ask = (login, get) => askYear(login, null, { get });
+  await assert.rejects(ask("not a name"), /only letters/);
+  await assert.rejects(ask("microsoft", answer([], 404)), /is called microsoft\. Organisations/); // many type one, and it is there, only without a calendar
+  await assert.rejects(ask("nobody-2", answer([], 429)), /in a minute/);
   await assert.rejects(
-    lifeOf("nobody-3", {
-      get: async () => {
-        throw new TypeError("no net");
-      },
+    ask("nobody-3", async () => {
+      throw new TypeError("no net");
     }),
     /connection/,
   );
-  await assert.rejects(lifeOf("nobody-4", { get: answer([]) }), /no days/);
+  await assert.rejects(ask("nobody-4", answer([])), /no days/);
+  await assert.rejects(askYears("nobody-5", { get: answer([], 503) }), /\(503\)/);
+  // the second service says 400 to everything, its own troubles as well: only its words tell whether somebody is there
+  const second = (error) => async (url) =>
+    url.includes("jogruber") ? answer([], 503)() : { status: 400, ok: false, json: async () => ({ error }) };
+  await assert.rejects(ask("nobody-6", second("Error: Could not resolve to a User with the login of 'x'.")), /Nobody/);
+  await assert.rejects(ask("nobody-7", second("Error: API rate limit exceeded")), /\(503\)/);
   assert.deepEqual([" @ann ", "https://github.com/ann/boat?x=1", "ann"].map(nameOf), ["ann", "ann", "ann"]);
+});
+test("what went wrong may be asked again", async () => {
+  let up = false;
+  const get = async () => (up ? answer([{ date: "2026-12-31", count: 1 }])() : answer([], 503)()),
+    ask = () => askYear("eve", null, { get, today: "2026-12-31" });
+  await assert.rejects(ask(), /\(503\)/);
+  up = true;
+  assert.equal((await ask()).days.length, 1);
 });

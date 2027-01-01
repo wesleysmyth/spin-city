@@ -5,7 +5,7 @@
 // To share the work among machines, give each of them a part: 1/4, 2/4 and so on, and put the pictures into one folder.
 import { spawnSync } from "node:child_process";
 import { readdirSync } from "node:fs";
-import { lifeOf } from "./src/years.js";
+import { askYear } from "./src/years.js";
 import { filmOf } from "./src/film.js";
 
 const args = process.argv.slice(2),
@@ -24,8 +24,7 @@ if (!name || share[0] < 1 || share[0] > share[1] || wide % 16) {
   process.exit(1);
 }
 try {
-  const city = (await lifeOf(name)).of(year);
-  if (!city.days.length) throw new Error(`There are no days for ${name} in ${year}.`);
+  const city = await askYear(name, year);
   const file = name + (year ? "-" + year : "") + (rounds > 1 ? `-${rounds}x` : ""),
     folder = file + "-film";
   let done = 0;

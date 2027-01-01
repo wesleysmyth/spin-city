@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // node draw.mjs NAME [YEAR]   draws NAME.jpg (4K) and NAME.svg (for a README) into this folder
 import { writeFileSync } from "node:fs";
-import { lifeOf } from "./src/years.js";
+import { askYear } from "./src/years.js";
 import { picturesOf } from "./src/pictures.js";
 import { grouped } from "./src/scene.js";
 
@@ -11,8 +11,7 @@ if (!name || (year && !/^20\d\d$/.test(year))) {
   process.exit(1);
 }
 try {
-  const city = (await lifeOf(name)).of(year && Number(year));
-  if (!city.days.length) throw new Error(`There are no days for ${name} in ${year}.`);
+  const city = await askYear(name, year);
   console.log(`Drawing ${city.days.length} days. This takes one to three minutes.`);
   const { still, living, lit } = await picturesOf(city),
     file = name + (year ? "-" + year : "");
