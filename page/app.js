@@ -1,5 +1,6 @@
 // What one can do on the page: look around, fly, ask for somebody else, pick a day, take a picture.
 import { cityOn, looking, held, NoGraphics } from "./live.js";
+import { paceOf } from "./pace.js";
 import { cameraFrom } from "../src/trace.js";
 import { lifeOf, nameOf, Trouble } from "../src/years.js";
 import { grouped, hueOf, TAU } from "../src/scene.js";
@@ -81,7 +82,7 @@ function zoom(f, x, y) {
 }
 
 // ---- the page ----
-const canvas = $("city"); let city, life, year, away = 0, losses = 0, picked = -1, dim = 0, aim = 1, next = null, scale = min(devicePixelRatio || 1, 2), slow = 0, seen = 0, last = 0, clock = 0, view;
+const canvas = $("city"); let city, life, year, away = 0, losses = 0, picked = -1, dim = 0, aim = 1, next = null, scale = min(devicePixelRatio || 1, 2), pace = paceOf(), last = 0, clock = 0, view;
 const say = (text, trouble = false) => { const s = $("say"); s.textContent = text; s.classList.toggle("trouble", trouble); s.hidden = !text; };
 function labels(scene) {
   write($("who"), scene.login, 30, 0.095); write($("many"), grouped(scene.total), 88, 0.07); write($("days"), `contribution${scene.total === 1 ? "" : "s"} in ${scene.days} day${scene.days === 1 ? "" : "s"}`, 17, 0.1); write($("rule"), scene.total ? "every lit window is one" : "the lights are out this year", 12, 0.11); write($("from"), scene.span.first, 11, 0.11); write($("to"), scene.span.end, 11, 0.11);
@@ -143,8 +144,7 @@ function turn(now) {
   if (next && fall) stop(); if (next && dim <= 0.02) { city.build(next); city.year = next; labels(city.scene); next = null; aim = 1; if (eye.far < 90) { Object.assign(eye, HERO); Object.assign(want, HERO); } dive = null; document.body.classList.remove("diving"); $("tip").hidden = true; document.body.classList.add("ready"); if (falls) { falls = false; plunge(); } } dim += clamp(aim - dim, -long * 2.4, long * 1.1); if (!city.scene) return;
   if (fall) falling(long); else if (dive) { dive.time += long; if (dive.time > LONG) { dive.time = LONG; view = viewOf(canvas.width / canvas.height); arrive(); } }
   else if (flight >= 0) { flight += long; if (flight > 48) { fly(-1); Object.assign(eye, HERO); Object.assign(want, HERO); idle = 0; } } else { intro = min(1, intro + long / 6.5); idle += long; if (!calm && idle > 4 && intro >= 1 && want.far > 120) want.turn += long * 1.5 * min(1, (idle - 4) / 3); const k = 1 - exp(-long * 7); for (const key of ["turn", "up", "far", "x", "y", "aim"]) eye[key] += (want[key] - eye[key]) * k; }
-  // as sharp as the card can do smoothly
-  slow += (long * 1000 - slow) * 0.06; if (++seen > 50 && !fall) { const before = scale; if (slow > 27 && scale > 0.5) scale = max(0.5, scale * 0.85); else if (slow < 13 && scale < min(devicePixelRatio || 1, 2)) scale = min(min(devicePixelRatio || 1, 2), scale * 1.08); if (scale !== before) { seen = 0; slow = 18; } }
+  scale = pace.next(scale, long * 1000, min(devicePixelRatio || 1, 2), Boolean(fall));
   fit(); view = viewOf(canvas.width / canvas.height); city.show(view, { time: clock, picked, dim: dim * dim, samples: scale > 1.5 ? 2 : 4, steps: scale < 0.8 ? 56 : 84 }); if (fall?.fresh) { city.remember(); fall.fresh = false; }
 }
 

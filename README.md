@@ -68,6 +68,7 @@ The city is built again every night, in your own repository. `city.svg` is the p
 | A park | A day off |
 | A bridge between two towers | Two days in a row, where there is room for one |
 | A gate over the ring road | The first of a month |
+| The number above a window | The floor, and which window it is there |
 | The people | Most of them work. Some look out of the window, and half of those wave. In one room in twenty only a cat is at home |
 
 ## Good to know
@@ -86,6 +87,7 @@ Plain JavaScript without any packages or build step. The page, the Action and th
 - `scene.js` is the plan: which tower stands where, and which of its windows are lit. `details.js` and `walls.js` add everything that one finds only from near. For a busy year that makes some 60,000 pieces, and every one of them is a simple upright shape: four sides, eight, or round.
 - `rays.js`, `trace.js` and `surface.js` are a ray tracer. For the still it sends two rays through every pixel, looks for the pixels that differ from their neighbours, and sends ten more through those.
 - `room.js` is the room behind a window. Nothing about it is stored: who is at home, what hangs on the wall and what is on the screen follows from the number of the window. So there can be forty thousand of them.
+- `facade.js` is the wall around it: frames with their screws, rivets, vents, pipes, the number of the room, and the light that falls out of it. It is written down once, in words that both a processor and a graphics card understand.
 - `clouds.js` and `sky.js` make the weather and the planet, `finish.js` the traffic, the glow and the colours, and `jpeg.js` the file.
 - `flight.js` is the flight without an end. It picks the window, and whoever lives there gets up and waves. Somewhere in the picture is a window, behind it a screen, and on the screen the picture, with the window in it. There is exactly one point that lies at the same place in all of them. The camera flies to that point.
 - `page/` has the same city once more for graphics cards, in real time.
