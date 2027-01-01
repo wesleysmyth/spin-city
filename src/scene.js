@@ -7,7 +7,7 @@ import { detailsOf, SIGNS } from "./details.js";
 
 const { cos, sin, tan, PI, SQRT2, max, min, round, floor, hypot } = Math;
 export const TAU = 2 * PI, WEEKS = 54, STEP = TAU / WEEKS / 7;
-export const IN = 30, RING = 8, OUT = IN + 7 * RING, EDGE = 100, RISE = 3, CORE = 8 * RISE, CLOUDS = -40, HIGHEST = 96;
+export const IN = 30, RING = 8, OUT = IN + 7 * RING, EDGE = 100, RISE = 3, CORE = 8 * RISE, CLOUDS = -40, HIGHEST = 96, QUIET = 400;
 export const KIND = { tower: 0, metal: 1, light: 2, terrace: 3, plateau: 4, road: 5, hull: 6, pad: 7, leaf: 8, lawn: 9, water: 10, folk: 11, sign: 12 };
 
 export const grouped = (n) => String(n).replace(/\B(?=(\d{3})+$)/g, ",");
@@ -195,8 +195,12 @@ export function sceneOf({ login, days }, { dense = 20, details = true } = {}) {
     }
     // the lit ones: as many as there were contributions, scattered over all the places there are
     const places = Uint32Array.from({ length: slots() }, (_, p) => p), on = new Uint8Array(places.length);
+    // in a quiet year every light counts, so most of them are where one can see them from the front
+    const front = (p) => { for (const b of own) { if (p >= b.slots) { p -= b.slots; continue; } const side = b.cols.findIndex((n) => (p -= n * b.rows) < 0), t = (TAU * side) / b.sides, x = cos(t) / b.hx, y = sin(t) / b.hy; return -(b.ca * x + b.sa * y) / hypot(x, y); } };
     for (let c = 0; c < count; c++) {
-      const j = c + floor(roll() * (places.length - c)), p = places[j];
+      const any = () => c + floor(roll() * (places.length - c)); let j = any();
+      for (let k = 0; k < 6 && total < QUIET; k++) { const i = any(); if (front(places[i]) > front(places[j])) j = i; }
+      const p = places[j];
       places[j] = places[c];
       on[p] = 1 + floor(roll() * 255);
     }

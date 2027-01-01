@@ -5,14 +5,14 @@ import { roomsWith } from "./room.js";
 const { abs, floor, min, max, exp, atan2, hypot, PI, SQRT2, imul } = Math;
 export const chance = (x, y, z) => { let h = (imul(x | 0, 374761393) + imul(y | 0, 668265263) + imul(z | 0, 1442695041)) | 0; h = imul(h ^ (h >>> 13), 1274126177); h = imul(h ^ (h >>> 16), 0x2c1b3c6d); return ((h ^ (h >>> 15)) >>> 0) / 4294967296; };
 
-export function surfaceOf({ columns, windows, marks, atlas, months, names, last, offset }, { picture, now = 0 } = {}) {
+export function surfaceOf({ columns, windows, marks, atlas, months, names, last, offset }, { picture, now = 0, target } = {}) {
   const { KINDS, SIDES, CUT, LEVEL, ROWS, POWER, HX, HY, HZ, Z, SIGN, HUE, FACES, COLS, FIRST } = columns, yearAt = yearAround(last);
   // light given off (r, g, b), colour (all things are grey, a little towards blue), mirror: 0 to 1, rough: 0 for glass
   const m = { r: 0, g: 0, b: 0, base: 0, mirror: 0, rough: 0, id: -1, su: -1, sv: 0 }; // and which window it was, and where on a screen behind it
   const add = (k, r, g, b) => { m.r += r * k; m.g += g * k; m.b += b * k; };
   const letter = (s, a, z) => { const x = floor(((a < 0 ? a + TAU : a) / TAU) * s.wide) % s.wide, y = floor(z * s.dense); return y < 0 || y >= s.high ? 0 : s.pixels[y * s.wide + x] / 255; };
 
-  const room = roomsWith(chance, picture);
+  const room = roomsWith(chance, picture, target);
   function tower(q, f, spot, fine, way, pixel) {
     const r = HUE[q * 3], g = HUE[q * 3 + 1], u = HUE[q * 3 + 2];
     if (f >= TOP) { // roofs: dark, with an edge of light

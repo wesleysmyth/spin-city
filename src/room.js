@@ -22,12 +22,13 @@ function cityOn(chance, picture, x, y, o) {
   else { o.r = 0.1 + 0.1 * (1 - up); o.g = 0.07 + 0.1 * (1 - up); o.b = 0.3 + 0.2 * (1 - up); }
 }
 
-export function roomsWith(chance, picture) {
-  let gone = 0, duck = false, reads = false, id = 0, like = 1, time = 0, who = 0, sx = 0, sz = 0, ct = 1, st = 0, plant = 0, px = 0, m = 0, best = 9, up = 0, waves = false;
+// host: the window one flies into. Whoever lives there gets up and waves
+export function roomsWith(chance, picture, host = -1) {
+  let gone = 0, duck = false, reads = false, id = 0, like = 1, time = 0, who = 0, sx = 0, sz = 0, ct = 1, st = 0, plant = 0, px = 0, m = 0, best = 9, up = 0, waves = false, cat = false, cloth = 0.5; // cloth: under 0.3 there are curtains, over 0.9 a blind
   const h = (n) => chance(id, n, 77), near = (d, k) => { if (d < best) { best = d; m = k; } };
   // who = 0 sits at the desk, 1 stands at the window, 2 is a cat
   function enter(window, wide, now) {
-    id = window; like = wide; time = now; const k = h(5), t = h(6); who = k < 0.84 ? 0 : k < 0.95 ? 1 : 2; waves = h(9) < 0.5;
+    id = window; like = wide; time = now; const mine = id === host, k = mine ? 0.9 : h(5), t = h(6); who = k < 0.84 ? 0 : k < 0.95 ? 1 : 2; waves = mine || h(9) < 0.5; cat = who === 2 || (!mine && h(10) < 0.07); cloth = mine ? 0.5 : h(22);
     const way = who || like < 0.85 || t < 0.36 ? 0 : t < 0.68 ? 1 : -1; ct = way ? 0 : 1; st = way; // which way the desk stands: to the back, to the right, to the left
     sx = like * (0.5 + (who ? (h(1) < 0.5 ? -0.16 : 0.16) : way ? 0 : (h(1) - 0.5) * 0.3)) - way * 0.24; sz = who ? 0.72 : way ? 0.52 + 0.16 * h(2) : 0.42; gone = who ? (h(1) < 0.5 ? -0.3 : 0.3) : 0; duck = h(23) < 0.4; reads = h(24) < 0.45; plant = h(7) < 0.5 ? 1 : 0; px = (h(8) < 0.5) === (way > 0) ? 0.02 : like - 0.02; up = sin(now * 7 + id);
   }
@@ -60,7 +61,7 @@ export function roomsWith(chance, picture) {
         else { near(limb(X, y, Z, 0.1, 0.58, 0, 0.13, 0.46, 0.02, 0.025), CLOTH); near(limb(X, y, Z, 0.13, 0.46, 0.02, 0.05, 0.5, 0.09, 0.019), CLOTH); near(max(hypot(X - 0.035, Z - 0.1) - 0.02, abs(y - 0.515) - 0.026), CUP); near(limb(X, y, Z, -0.125, 0.45, 0.012, -0.12, 0.34, 0.03, 0.018), SKIN); }
       } else near(far, CLOTH);
     }
-    if (who === 2 || h(10) < 0.07) { // a cat on the sill
+    if (cat) { // a cat on the sill
       const X = x - like * (0.25 + 0.5 * h(1)), Z = 0.1 - z, S = abs(X), far = box(X - 0.03, y - 0.13, Z, 0.13, 0.15, 0.08); if (far < 0.06) { near(egg(X, y - 0.085, Z + 0.012, 0.056, 0.09, 0.06), CAT); near(egg(S - 0.022, y - 0.045, Z - 0.035, 0.014, 0.05, 0.016), CAT); near(egg(X, y - 0.196, Z - 0.012, 0.046, 0.04, 0.04), CAT); near(limb(S, y, Z, 0.027, 0.222, -0.012, 0.034, 0.248, -0.012, 0.008), CAT); const q = 0.03 * sin(time * 1.6 + id); near(limb(X, y, Z, 0.04, 0.014, 0.03, 0.12, 0.016, 0.01, 0.012), CAT); near(limb(X, y, Z, 0.12, 0.016, 0.01, 0.145, 0.06 + q, 0, 0.011), CAT); } else near(far, CAT);
     }
     const green = plant ? hypot(x - px, z - 1.08) - 0.2 : 9; if (green >= 0.1) near(green, LEAF); else { const X = abs(x - px), Z = abs(z - 1.08), r = hypot(X, Z); near(max(r - 0.05 - 0.15 * y, abs(y - 0.07) - 0.07), CUP); near(limb(X, y, Z, 0, 0.14, 0, 0.03, 0.42, 0.02, 0.008), WOOD); near(egg(X - 0.07, y - 0.42, Z - 0.03, 0.075, 0.022, 0.035), LEAF); near(egg(X - 0.03, y - 0.53, Z - 0.075, 0.035, 0.026, 0.075), LEAF); near(egg(X - 0.06, y - 0.62, Z - 0.02, 0.06, 0.03, 0.03), LEAF); near(egg(X, y - 0.7, Z, 0.022, 0.085, 0.022), LEAF); }
@@ -119,11 +120,12 @@ export function roomsWith(chance, picture) {
       const shade = min(1, max(0.25, things(X + nx * 0.07, Y + ny * 0.07, Z + nz * 0.07) / 0.07)) * (0.55 + 0.45 * min(1, max(0, things(X + Lx * L * 0.2, Y + Ly * L * 0.2, Z + Lz * L * 0.2) / 0.09))), all = 0.26 + lamp;
       o.r = cr * (all * 1.06 * shade + cool * 0.45) + cr * glow; o.g = cg * (all * 0.96 * shade + cool * 0.8) + cg * glow; o.b = cb * (all * 0.84 * shade + cool * 1.15) + cb * glow;
     }
-    const k = oz ? 0.5 : h(22); if (k < 0.3) { const edge = 0.1 + 0.25 * k, f = min(x, 1 - x); if (f < edge) { const fold = 0.5 + 0.3 * sin(x * like * 110 + 2 * sin(y * 3)); o.r = o.r * 0.12 + (r * 0.6 + 0.3) * fold; o.g = o.g * 0.12 + (g * 0.6 + 0.3) * fold; o.b = o.b * 0.12 + (b * 0.6 + 0.3) * fold; } } // curtains
+    const k = oz ? 0.5 : cloth; if (k < 0.3) { const edge = 0.1 + 0.25 * k, f = min(x, 1 - x); if (f < edge) { const fold = 0.5 + 0.3 * sin(x * like * 110 + 2 * sin(y * 3)); o.r = o.r * 0.12 + (r * 0.6 + 0.3) * fold; o.g = o.g * 0.12 + (g * 0.6 + 0.3) * fold; o.b = o.b * 0.12 + (b * 0.6 + 0.3) * fold; } } // curtains
     else if (k > 0.9 && y > 0.6) { const s = (y * 26) % 1 < 0.55 ? 1 : 0.15; o.r = o.r * (1 - s) + 0.6 * s * (r * 0.5 + 0.4); o.g = o.g * (1 - s) + 0.6 * s * (g * 0.5 + 0.4); o.b = o.b * (1 - s) + 0.6 * s * (b * 0.5 + 0.4); } // a blind
     return who;
   }
   // who lives behind a window and where the screen stands, in the measures of the room
-  room.guest = (window, wide) => { enter(window, wide, 0); return { who, waves, cat: who === 2 || h(10) < 0.07, open: h(22) >= 0.3 && h(22) <= 0.9, duck, hung: h(4) >= 0.5 && h(26) < 0.75, screen: [sx + 0.488 * st, 0.495, sz + 0.488 * ct] }; };
+  room.guest = (window, wide) => { enter(window, wide, 0); return { who, waves, cat, open: cloth >= 0.3 && cloth <= 0.9, duck, hung: h(4) >= 0.5 && h(26) < 0.75, screen: [sx + 0.488 * st, 0.495, sz + 0.488 * ct] }; };
+  room.host = (window) => { host = window; return room; };
   return room;
 }

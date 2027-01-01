@@ -2,14 +2,15 @@
 import { DEEP, SIDE, TOP, LAMP, WIDE, HIGH } from "../src/room.js";
 const f = (v) => (Number.isInteger(v) ? v + ".0" : String(v));
 export const room = `
-int rId, rWho; float rWide, rTime, rSx, rSz, rCt, rSt, rPlant, rPx, rUp, rPlace, rLong, rEars; bool rWave, rCat, rBare, rDuck, rReads; float rBest, rGone; int rMat;
+uniform int uHost; // the window one flies into: whoever lives there gets up and waves
+int rId, rWho; float rCloth, rWide, rTime, rSx, rSz, rCt, rSt, rPlant, rPx, rUp, rPlace, rLong, rEars; bool rWave, rCat, rBare, rDuck, rReads; float rBest, rGone; int rMat;
 float luck(int n) { return chance(rId, n, 77); }
 float cube(vec3 p, vec3 b) { vec3 q = abs(p) - b; return length(max(q, 0.0)) + min(max(q.x, max(q.y, q.z)), 0.0); }
 float limb(vec3 p, vec3 a, vec3 b, float r) { vec3 d = b - a; return length(p - a - d * clamp(dot(p - a, d) / dot(d, d), 0.0, 1.0)) - r; }
 float egg(vec3 p, vec3 s) { return (length(p / s) - 1.0) * min(s.x, min(s.y, s.z)); }
 void near(float d, int k) { if (d < rBest) { rBest = d; rMat = k; } }
 void enter(int id, float wide, float now) {
-  rId = id; rWide = wide; rTime = now; float k = luck(5), t = luck(6); rWho = k < 0.84 ? 0 : k < 0.95 ? 1 : 2; rWave = luck(9) < 0.5; rPlace = luck(1); rCat = rWho == 2 || luck(10) < 0.07; rLong = luck(13); rBare = luck(12) < 0.5; rEars = luck(14);
+  rId = id; rWide = wide; rTime = now; bool mine = id == uHost; float k = mine ? 0.9 : luck(5), t = luck(6); rWho = k < 0.84 ? 0 : k < 0.95 ? 1 : 2; rWave = mine || luck(9) < 0.5; rPlace = luck(1); rCat = rWho == 2 || (!mine && luck(10) < 0.07); rCloth = mine ? 0.5 : luck(22); rLong = luck(13); rBare = luck(12) < 0.5; rEars = luck(14);
   float way = rWho > 0 || wide < 0.85 || t < 0.36 ? 0.0 : t < 0.68 ? 1.0 : -1.0; rCt = way == 0.0 ? 1.0 : 0.0; rSt = way;
   rSx = wide * (0.5 + (rWho > 0 ? (rPlace < 0.5 ? -0.16 : 0.16) : way != 0.0 ? 0.0 : (rPlace - 0.5) * 0.3)) - way * 0.24; rSz = rWho > 0 ? 0.72 : way != 0.0 ? 0.52 + 0.16 * luck(2) : 0.42; rGone = rWho > 0 ? (rPlace < 0.5 ? -0.3 : 0.3) : 0.0; rDuck = luck(23) < 0.4; rReads = luck(24) < 0.45; rPlant = luck(7) < 0.5 ? 1.0 : 0.0; rPx = (luck(8) < 0.5) == (way > 0.0) ? 0.02 : wide - 0.02; rUp = sin(now * 7.0 + float(id));
 }
@@ -120,7 +121,7 @@ vec3 roomAt(int id, vec2 at, vec3 d, float wide, vec3 tint, float now, float fro
     vec3 q = vec3(rSx + 0.5 * rSt, 0.495, rSz + 0.5 * rCt) - p; float q2 = dot(q, q); q /= sqrt(q2 + 1e-4); float cool = rWho == 0 ? max(0.0, dot(n, q)) * max(0.0, q.x * rSt + q.z * rCt) * 0.14 / (0.05 + q2) : 0.0;
     light = c * ((0.26 + lamp) * shade * vec3(1.06, 0.96, 0.84) + cool * vec3(0.45, 0.8, 1.15) + glow);
   }
-  float k = from > 0.0 ? 0.5 : luck(22); if (k < 0.3) { float b = min(at.x, 1.0 - at.x); if (b < 0.1 + 0.25 * k) light = light * 0.12 + (tint * 0.6 + 0.3) * (0.5 + 0.3 * sin(at.x * wide * 110.0 + 2.0 * sin(at.y * 3.0))); } else if (k > 0.9 && at.y > 0.6) { float b = fract(at.y * 26.0) < 0.55 ? 1.0 : 0.15; light = light * (1.0 - b) + 0.6 * b * (tint * 0.5 + 0.4); }
+  float k = from > 0.0 ? 0.5 : rCloth; if (k < 0.3) { float b = min(at.x, 1.0 - at.x); if (b < 0.1 + 0.25 * k) light = light * 0.12 + (tint * 0.6 + 0.3) * (0.5 + 0.3 * sin(at.x * wide * 110.0 + 2.0 * sin(at.y * 3.0))); } else if (k > 0.9 && at.y > 0.6) { float b = fract(at.y * 26.0) < 0.55 ? 1.0 : 0.15; light = light * (1.0 - b) + 0.6 * b * (tint * 0.5 + 0.4); }
   return light;
 }
 `;
