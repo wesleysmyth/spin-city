@@ -93,87 +93,136 @@ export const indoorsAt = ({ id, pane, hue }, eye) => {
   return at[2] > -GLASS ? { id, pane, hue, at } : null;
 };
 
-// The best window for it: it faces this way, and nothing stands between. Who lives there will wave, and their screen faces the
-// glass. luck: 0 for always the same window, or dice for another one each time
-export const windowFor = (scene, columns, home, luck = () => 0) =>
-  [true, false].reduce((found, strict) => found ?? search(scene, columns, home, luck, strict), null);
+// Looks for the windows one can fly into: they face this way, and nothing stands between. Who lives there will wave, and their
+// screen faces the glass
 const HIDDEN = 0.3; // in a quiet year the window may come out from behind another tower during the first part of the flight
-function search(scene, columns, home, luck, strict) {
+function scout({ boxes, windows }, columns) {
   const rooms = roomsWith(chance),
     { meet, hit } = raysThrough(columns),
-    found = [],
-    lit = new Map(),
-    all = new Map();
-  for (const b of scene.boxes)
-    if (b.kind === KIND.tower) {
-      lit.set(b.day, (lit.get(b.day) ?? 0) + b.power * b.slots);
-      all.set(b.day, (all.get(b.day) ?? 0) + b.slots);
-    }
-  scene.boxes.forEach((b, q) => {
-    if (b.kind !== KIND.tower || !b.sides || b.taper) return;
-    for (let face = 0; face < b.sides; face += b.sides === 8 ? 2 : 1) {
-      const n = columns.COLS[columns.FACES[q] + face],
-        first = columns.FIRST[columns.FACES[q] + face];
-      if (!n) continue;
-      const sample = windowOf(b, face, n, 0, 0),
-        side = dot(sample.normal, home.back);
-      if (side < (strict ? 0.55 : 0.3) || sample.like < (strict ? 0.95 : 0.75)) continue;
-      for (let id = first; id < first + n * b.rows; id++)
-        if (scene.windows[id]) {
-          const g = rooms.host(id).guest(id, sample.like),
-            pane = windowOf(b, face, n, (id - first) % n, floor((id - first) / n)),
-            [x, y, , deep] = home.see(pane.corner);
-          if (x < home.wide * 0.2 || x > home.wide * 0.85) continue;
-          found.push({
-            id,
-            q,
-            day: b.day,
-            hue: b.hue,
-            pane,
-            screen: g.screen,
-            good:
-              4 * luck() +
-              (6 * lit.get(b.day)) / all.get(b.day) +
-              0.5 * g.duck +
-              0.5 * g.hung +
-              1.5 * g.books +
-              pane.high * 2.5 +
-              min(1.7, pane.like) -
-              2 * abs(side - 0.9) -
-              abs(x / home.wide - 0.55) -
-              0.004 * deep,
-          });
-        }
-    }
+    days = new Map();
+  boxes.forEach((b, q) => {
+    if (b.kind !== KIND.tower) return;
+    if (!days.has(b.day)) days.set(b.day, { lit: 0, all: 0, towers: [] });
+    const d = days.get(b.day);
+    d.lit += b.power * b.slots;
+    d.all += b.slots;
+    if (b.sides && !b.taper) d.towers.push(q);
   });
-  found.sort((a, b) => b.good - a.good);
-  return (
-    found.find(({ q, pane, screen }) => {
-      const { moment } = flightTo(home, pane, screen),
-        side = strict ? 0.16 : 0.05;
-      let before = null;
-      for (let t = 0; t <= 1; t += 1 / 160) {
-        const { eye, back, right, over } = moment(t),
-          [x, y, z] = inRoom(pane, eye);
-        if (z > -0.02) return x > side && x < pane.like - side && y > 0.2 && y < 0.9; // through the glass, with some room on all sides
-        const d = less(flightAim(pane, screen), eye),
-          l = hypot(...d),
-          reach = l * (-z / (screen[2] - z));
-        if (meet(...eye, ...d.map((v) => v / l), reach * 0.995, false) && hit.who !== q && (strict || t > HIDDEN))
-          return false; // another tower stands between
-        const room = min(0.9, 0.03 * l + 0.01);
-        for (const way of [right, over, right.map((v) => -v), over.map((v) => -v), back.map((v) => -v)])
-          if (-z * pane.high > room && meet(...eye, ...way, room, true)) return false;
-        if (before) {
-          const m = less(eye, before),
-            f = hypot(...m);
-          if (meet(...before, ...m.map((v) => v / f), f, true)) return false;
-        }
-        before = eye;
+  for (const [day, { lit, towers }] of days) if (!lit || !towers.length) days.delete(day);
+
+  // the lit windows of one day that can be seen well from here, each with how much there is to see
+  function facing(home, day, strict) {
+    const { lit, all, towers } = days.get(day),
+      found = [];
+    for (const q of towers) {
+      const b = boxes[q];
+      for (let face = 0; face < b.sides; face += b.sides === 8 ? 2 : 1) {
+        const n = columns.COLS[columns.FACES[q] + face],
+          first = columns.FIRST[columns.FACES[q] + face];
+        if (!n) continue;
+        const sample = windowOf(b, face, n, 0, 0),
+          side = dot(sample.normal, home.back);
+        if (side < (strict ? 0.55 : 0.3) || sample.like < (strict ? 0.95 : 0.75)) continue;
+        for (let id = first; id < first + n * b.rows; id++)
+          if (windows[id]) {
+            const pane = windowOf(b, face, n, (id - first) % n, floor((id - first) / n)),
+              [x, , , deep] = home.see(pane.corner);
+            if (x < home.wide * 0.2 || x > home.wide * 0.85) continue;
+            const g = rooms.host(id).guest(id, sample.like),
+              good =
+                (6 * lit) / all +
+                0.5 * g.duck +
+                0.5 * g.hung +
+                1.5 * g.books +
+                pane.high * 2.5 +
+                min(1.7, pane.like) -
+                2 * abs(side - 0.9) -
+                abs(x / home.wide - 0.55) -
+                0.004 * deep;
+            found.push({ id, q, day, hue: b.hue, pane, screen: g.screen, good });
+          }
       }
-      return false;
-    }) ?? null
-  );
+    }
+    return found;
+  }
+
+  function free(home, { q, pane, screen }, strict) {
+    const { moment } = flightTo(home, pane, screen),
+      side = strict ? 0.16 : 0.05;
+    let before = null;
+    for (let t = 0; t <= 1; t += 1 / 160) {
+      const { eye, back, right, over } = moment(t),
+        [x, y, z] = inRoom(pane, eye);
+      if (z > -0.02) return x > side && x < pane.like - side && y > 0.2 && y < 0.9; // through the glass, with some room on all sides
+      const d = less(flightAim(pane, screen), eye),
+        l = hypot(...d),
+        reach = l * (-z / (screen[2] - z));
+      if (meet(...eye, ...d.map((v) => v / l), reach * 0.995, false) && hit.who !== q && (strict || t > HIDDEN))
+        return false; // another tower stands between
+      const room = min(0.9, 0.03 * l + 0.01);
+      for (const way of [right, over, right.map((v) => -v), over.map((v) => -v), back.map((v) => -v)])
+        if (-z * pane.high > room && meet(...eye, ...way, room, true)) return false;
+      if (before) {
+        const m = less(eye, before),
+          f = hypot(...m);
+        if (meet(...before, ...m.map((v) => v / f), f, true)) return false;
+      }
+      before = eye;
+    }
+    return false;
+  }
+  return { days: [...days.keys()], facing, free };
+}
+const best = (a, b) => b.good - a.good;
+
+// the best window of the whole year, always the same one
+export function windowFor(scene, columns, home) {
+  const { days, facing, free } = scout(scene, columns);
+  for (const strict of [true, false]) {
+    const all = days.flatMap((day) => facing(home, day, strict)).sort(best),
+      found = all.find((w) => free(home, w, strict));
+    if (found) return found;
+  }
+  return null;
+}
+
+// The endless flight, round after round. From one side most of the year stands behind other towers, so each round begins on
+// another side, and goes to a day where nobody was yet. Only when there is no such day left do they come back.
+// homeAt: the camera on that side. luck: dice. Looking for a window takes longer than a picture may, so this gives nothing
+// again and again, until it has found one: whoever asks can go on later
+const GOLDEN = 180 * (3 - Math.sqrt(5)), // degrees. However often one turns by it, the sides stay evenly spread
+  SIDES = 13,
+  TRIES = 5;
+export function* tour(scene, columns, homeAt, turn, luck) {
+  const { days, facing, free } = scout(scene, columns);
+  let seen = new Set(),
+    last = null;
+  const anyOrder = (list) => list.map((v) => [luck(), v]).sort(([a], [b]) => a - b);
+  function* look() {
+    for (const strict of [true, false])
+      for (let k = 0; k < SIDES; k++, turn += GOLDEN) {
+        const home = homeAt(turn);
+        for (const [, day] of anyOrder(days.filter((d) => !seen.has(d)))) {
+          for (const w of facing(home, day, strict).sort(best).slice(0, TRIES)) {
+            if (free(home, w, strict)) return { ...w, ...flightTo(home, w.pane, w.screen), home, turn };
+            yield;
+          }
+          yield;
+        }
+      }
+    return null;
+  }
+  while (true) {
+    const found = yield* look();
+    if (found) {
+      seen.add(found.day);
+      last = found;
+      turn += GOLDEN;
+      yield found;
+    } else if (seen.size) seen = new Set(seen.size > 1 ? [last.day] : []);
+    else if (last) yield last;
+    else return;
+  }
 }
 const flightAim = ({ corner, right, normal, high }, s) =>
   along(corner, [right, s[0] * high], [[0, 0, 1], s[1] * high], [normal, -s[2] * high]);

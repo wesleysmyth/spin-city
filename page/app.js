@@ -111,19 +111,46 @@ function flown(t) {
     at: [0, 1, 2].map((k) => curve((w) => polar(w[4], w[5], w[6])[k])),
   };
 }
+// how the picture is cut out: how long the lens is, and how far the middle of the city lies from the middle of the picture
+const cutOut = (ratio) => {
+  const wide = ratio > 1.25;
+  return {
+    wide,
+    lens: LENS * (wide ? 1 : clamp(ratio / 1.25, 0.42, 1) ** 0.55),
+    shift: wide ? [0.045, 0.01] : [0, -0.03],
+  };
+};
+// what somebody sees from a place on that globe
+function standing(at, ratio) {
+  const { wide, lens, shift } = cutOut(ratio),
+    a = ((at.turn - 90) * PI) / 180,
+    e = (at.up * PI) / 180,
+    far = at.far * (wide ? 1 : 1 + 0.5 * (1.25 - min(ratio, 1.25)) * clamp(at.far / 200, 0, 1)),
+    calmer = clamp(at.far / 60, 0, 1);
+  return looking(
+    [at.x + cos(a) * cos(e) * far, at.y + sin(a) * cos(e) * far, at.aim + sin(e) * far],
+    [at.x, at.y, at.aim],
+    lens,
+    ratio,
+    shift.map((v) => v * calmer),
+    clamp(at.far * 0.08, 0.02, 0.3),
+  );
+}
+// one moment of a round of the endless dive
+function momentOf(round, time, ratio) {
+  const c = round.moment(time / ROUND),
+    { lens, shift } = cutOut(ratio),
+    far = hypot(...c.eye.map((v, i) => v - round.aim[i]));
+  return {
+    ...held({ ...c, up: c.over }, lens, ratio, shift, clamp(far * 0.02, 0.003, 0.3)),
+    indoors: round.inside(c.eye),
+    host: round.id,
+    sky: round.sky,
+  };
+}
 function viewOf(ratio) {
-  const wide = ratio > 1.25,
-    lens = LENS * (wide ? 1 : clamp(ratio / 1.25, 0.42, 1) ** 0.55),
-    shift = wide ? [0.045, 0.01] : [0, -0.03];
-  if (fall?.way) {
-    const c = fall.way.moment(fall.time / ROUND),
-      far = hypot(...c.eye.map((v, i) => v - fall.way.aim[i]));
-    return {
-      ...held({ ...c, up: c.over }, fall.lens, ratio, fall.shift, clamp(far * 0.02, 0.003, 0.3)),
-      indoors: fall.way.inside(c.eye),
-      host: fall.way.id,
-    };
-  }
+  const { lens, shift } = cutOut(ratio);
+  if (fall?.round) return momentOf(fall.round, fall.time, ratio);
   if (flight >= 0) {
     const f = flown(flight),
       k = ease(clamp(min(flight, 48 - flight) / 5, 0, 1));
@@ -155,22 +182,8 @@ function viewOf(ratio) {
       lens,
     };
   }
-  const k = 1 - ease(clamp(intro, 0, 1)),
-    a = ((eye.turn - 70 * k - 90) * PI) / 180,
-    e = ((eye.up + 16 * k) * PI) / 180,
-    far = (eye.far + 420 * k) * (wide ? 1 : 1 + 0.5 * (1.25 - min(ratio, 1.25)) * clamp(eye.far / 200, 0, 1)),
-    calmer = clamp(eye.far / 60, 0, 1);
-  return {
-    ...looking(
-      [eye.x + cos(a) * cos(e) * far, eye.y + sin(a) * cos(e) * far, eye.aim + sin(e) * far],
-      [eye.x, eye.y, eye.aim],
-      lens,
-      ratio,
-      shift.map((v) => v * calmer),
-      clamp(eye.far * 0.08, 0.02, 0.3),
-    ),
-    lens,
-  };
+  const k = 1 - ease(clamp(intro, 0, 1));
+  return standing({ ...eye, turn: eye.turn - 70 * k, up: eye.up + 16 * k, far: eye.far + 420 * k }, ratio);
 }
 // from wherever one is, straight to one window: each second the same part of the way that is left
 function approach({ from, at }, light, s) {
@@ -187,19 +200,39 @@ function approach({ from, at }, light, s) {
     k = clamp((far - D1) / (D0 - D1), 0, 1) ** 1.5;
   return { eye: light.at.map((v, i) => v + (way[i] / W) * far), at: light.at.map((v, i) => v + (at[i] - v) * k), far };
 }
-// the endless dive: through a window onto a screen that shows the city, and so on
-const ROUND = 12;
-function begin() {
-  // one more round, from the picture that is there now
-  const way = city.endless(fall.home);
-  if (!way) {
-    stop();
-    visitLight();
-    return;
+// The endless dive: through a window, and onto the screen behind it. That screen shows the city as it looks from the side on
+// which the next round begins, so the end of every round is the beginning of another one
+const ROUND = 12,
+  LOOK = 2;
+const sides = (ratio) => (turn) => {
+  // the camera on that side of the city. Its picture is one high, so this fits whatever size the page draws
+  const { eye, back, right, up, lens, shift } = standing({ ...HERO, turn }, ratio);
+  return cameraFrom({
+    wide: ratio,
+    high: 1,
+    k: lens / 2,
+    cx: ratio * (0.5 + shift[0]),
+    cy: 0.5 + shift[1],
+    eye,
+    back,
+    right,
+    over: up,
+  });
+};
+// looks for the next two rounds, but no longer than so many milliseconds. False: there is nowhere to fly to
+function lookAhead(ms) {
+  const { rounds, coming } = fall,
+    until = performance.now() + ms;
+  while (coming.length < 2 && performance.now() < until) {
+    const { value, done } = rounds.next();
+    if (done) return false;
+    if (value) coming.push({ ...value, sky: fall.round || coming.length ? value.turn - HERO.turn : 0 });
   }
-  Object.assign(fall, { way, fresh: true });
-  city.cut();
-  document.body.classList.add("diving", "falling");
+  return true;
+}
+function begin() {
+  lookAhead(Infinity); // has long been found, unless the computer is very slow
+  Object.assign(fall, { round: fall.coming.shift(), fresh: true });
 }
 function plunge() {
   if (!city.scene || fall) return;
@@ -212,56 +245,49 @@ function plunge() {
   intro = 1;
   picked = -1;
   $("tip").hidden = true;
-  if (eye.far < 130 || hypot(eye.x, eye.y) > 9) Object.assign(want, HERO);
-  fall = { time: 0, ratio: 0 };
+  Object.assign(want, HERO, { turn: want.turn });
+  fall = { time: 0, ratio: 0, round: null, coming: [] };
   if (!city.doors()) say("Opening the doors …");
 }
 function stop() {
-  const deep = fall?.time > ROUND * 0.35;
+  const elsewhere = fall?.time > ROUND * 0.35 || fall?.round?.sky;
   fall = null;
   say("");
   $("tip").hidden = true;
   document.body.classList.remove("diving", "falling");
-  if (deep) {
+  if (elsewhere) {
     dim = 0;
     city.cut();
   }
   idle = 0;
 }
 function falling(long) {
-  if (!fall.way) {
-    // the eye has to be out there, and the rooms have to be ready
-    for (const key of ["turn", "up", "far", "x", "y", "aim"]) eye[key] += (want[key] - eye[key]) * (1 - exp(-long * 4));
+  const ratio = canvas.width / canvas.height,
+    other = Math.abs(ratio - fall.ratio) > 0.01;
+  if (!fall.round) {
+    // the eye has to be out there, the rooms have to be ready, and a way has to be found
+    if (other) Object.assign(fall, { ratio, coming: [], rounds: city.rounds(sides(ratio), want.turn) });
     const open = city.doors();
-    if (open === null) {
+    if (open === null || !lookAhead(LOOK * 4)) {
       stop();
       visitLight();
       return;
     }
-    if (!open || Math.abs(eye.far - want.far) > 1 || dim < 1) return;
+    const [first, second] = fall.coming;
+    if (first) want.turn += ((first.turn - want.turn + 540) % 360) - 180; // nowhere to go on this side: so to another one
+    let far = 0;
+    for (const key of ["turn", "up", "far", "x", "y", "aim"]) {
+      eye[key] += (want[key] - eye[key]) * (1 - exp(-long * 4));
+      far = max(far, Math.abs(want[key] - eye[key]));
+    }
+    if (!open || !second || far > 0.05 || dim < 1) return;
     say("");
-    const v = viewOf(canvas.width / canvas.height),
-      { width: wide, height: high } = canvas;
-    Object.assign(fall, {
-      lens: v.lens,
-      shift: v.shift,
-      ratio: wide / high,
-      home: cameraFrom({
-        wide,
-        high,
-        k: (v.lens * high) / 2,
-        cx: wide * (0.5 + v.shift[0]),
-        cy: high * (0.5 + v.shift[1]),
-        eye: v.eye,
-        back: v.back,
-        right: v.right,
-        over: v.up,
-      }),
-    });
+    Object.assign(eye, want);
+    document.body.classList.add("diving", "falling");
     begin();
     return;
   }
-  if (Math.abs(canvas.width / canvas.height - fall.ratio) > 0.01) {
+  if (other) {
     stop();
     return;
   }
@@ -270,10 +296,11 @@ function falling(long) {
     fall.time -= ROUND;
     begin();
   }
-  const t = fall?.time / ROUND;
-  if (!fall) return;
+  lookAhead(LOOK);
+  const t = fall.time / ROUND,
+    { day, nth } = fall.round;
   if (t > 0.5 && t < 0.8) {
-    if ($("tip").hidden) tag({ day: fall.way.day, nth: fall.way.nth }, innerWidth / 2 - 130, innerHeight * 0.1);
+    if ($("tip").hidden) tag({ day, nth }, innerWidth / 2 - 130, innerHeight * 0.1);
   } else $("tip").hidden = true;
 }
 function visitLight(day = -1) {
@@ -756,12 +783,16 @@ function turn(now) {
   watch(Boolean(fall) || flight >= 0);
   scale = pace.next(scale, long * 1000, min(devicePixelRatio || 1, 2), Boolean(fall));
   fit();
-  view = viewOf(canvas.width / canvas.height);
-  city.show(view, { time: clock, picked, dim: dim * dim, samples: scale > 1.5 ? 2 : 4, steps: scale < 0.8 ? 56 : 84 });
-  if (fall?.fresh) {
-    city.remember();
+  const ratio = canvas.width / canvas.height,
+    how = { picked, dim: dim * dim, samples: scale > 1.5 ? 2 : 4, steps: scale < 0.8 ? 56 : 84 };
+  if (fall?.fresh && fall.time > 1) {
+    // what is on the screen in the room: the next round, at the moment when it will begin. That takes as long as another
+    // picture, so it waits until the seam is over. The screen is still smaller than a dot
+    city.picture(momentOf(fall.coming[0], 0, ratio), { ...how, time: clock + (calm ? 0 : ROUND - fall.time) });
     fall.fresh = false;
   }
+  view = viewOf(ratio);
+  city.show(view, { ...how, time: clock });
 }
 
 // A browser may take the card away at any time, most often from a page in the background. Everything that was on it has to be made again then

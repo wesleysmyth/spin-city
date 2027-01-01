@@ -4,12 +4,13 @@ import { bake } from "../src/clouds.js";
 import { heavens } from "../src/sky.js";
 import { columnsOf, raysThrough } from "../src/rays.js";
 import { cameraOf } from "../src/trace.js";
-import { windowFor, flightTo, indoorsAt } from "../src/flight.js";
+import { tour, indoorsAt } from "../src/flight.js";
 import { titles } from "../src/shelf.js";
 import * as shaders from "./shaders.js";
 
 const { cos, sin, min, max, PI, hypot, round, floor } = Math,
-  SUN = 2048;
+  SUN = 2048,
+  TODAY = 9; // from this side the sky looks as in the still picture
 export class NoGraphics extends Error {}
 
 // ---- a little arithmetic with 4 x 4 numbers, column after column ----
@@ -241,52 +242,66 @@ export function cityOn(canvas) {
     bytes[i * 2 + 1] = min(1, noise[64 ** 3 + i]) * 255;
   }
   const clouds = texture(64, 64, gl.RG8, gl.RG, gl.UNSIGNED_BYTE, bytes, { deep: 64, loop: true });
-  const first = cameraOf(1600, 900),
-    air = heavens(first),
-    sky = {
-      uKey: air.key,
-      uSunWay: air.sun,
-      uHome: air.home,
-      uPole: air.pole,
-      uPx: air.px,
-      uPy: air.py,
-      uRight: air.right,
-      uR: air.R,
-    };
-  // the picture the far sun sees, for the shadows
-  const shadeMap = texture(SUN, SUN, gl.DEPTH_COMPONENT24, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null, { shade: true }),
-    shadeFrame = frame([], shadeMap),
-    sunSees = (() => {
-      const back = air.key,
-        right = unit(cross([0, 0, 1], back)),
-        up = cross(back, right),
-        w = 1 / 118,
-        d = 1 / 260;
-      return Float32Array.from([
-        right[0] * w,
+  // where the lights and the planet are, and how the far sun sees the city. The sky can be turned around the city, in degrees
+  let air = null;
+  function under(turned) {
+    if (air?.turned === turned) return air;
+    const { key, sun, home, pole, px, py, right, R } = heavens(cameraOf(1600, 900, { turn: TODAY + turned })),
+      along = unit(cross([0, 0, 1], key)),
+      up = cross(key, along),
+      w = 1 / 118,
+      d = 1 / 260;
+    return (air = {
+      turned,
+      shaded: false,
+      key,
+      sky: { uKey: key, uSunWay: sun, uHome: home, uPole: pole, uPx: px, uPy: py, uRight: right, uR: R },
+      sunSees: Float32Array.from([
+        along[0] * w,
         up[0] * w,
-        -back[0] * d,
+        -key[0] * d,
         0,
-        right[1] * w,
+        along[1] * w,
         up[1] * w,
-        -back[1] * d,
+        -key[1] * d,
         0,
-        right[2] * w,
+        along[2] * w,
         up[2] * w,
-        -back[2] * d,
+        -key[2] * d,
         0,
         0,
         -up[2] * 20 * w,
         0,
         1,
-      ]);
-    })();
+      ]),
+    });
+  }
+  // the picture the far sun sees, for the shadows
+  const shadeMap = texture(SUN, SUN, gl.DEPTH_COMPONENT24, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null, { shade: true }),
+    shadeFrame = frame([], shadeMap);
+  function shadows(air) {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, shadeFrame);
+    gl.viewport(0, 0, SUN, SUN);
+    gl.disable(gl.BLEND);
+    gl.disable(gl.CULL_FACE);
+    gl.enable(gl.DEPTH_TEST);
+    gl.depthFunc(gl.LEQUAL);
+    gl.depthMask(true);
+    gl.clear(gl.DEPTH_BUFFER_BIT);
+    gl.enable(gl.POLYGON_OFFSET_FILL);
+    gl.polygonOffset(2, 4);
+    use("shade", { uSee: air.sunSees, uEye: [0, 0, 0] });
+    towers(0);
+    gl.disable(gl.POLYGON_OFFSET_FILL);
+    air.shaded = true;
+  }
 
-  // the picture on the screens of those who have got up: the whole city, as it was shown last
+  // the picture on the screens of those who have got up: the whole city
   const shown = texture(2048, 2048, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, null, { small: "steps" });
   let pictured = 0;
-  function remember() {
-    // copies what is on the canvas, whatever its size, into that square
+  function picture(view, how) {
+    // draws it on the canvas, whatever its size, and copies that into the square. The next picture for the visitor covers it
+    show(view, { ...how, aside: true });
     const { width, height } = canvas,
       f = frame([shown]);
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
@@ -509,16 +524,7 @@ export function cityOn(canvas) {
         uPicture: shown,
       },
     };
-    gl.bindFramebuffer(gl.FRAMEBUFFER, shadeFrame);
-    gl.viewport(0, 0, SUN, SUN);
-    gl.enable(gl.DEPTH_TEST);
-    gl.depthMask(true);
-    gl.clear(gl.DEPTH_BUFFER_BIT);
-    gl.enable(gl.POLYGON_OFFSET_FILL);
-    gl.polygonOffset(2, 4);
-    use("shade", { uSee: sunSees, uEye: [0, 0, 0] });
-    towers(0);
-    gl.disable(gl.POLYGON_OFFSET_FILL);
+    air = null; // other towers, other shadows
     return scene;
   }
   const towers = (tiny, eye, back) => {
@@ -638,7 +644,7 @@ export function cityOn(canvas) {
     }
     return r - 0.5;
   }; // Halton: places that never lie close together
-  // keep: how much of the pictures before stays; 0 begins anew
+  // keep: how much of the pictures before stays; 0 begins anew. aside: between two others, and the second one doesn't notice
   function show(
     view,
     {
@@ -650,13 +656,14 @@ export function cityOn(canvas) {
       picked = -1,
       dim = 1,
       keep = 0.88,
+      aside = false,
     } = {},
   ) {
     if (!city) return;
     const s = sized(wide, high, min(samples, gl.getParameter(gl.MAX_SAMPLES))),
       { scene } = city,
       home = view.indoors;
-    turn++;
+    if (!aside) turn++;
     if (home) {
       // behind the glass: nothing but the room
       const {
@@ -691,6 +698,8 @@ export function cityOn(canvas) {
       });
       screen(s.mixed, wide, high);
     } else {
+      const air = under(view.sky ?? 0);
+      if (!air.shaded) shadows(air);
       const n = (turn % 32) + 1,
         nudge = Float32Array.from([
           1,
@@ -730,7 +739,7 @@ export function cityOn(canvas) {
       use(fine ? "room" : "city", {
         ...seen,
         ...city.maps,
-        uSun: sunSees,
+        uSun: air.sunSees,
         uKey: air.key,
         uLast: scene.last,
         uOffset: scene.offset,
@@ -763,7 +772,7 @@ export function cityOn(canvas) {
       use("mix", {
         ...seen,
         ...back,
-        ...sky,
+        ...air.sky,
         uLight: s.light,
         uWay: s.way,
         uCloud: s.cloud,
@@ -773,19 +782,21 @@ export function cityOn(canvas) {
         uFine: 2 / (view.lens * high),
       });
       screen(s.mixed, wide, high);
-      const [now, old] = turn % 2 ? [0, 1] : [1, 0];
-      use("blend", {
-        uNow: s.whole,
-        uOld: s.pair[old],
-        uDepth: s.depth,
-        uBack: inverse(view.see),
-        uWas: s.was ?? view.see,
-        uKeep: s.was ? keep : 0,
-      });
-      screen(s.pairs[now], wide, high);
-      s.was = view.see;
-      use("copy", { uFrom: s.pair[now] });
-      screen(s.mixed, wide, high);
+      if (!aside) {
+        const [now, old] = turn % 2 ? [0, 1] : [1, 0];
+        use("blend", {
+          uNow: s.whole,
+          uOld: s.pair[old],
+          uDepth: s.depth,
+          uBack: inverse(view.see),
+          uWas: s.was ?? view.see,
+          uKeep: s.was ? keep : 0,
+        });
+        screen(s.pairs[now], wide, high);
+        s.was = view.see;
+        use("copy", { uFrom: s.pair[now] });
+        screen(s.mixed, wide, high);
+      }
       gl.bindFramebuffer(gl.FRAMEBUFFER, s.sparks);
       gl.viewport(0, 0, wide, high);
       gl.enable(gl.DEPTH_TEST);
@@ -918,17 +929,10 @@ export function cityOn(canvas) {
     }
     return null;
   }
-  // the endless dive: through another window each time, onto a screen with the picture from which it began
-  function endless(home) {
-    const goal = windowFor(city.scene, city.columns, home, Math.random);
-    return (
-      goal && {
-        ...goal,
-        ...flightTo(home, goal.pane, goal.screen),
-        nth: rank(goal.id, goal.day),
-        inside: (eye) => indoorsAt(goal, eye),
-      }
-    );
+  // the endless dive, round after round, or nothing as long as the next one is not found
+  function* rounds(homeAt, turn) {
+    for (const r of tour(city.scene, city.columns, homeAt, turn, Math.random))
+      yield r && { ...r, nth: rank(r.id, r.day), inside: (eye) => indoorsAt(r, eye) };
   }
   return {
     gl,
@@ -936,8 +940,8 @@ export function cityOn(canvas) {
     show,
     placeAt,
     oneLight,
-    endless,
-    remember,
+    rounds,
+    picture,
     doors,
     cut: () => {
       if (sheets) sheets.was = null;
@@ -945,6 +949,5 @@ export function cityOn(canvas) {
     get scene() {
       return city?.scene;
     },
-    first,
   };
 }

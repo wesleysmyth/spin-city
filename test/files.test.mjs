@@ -1,6 +1,8 @@
 // What comes out at the end, and where the numbers come from.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readdirSync } from "node:fs";
+import { spawnSync } from "node:child_process";
 import { render } from "../src/render.js";
 import { jpegOf } from "../src/jpeg.js";
 import { livingOf } from "../src/living.js";
@@ -18,7 +20,10 @@ test("the living picture is one file without scripts or addresses, holds still o
     { wide: 320, rays: 1, threads: 2, cars: false },
   );
   assert.ok(made.rgb.some((v) => v > 200) && made.rgb.some((v) => v < 30));
-  const svg = livingOf(made, jpegOf(made.rgb, 320, 180)).replace(/base64,[^"]*/, "base64,"); // the letters of the picture itself can spell anything assert.match(svg, /^<svg [^>]*viewBox="0 0 1600 900"/); assert.match(svg, /prefers-reduced-motion/); assert.ok(!/<script|a<b|onload|NaN|undefined|Infinity/.test(svg));
+  const svg = livingOf(made, jpegOf(made.rgb, 320, 180)).replace(/base64,[^"]*/, "base64,"); // the letters of the picture itself can spell anything
+  assert.match(svg, /^<svg [^>]*viewBox="0 0 1600 900"/);
+  assert.match(svg, /prefers-reduced-motion/);
+  assert.ok(!/<script|a<b|onload|NaN|undefined|Infinity/.test(svg));
   assert.deepEqual([...new Set(svg.match(/https?:\/\/[^"\s)]+/g))], ["http://www.w3.org/2000/svg"]);
   const open = [];
   for (const [, end, name, self] of svg.matchAll(/<(\/?)([a-zA-Z]+)(?:"[^"]*"|[^">])*?(\/?)>/g)) {
@@ -26,6 +31,15 @@ test("the living picture is one file without scripts or addresses, holds still o
     else if (!self) open.push(name);
   }
   assert.deepEqual(open, []);
+});
+test("a browser can read every file of the page", () => {
+  // no other test here opens page/app.js: it needs a document
+  for (const file of readdirSync(new URL("../page/", import.meta.url)).filter((f) => f.endsWith(".js"))) {
+    const { status, stderr } = spawnSync(process.execPath, ["--check", file], {
+      cwd: new URL("../page/", import.meta.url),
+    });
+    assert.equal(status, 0, `${file}: ${stderr}`);
+  }
 });
 test("a JPEG says how large it is", () => {
   const jpg = jpegOf(new Uint8Array(40 * 24 * 3).fill(90), 40, 24),

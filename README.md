@@ -106,7 +106,7 @@ Plain JavaScript without any packages or build step. The page, the Action and th
 - `room.js` is the room behind a window. Nothing about it is stored: who is at home, what hangs on the wall and what is on the screen follows from the number of the window. So there can be forty thousand of them.
 - `facade.js` is the wall around it: frames with their screws, rivets, vents, pipes, the number of the room, and the light that falls out of it. It is written down once, in words that both a processor and a graphics card understand. So is `shelf.js`, the books: their bindings, the paper one sees from above, and the titles.
 - `clouds.js` and `sky.js` make the weather and the planet, `finish.js` the traffic, the glow and the colours, and `jpeg.js` the file.
-- `flight.js` is the flight without an end. It picks the window, and whoever lives there gets up and waves. Somewhere in the picture is a window, behind it a screen, and on the screen the picture, with the window in it. There is exactly one point that lies at the same place in all of them. The camera flies to that point.
+- `flight.js` is the flight without an end. It picks the window, and whoever lives there gets up and waves. Somewhere in the picture is a window, behind it a screen, and on the screen the picture, with the window in it. There is exactly one point that lies at the same place in all of them. The camera flies to that point. On the page the screen shows the city from another side each time, because from one side most of the year is hidden. So every round goes to a day where the flight was not yet.
 - `page/` has the same city once more for graphics cards, in real time.
 
 `node --test` runs the tests. One of them counts the windows.

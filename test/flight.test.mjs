@@ -1,11 +1,11 @@
 // The film has no cut: it ends with the picture it begins with. That only holds if the camera does exactly what the sums say.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { sceneOf, KIND } from "../src/scene.js";
+import { sceneOf, dice, KIND } from "../src/scene.js";
 import { columnsOf } from "../src/rays.js";
 import { cameraOf, tracer, sheets } from "../src/trace.js";
 import { bake } from "../src/clouds.js";
-import { windowFor, windowOf, flightTo, inRoom, indoorsAt, onScreen } from "../src/flight.js";
+import { windowFor, windowOf, flightTo, inRoom, indoorsAt, onScreen, tour } from "../src/flight.js";
 import { roomsWith, WIDE, HIGH } from "../src/room.js";
 import { chance } from "../src/surface.js";
 import { year } from "./years.mjs";
@@ -81,6 +81,43 @@ test("a quiet year has such a window, too", () => {
     const quiet = sceneOf({ login: "someone", days: year((i) => (i % every ? 0 : 1 + (i % 3))) });
     assert.ok(windowFor(quiet, columnsOf(quiet.boxes), home), `one day in ${every}`);
   }
+});
+// so many rounds of the endless flight
+function dive(scene, many, { turn = 9, wide = 1280, high = 720 } = {}) {
+  const found = [],
+    sides = (turn) => cameraOf(wide, high, { turn });
+  for (const round of tour(scene, columnsOf(scene.boxes), sides, turn, dice("a test"))) {
+    if (round) found.push(round);
+    if (found.length === many) break;
+  }
+  return found;
+}
+test("whoever watches the endless flight for long is shown the whole year, not the same few days again and again", () => {
+  for (const [wide, high] of [
+    [1280, 720],
+    [390, 700],
+  ]) {
+    const rounds = dive(scene, 30, { wide, high });
+    assert.equal(rounds[0].turn, 9, "it begins where the visitor is");
+    assert.equal(new Set(rounds.map((r) => r.day)).size, 30, "no day comes back while there are others");
+    assert.ok(new Set(rounds.map((r) => Math.floor(r.day / 30.5))).size >= 10, "nearly every month is visited");
+    for (const r of rounds) assert.ok(scene.windows[r.id] > 0);
+  }
+});
+test("each round begins with exactly the picture that was on the screen before, whatever side that was taken from", () => {
+  for (const { home, moment } of dive(scene, 5))
+    for (const key of ["eye", "back", "right", "over"]) near(moment(0)[key], home[key]);
+});
+test("when every day was visited they come back, and the flight never ends", () => {
+  const few = sceneOf({ login: "someone", days: year((i) => (i % 23 ? 0 : 1)) }),
+    days = dive(few, 24).map((r) => r.day),
+    all = new Set(days).size;
+  assert.equal(days.length, 24);
+  assert.ok(all > 1 && all < 17, `${all} days`);
+  for (let i = 1; i < days.length; i++) assert.notEqual(days[i], days[i - 1], "never the same day twice in a row");
+});
+test("without a light there is nowhere to fly to, and the search says so", () => {
+  assert.equal(dive(sceneOf({ login: "someone", days: year(() => 0) }), 1).length, 0);
 });
 test("in a quiet year most of the few lights are where one can see them from the front", () => {
   const quiet = sceneOf({ login: "someone", days: year((i) => (i % 24 ? 0 : 1)) }),
