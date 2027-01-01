@@ -28,7 +28,7 @@ export function roomsWith(chance, picture, host = -1) {
   const h = (n) => chance(id, n, 77), near = (d, k) => { if (d < best) { best = d; m = k; } };
   // who = 0 sits at the desk, 1 stands at the window, 2 is a cat
   function enter(window, wide, now) {
-    id = window; like = wide; time = now; const mine = id === host, k = mine ? 0.9 : h(5), t = h(6); who = k < 0.84 ? 0 : k < 0.95 ? 1 : 2; waves = mine || h(9) < 0.5; cat = who === 2 || (!mine && h(10) < 0.07); cloth = mine ? 0.5 : h(22);
+    id = window; like = wide; time = now; const mine = id === host, k = mine ? 0.9 : h(5), t = h(6); who = k < 0.84 ? 0 : k < 0.95 ? 1 : 2; waves = mine || h(9) < 0.5; cat = who === 2 || (!mine && h(10) < 0.07); cloth = mine ? 0.5 : h(22); if (who === 1 && cloth > 0.9) cloth = 0.5; // nobody looks out through a blind
     const way = who || like < 0.85 || t < 0.36 ? 0 : t < 0.68 ? 1 : -1; ct = way ? 0 : 1; st = way; // which way the desk stands: to the back, to the right, to the left
     sx = like * (0.5 + (who ? (h(1) < 0.5 ? -0.16 : 0.16) : way ? 0 : (h(1) - 0.5) * 0.3)) - way * 0.24; sz = who ? 0.72 : way ? 0.52 + 0.16 * h(2) : 0.42; gone = who ? (h(1) < 0.5 ? -0.3 : 0.3) : 0; duck = h(23) < 0.4; reads = h(24) < 0.45; plant = h(7) < 0.5 ? 1 : 0; px = (h(8) < 0.5) === (way > 0) ? 0.02 : like - 0.02; up = sin(now * 7 + id);
   }
@@ -125,7 +125,7 @@ export function roomsWith(chance, picture, host = -1) {
     return who;
   }
   // who lives behind a window and where the screen stands, in the measures of the room
-  room.guest = (window, wide) => { enter(window, wide, 0); return { who, waves, cat, open: cloth >= 0.3 && cloth <= 0.9, duck, hung: h(4) >= 0.5 && h(26) < 0.75, screen: [sx + 0.488 * st, 0.495, sz + 0.488 * ct] }; };
+  room.guest = (window, wide) => { enter(window, wide, 0); return { who, waves, cat, cloth, open: cloth >= 0.3 && cloth <= 0.9, duck, hung: h(4) >= 0.5 && h(26) < 0.75, screen: [sx + 0.488 * st, 0.495, sz + 0.488 * ct] }; };
   room.host = (window) => { host = window; return room; };
   return room;
 }

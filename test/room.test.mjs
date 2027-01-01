@@ -28,3 +28,6 @@ test("the graphics card draws with the same measures", () => { // whoever moves 
   const numbers = (text) => new Set((text.match(/(?<![\w.])\d+\.\d+/g) ?? []).map(Number)), js = numbers(readFileSync(new URL("../src/room.js", import.meta.url), "utf8")), card = readFileSync(new URL("../page/room.js", import.meta.url), "utf8"), things = card.slice(card.indexOf("void head("), card.indexOf("vec3 cloth(")); assert.ok(things.length > 3000);
   assert.deepEqual([...numbers(things)].filter((n) => !js.has(n) && n % 1), []);
 });
+test("nobody who looks out has a blind before their face", () => {
+  let out = 0; for (let id = 0; id < 3000; id++) { const g = room.guest(id, 1.4); if (g.who === 1) { out++; assert.ok(g.cloth <= 0.9, `window ${id}`); } } assert.ok(out > 100);
+});
