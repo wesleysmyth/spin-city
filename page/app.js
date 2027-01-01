@@ -165,8 +165,10 @@ canvas.addEventListener("webglcontextrestored", () => {
 
 $("ask").addEventListener("submit", (e) => { e.preventDefault(); const name = nameOf($("name").value); if (name) { typed = name; $("name").blur(); visit(name); } });
 $("readme").onclick = () => panel.show(typed);
-$("fly").onclick = () => { if (flight >= 0) land(); else fly(0); };
-$("dive").onclick = () => visitLight(); $("fall").onclick = plunge; $("fall").hidden = calm;
+// Whoever has asked the computer for less movement hears first what comes. Then it is their choice, and nothing flies by itself
+let warned = !calm; const moving = (go) => () => { if (warned) { say(""); go(); } else { warned = true; brief("This moves a lot. Press again if you like that."); } };
+$("fly").onclick = moving(() => { if (flight >= 0) land(); else fly(0); });
+$("dive").onclick = () => visitLight(); $("fall").onclick = moving(plunge);
 $("keep").onclick = async () => { say("Drawing 3840 x 2160 …"); await new Promise((r) => setTimeout(r, 60)); try { await keep(); say(""); } catch (error) { console.error(error); say("This browser can't make the picture.", true); } };
 $("share").onclick = async () => { try { if (navigator.share && matchMedia("(pointer: coarse)").matches) await navigator.share({ title: document.title, url: location.href }); else { await navigator.clipboard.writeText(location.href); say("The link is copied."); setTimeout(() => say(""), 2500); } } catch { /* closed again */ } };
 
