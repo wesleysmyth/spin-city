@@ -152,7 +152,7 @@ export function sceneOf({ login, days }, { dense = 20, details = true } = {}) {
   const highest = min(58, 8 + 5 * most ** 0.62), height = ({ count }) => (count ? 2.9 + (highest - 2.9) * low * (count / most) ** 0.72 : 0);
   // windows as large as the year allows: about a third of them is lit, and at a distance nobody should have to guess
   const walls = days.reduce((a, d) => a + (d.count ? 2 * height(d) * (2 * (IN + RING * (weekday(d.date) + 0.5)) * 3.5 * STEP * 0.78 + 5.6) * 0.74 : 0), 0);
-  let size = min(2.1, max(0.33, ((walls * 0.34) / max(1, total) / 1.3) ** 0.5)), tallest = 0;
+  let size = total ? min(2.1, max(0.33, ((walls * 0.34) / total / 1.3) ** 0.5)) : 2.1, tallest = 0; // the trees are measured by it, too
 
   const boxes = [], masts = [], houses = [], marks = [], box = (b) => {
     const made = { kind: KIND.metal, sides: 4, cut: 1.2, taper: 0, hue: [0.5, 0.5, 0.5], power: 0, day: -1, cols: [], rows: 0, first: 0, seed: boxes.length, ...b };

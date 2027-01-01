@@ -9,6 +9,10 @@ const MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "
 test("every lit window is one contribution, in an empty year, a quiet one, and one with forty thousand", () => {
   for (const count of [() => 0, (i) => (i === 7 ? 1 : 0), (i) => i % 4, (i) => (i * 7919) % 223, (i) => (i === 300 ? 3000 : 1)]) { const days = year(count); assert.equal(lit(sceneOf({ login: "someone", days })), days.reduce((a, d) => a + d.count, 0)); }
 });
+test("a year without a single contribution is a forest as high as that of a year with one", () => { // somebody new types their name, and bare rock would be a poor welcome
+  const leaves = (days) => sceneOf({ login: "someone", days }).boxes.filter((b) => b.kind === KIND.leaf).map((b) => b.hz), middle = (l) => l.sort((a, b) => a - b)[l.length >> 1], none = leaves(year(() => 0)), one = leaves(year((i) => +(i === 7)));
+  assert.ok(none.length > 9000); assert.ok(middle(none) > middle(one) * 0.9, `${middle(none)} and ${middle(one)}`);
+});
 test("each day has its own tower with its own windows, and a day without contributions has none", () => {
   const days = year((i) => (i * 13) % 40), scene = sceneOf({ login: "someone", days }), found = new Map();
   for (const b of scene.boxes) if (b.kind === KIND.tower) found.set(b.day, (found.get(b.day) ?? 0) + lit(scene, b.first, b.first + b.rows * b.cols.reduce((a, c) => a + c, 0)));
