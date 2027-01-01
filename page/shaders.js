@@ -62,9 +62,6 @@ float rect(vec2 p, vec2 lo, vec2 hi, vec2 w) { vec2 a = smoothstep(lo - w, lo + 
 float line(float x, float half_, float w) { return 1.0 - smoothstep(half_ - w * 0.5, half_ + w * 0.5 + 1e-5, abs(x)); }
 
 ${rooms ? room + `
-float hypot(float a, float b) { return length(vec2(a, b)); }
-int cell(float v) { return int(floor(v)); }
-float digit(int n, float u, float v, float size) { return textureLod(uAtlas, vec2((float(27 + n % 10) + clamp(u, 0.02, 0.98)) / ${f(SIGNS.length)}, v), max(0.0, log2(size * 60.0))).r; }
 float spill, amber;
 void outside(float x, float y, float wide, int id, int shaft, int column, int storey, float lit, float size) { amber = 0.0; ${facade} }
 void strip(float e, float along, float wide, float tone, int id, float size) { ${beam} }` : ""}
@@ -89,8 +86,8 @@ ${rooms ? `  if (near_ > 0.0 && max(abs(q.x - 0.5) - 0.4, abs(q.y - 0.51) - 0.37
     float white = id % 5u == 0u ? 0.62 : id % 5u == 1u ? 0.3 : 0.1, k = float(id & 31u) / 31.0, strong = (0.9 + k * k * 2.1) * (0.55 + 0.6 * q.y) * (id % 7u == 0u && q.y > 0.55 ? 0.4 : 1.0) * (0.82 + 0.18 * (1.0 - abs(q.x * 2.0 - 1.0))); vec3 tint = mix(hue, vec3(1.0, 0.86, 0.74), white);
     shown = tint * strong; inside = 0.02;
 ${rooms ? `    float close = 1.0 - smoothstep(0.17, 0.28, w.x); if (close > 0.0) { // near enough to look inside. Seen from outside, u runs from right to left
-      vec3 e = normalize(vWorld - uEye), out_ = normalize(vec3(vNormal.xy, 0)); float tall = high * 0.74, wide = broad * 0.8;
-      shown = mix(shown, 1.25 * roomAt(at, clamp(vec2(0.9 - q.x, q.y - 0.14) / vec2(0.8, 0.74), 0.0, 1.0), vec3(e.y * out_.x - e.x * out_.y, e.z, -dot(e, out_)), wide / tall, hue, uTime, 0.0), close);
+      vec3 e = vWorld - uEye; float far_ = length(e); e /= far_; vec3 out_ = normalize(vec3(vNormal.xy, 0)); float tall = high * 0.74, wide = broad * 0.8;
+      shown = mix(shown, 1.25 * roomAt(at, clamp(vec2(0.9 - q.x, q.y - 0.14) / vec2(0.8, 0.74), 0.0, 1.0), vec3(e.y * out_.x - e.x * out_.y, e.z, -dot(e, out_)), wide / tall, hue, uTime, 0.0, size / 0.74, size / 0.74 * tall / far_), close);
     }` : ""}
   } else { // nobody there: dark glass, drawn curtains, or a blind
     shown = hue * 0.01; mirror = mix(0.1, 0.2, glass); rough = 0.0; float k = chance(at, 1, 31), low = 0.14 + 0.74 * (0.65 - 0.65 * chance(at, 2, 31)), sharp = 1.0 - smoothstep(0.01, 0.03, max(w.x, w.y));
@@ -186,10 +183,10 @@ void main() {
 export const cityPixel = cityWith(false), roomPixel = cityWith(true); // the second one takes longer to get ready, so it comes later
 
 // when the eye has come through the glass there is only the room. uMiddle and uLens: from a place in the picture to a way to look
-export const indoorPixel = head + room + `
+export const indoorPixel = head + "uniform sampler2D uAtlas;" + room + `
 uniform vec3 uFrom, uAlong, uOver, uBehind, uTint; uniform vec2 uMiddle, uLens, uSize; uniform int uId; uniform float uLike, uTime; in vec2 vAt; out vec4 o;
 void main() {
-  vec3 sum = vec3(0); float lit = 0.0; for (int i = 0; i < 2; i++) { rLit = 0.0; vec2 p = (vAt + (i == 0 ? vec2(-0.25, 0.2) : vec2(0.25, -0.2)) / uSize - uMiddle) * uLens; sum += roomAt(uId, vec2(uFrom.x / uLike, uFrom.y), uAlong * p.x + uOver * p.y - uBehind, uLike, uTint, uTime, uFrom.z); lit += rLit * 0.5; }
+  vec3 sum = vec3(0); float lit = 0.0; for (int i = 0; i < 2; i++) { rLit = 0.0; vec2 p = (vAt + (i == 0 ? vec2(-0.25, 0.2) : vec2(0.25, -0.2)) / uSize - uMiddle) * uLens; sum += roomAt(uId, vec2(uFrom.x / uLike, uFrom.y), uAlong * p.x + uOver * p.y - uBehind, uLike, uTint, uTime, uFrom.z, 0.0, uLens.y / uSize.y); lit += rLit * 0.5; }
   o = vec4(0.625 * sum, lit);
 }`;
 

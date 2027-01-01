@@ -4,6 +4,7 @@ import { CORE, glowAt } from "./scene.js";
 import { raysThrough, TOP, FOOT } from "./rays.js";
 import { surfaceOf, chance } from "./surface.js";
 import { roomsWith } from "./room.js";
+import { lettersOf } from "./shelf.js";
 import { cloudsOf } from "./clouds.js";
 import { skyOf } from "./sky.js";
 const { sqrt, abs, min, max, exp, cos, sin, atan2, PI, imul, hypot, round } = Math, TAU = 2 * PI;
@@ -35,7 +36,7 @@ export const sheets = (wide, high) => {
 
 // home: the camera that has the planet where it should be. indoors: the eye is in a room already: { id, pane, hue }. target: the window whose screen is of interest
 export function tracer(scene, camera, noise, { home = camera, indoors = null, target = -1, picture, now = 0 } = {}) {
-  const { meet, hit, place } = raysThrough(scene.columns), surface = surfaceOf(scene, { picture, now, target }), { look: heaven, key } = skyOf({ ...home, k: camera.k }, home.planet), clouds = cloudsOf(noise, key), [ox, oy, oz] = camera.eye, room = indoors && roomsWith(chance, picture, target), within = {}, [rx, ry, rz] = indoors?.at ?? [];
+  const { meet, hit, place } = raysThrough(scene.columns), surface = surfaceOf(scene, { picture, now, target, spread: 1 / camera.k }), { look: heaven, key } = skyOf({ ...home, k: camera.k }, home.planet), clouds = cloudsOf(noise, key), [ox, oy, oz] = camera.eye, room = indoors && roomsWith(chance, picture, target, lettersOf(scene.atlas).glyph), within = {}, [rx, ry, rz] = indoors?.at ?? [];
   let seed = 1;
   const luck = () => { seed = imul(seed ^ (seed >>> 15), 0x2c1b3c6d); seed = imul(seed ^ (seed >>> 12), 0x297a2d39); seed ^= seed >>> 15; seed = (seed + 0x9e3779b9) | 0; return (seed >>> 0) / 4294967296; };
 
@@ -53,7 +54,7 @@ export function tracer(scene, camera, noise, { home = camera, indoors = null, ta
   const sharp = new Float64Array(3), soft = new Float64Array(3), gloss = new Float64Array(3), one = { t: 0, base: 0, guide: 0, screen: 0 };
   function look(dx, dy, dz, quick = false) { // one ray from the eye. A quick one leaves out the soft light and the mirrors
     way[0] = dx; way[1] = dy; way[2] = dz; soft.fill(0); gloss.fill(0); one.base = 0; one.guide = -1; one.screen = 0;
-    if (room) { const { id, pane: { right: r, normal: n, like, high }, hue } = indoors; within.su = -1; room(id, rx / like, ry, dx * r[0] + dy * r[1], dz, -(dx * n[0] + dy * n[1]), like, ...hue, within, now, rz); sharp[0] = within.r * 1.25; sharp[1] = within.g * 1.25; sharp[2] = within.b * 1.25; one.t = high; one.screen = +(within.su >= 0); return; }
+    if (room) { const { id, pane: { right: r, normal: n, like, high }, hue } = indoors; within.su = -1; room(id, rx / like, ry, dx * r[0] + dy * r[1], dz, -(dx * n[0] + dy * n[1]), like, ...hue, within, now, rz, 0, 1 / camera.k); sharp[0] = within.r * 1.25; sharp[1] = within.g * 1.25; sharp[2] = within.b * 1.25; one.t = high; one.screen = +(within.su >= 0); return; }
     if (!meet(ox, oy, oz, dx, dy, dz, FAR, false)) { const s = heaven(dx, dy, dz, true); sharp[0] = s[0]; sharp[1] = s[1]; sharp[2] = s[2]; one.t = FAR; }
     else {
       const { t, who, face } = hit, x = ox + dx * t, y = oy + dy * t, z = oz + dz * t, spot = place(x, y, z, who, face), { nx, ny, nz } = spot, m = surface(who, face, x, y, z, spot, true, way, t / camera.k), { base, mirror, rough } = m, px = x + nx * 4e-3, py = y + ny * 4e-3, pz = z + nz * 4e-3;

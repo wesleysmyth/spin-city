@@ -2,11 +2,12 @@
 import { KIND, TAU, STEP, IN, RING, OUT, EDGE, hueOf, yearAround } from "./scene.js";
 import { TOP, FOOT } from "./rays.js";
 import { roomsWith } from "./room.js";
+import { lettersOf } from "./shelf.js";
 import { facadeWith, beamWith } from "./facade.js";
 const { abs, floor, min, max, exp, atan2, hypot, PI, SQRT2, imul } = Math;
 export const chance = (x, y, z) => { let h = (imul(x | 0, 374761393) + imul(y | 0, 668265263) + imul(z | 0, 1442695041)) | 0; h = imul(h ^ (h >>> 13), 1274126177); h = imul(h ^ (h >>> 16), 0x2c1b3c6d); return ((h ^ (h >>> 15)) >>> 0) / 4294967296; };
 
-export function surfaceOf({ columns, windows, marks, atlas, months, names, last, offset }, { picture, now = 0, target } = {}) {
+export function surfaceOf({ columns, windows, marks, atlas, months, names, last, offset }, { picture, now = 0, target, spread = 0 } = {}) { // spread: how much wider a pixel gets with each step away from the eye
   const { KINDS, SIDES, CUT, LEVEL, ROWS, POWER, HX, HY, HZ, Z, SIGN, HUE, FACES, COLS, FIRST } = columns, yearAt = yearAround(last);
   // light given off (r, g, b), colour (all things are grey, a little towards blue), mirror: 0 to 1, rough: 0 for glass
   const m = { r: 0, g: 0, b: 0, base: 0, mirror: 0, rough: 0, id: -1, su: -1, sv: 0 }; // and which window it was, and where on a screen behind it
@@ -17,8 +18,7 @@ export function surfaceOf({ columns, windows, marks, atlas, months, names, last,
     if (f >= TOP) return spot.u * HX[q]; if (!SIDES[q]) return spot.u * PI * HX[q];
     const a = (f / SIDES[q]) * TAU, half = SIDES[q] === 4 ? 1 : f & 1 ? SQRT2 - CUT[q] : CUT[q] * SQRT2 - 1; return spot.u * half * hypot(Math.sin(a) * HX[q], Math.cos(a) * HY[q]);
   };
-  const room = roomsWith(chance, picture, target);
-  const outside = facadeWith(chance, (n, u, v) => atlas.pixels[floor(v * atlas.high * 0.999) * atlas.all + floor((27 + (n % 10) + min(0.99, u)) * atlas.wide)] / 255), plain = {}, beam = beamWith(chance), METRE = 0.68; // a storey of most towers, in the measures of the city
+  const { glyph, digit } = lettersOf(atlas), room = roomsWith(chance, picture, target, glyph), outside = facadeWith(chance, digit), plain = {}, beam = beamWith(chance), METRE = 0.68; // a storey of most towers, in the measures of the city
   function tower(q, f, spot, fine, way, pixel) {
     const r = HUE[q * 3], g = HUE[q * 3 + 1], u = HUE[q * 3 + 2];
     if (f >= TOP) { // roofs: dark, with an edge of light
@@ -51,7 +51,7 @@ export function surfaceOf({ columns, windows, marks, atlas, months, names, last,
     const inside = min(1, max(0, 2.4 - (pixel / cw) * 6));
     if (inside > 0) { // near enough to look inside. Seen from outside, u runs from right to left
       const l = 1 / (hypot(spot.nx, spot.ny) || 1), gh = ch * 0.74;
-      room(id, 1 - (fx - 0.1) / 0.8, (fy - 0.14) / 0.74, (way[1] * spot.nx - way[0] * spot.ny) * l, way[2], -(way[0] * spot.nx + way[1] * spot.ny) * l, (cw * 0.8) / gh, r, g, u, m, now); m.id = id; const k = 1.25 * inside; m.r *= k; m.g *= k; m.b *= k; m.mirror = 0.05; m.rough = 0; if (inside === 1) return;
+      room(id, 1 - (fx - 0.1) / 0.8, (fy - 0.14) / 0.74, (way[1] * spot.nx - way[0] * spot.ny) * l, way[2], -(way[0] * spot.nx + way[1] * spot.ny) * l, (cw * 0.8) / gh, r, g, u, m, now, 0, pixel / gh, spread); m.id = id; const k = 1.25 * inside; m.r *= k; m.g *= k; m.b *= k; m.mirror = 0.05; m.rough = 0; if (inside === 1) return;
     }
     const white = w % 5 === 0 ? 0.62 : w % 5 === 1 ? 0.3 : 0.1, strong = (0.9 + ((w & 31) / 31) ** 2 * 2.1) * (0.55 + 0.6 * fy) * (w % 7 === 0 && fy > 0.55 ? 0.4 : 1) * (0.82 + 0.18 * (1 - abs(fx * 2 - 1)));
     add(strong * (1 - inside), r * (1 - white) + white, g * (1 - white) + 0.86 * white, u * (1 - white) + 0.74 * white); m.mirror = 0.04; m.rough = 0;

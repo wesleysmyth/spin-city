@@ -34,6 +34,9 @@ export function flightTo(home, pane, screen) {
 }
 // where the eye is, measured in the room
 export const inRoom = ({ corner, right, normal, high }, eye) => { const d = less(eye, corner); return [dot(d, right) / high, d[2] / high, -dot(d, normal) / high]; };
+// Whoever is this close to the glass is as good as through: it fills the whole picture, and right before it a ray would miss it and a graphics card cut it away
+const GLASS = 0.05;
+export const indoorsAt = ({ id, pane, hue }, eye) => { const at = inRoom(pane, eye); return at[2] > -GLASS ? { id, pane, hue, at } : null; };
 
 // The best window for it: it faces this way, and nothing stands between. Who lives there will wave, and their screen faces the
 // glass. luck: 0 for always the same window, or dice for another one each time
@@ -46,7 +49,7 @@ function search(scene, columns, home, luck, strict) {
     if (b.kind !== KIND.tower || !b.sides || b.taper) return;
     for (let face = 0; face < b.sides; face += b.sides === 8 ? 2 : 1) {
       const n = columns.COLS[columns.FACES[q] + face], first = columns.FIRST[columns.FACES[q] + face]; if (!n) continue; const sample = windowOf(b, face, n, 0, 0), side = dot(sample.normal, home.back); if (side < (strict ? 0.55 : 0.3) || sample.like < (strict ? 0.95 : 0.75)) continue;
-      for (let id = first; id < first + n * b.rows; id++) if (scene.windows[id]) { const g = rooms.host(id).guest(id, sample.like), pane = windowOf(b, face, n, (id - first) % n, floor((id - first) / n)), [x, y, , deep] = home.see(pane.corner); if (x < home.wide * 0.2 || x > home.wide * 0.85) continue; found.push({ id, q, day: b.day, hue: b.hue, pane, screen: g.screen, good: 4 * luck() + (6 * lit.get(b.day)) / all.get(b.day) + 0.5 * g.duck + 0.5 * g.hung + pane.high * 2.5 + min(1.7, pane.like) - 2 * abs(side - 0.9) - abs(x / home.wide - 0.55) - 0.004 * deep }); }
+      for (let id = first; id < first + n * b.rows; id++) if (scene.windows[id]) { const g = rooms.host(id).guest(id, sample.like), pane = windowOf(b, face, n, (id - first) % n, floor((id - first) / n)), [x, y, , deep] = home.see(pane.corner); if (x < home.wide * 0.2 || x > home.wide * 0.85) continue; found.push({ id, q, day: b.day, hue: b.hue, pane, screen: g.screen, good: 4 * luck() + (6 * lit.get(b.day)) / all.get(b.day) + 0.5 * g.duck + 0.5 * g.hung + 1.5 * g.books + pane.high * 2.5 + min(1.7, pane.like) - 2 * abs(side - 0.9) - abs(x / home.wide - 0.55) - 0.004 * deep }); }
     }
   });
   found.sort((a, b) => b.good - a.good);

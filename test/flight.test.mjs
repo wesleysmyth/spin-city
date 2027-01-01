@@ -5,7 +5,7 @@ import { sceneOf, KIND } from "../src/scene.js";
 import { columnsOf } from "../src/rays.js";
 import { cameraOf, tracer, sheets } from "../src/trace.js";
 import { bake } from "../src/clouds.js";
-import { windowFor, windowOf, flightTo, inRoom, onScreen } from "../src/flight.js";
+import { windowFor, windowOf, flightTo, inRoom, indoorsAt, onScreen } from "../src/flight.js";
 import { roomsWith, WIDE, HIGH } from "../src/room.js";
 import { chance } from "../src/surface.js";
 import { year } from "./years.mjs";
@@ -37,8 +37,10 @@ test("in a quiet year most of the few lights are where one can see them from the
   assert.equal(all, 16); assert.ok(seen >= 12, `only ${seen} of ${all}`);
 });
 test("nobody changes places while the eye comes through the glass", () => {
-  // the same window from just before the glass and from just behind it: nearly the same picture
-  const wide = 64, high = 36, small = cameraOf(wide, high), way = flightTo(small, goal.pane, goal.screen), noise = bake(); let t = 0; while (inRoom(goal.pane, way.moment(t).eye)[2] <= 0) t += 1e-4;
-  const shot = (t) => { const camera = way.moment(t), at = inRoom(goal.pane, camera.eye), s = sheets(wide, high), { row } = tracer({ ...scene, columns }, camera, noise, { home: small, target: goal.id, indoors: at[2] > 0 ? { id: goal.id, pane: goal.pane, hue: goal.hue, at } : null }); for (let y = 0; y < high; y++) row(y, 1, s); return s.sharp; };
-  const before = shot(t - 2e-3), behind = shot(t + 2e-3); let off = 0, all = 0; for (let i = 0; i < before.length; i++) { off += Math.abs(before[i] - behind[i]); all += Math.abs(before[i]); } assert.ok(off / all < 0.25, `${(100 * off / all).toFixed(0)}% is different`);
+  const wide = 160, high = 90, small = cameraOf(wide, high), way = flightTo(small, goal.pane, goal.screen), noise = bake(); let t = 0; while (!indoorsAt(goal, way.moment(t).eye)) t += 1e-5;
+  const shot = (camera, indoors) => { const s = sheets(wide, high), { row } = tracer({ ...scene, columns }, camera, noise, { home: small, target: goal.id, indoors }); for (let y = 0; y < high; y++) row(y, 1, s); return s.sharp; }, apart = (a, b) => { let off = 0, all = 0; for (let i = 0; i < a.length; i++) { off += Math.abs(a[i] - b[i]); all += Math.abs(a[i]); } return off / all; };
+  // the last picture of the city and the first one of the room are the same, if they are taken from the same place
+  const here = way.moment(t), jump = apart(shot(here, null), shot(here, indoorsAt(goal, here.eye))); assert.ok(jump < 0.05, `${(100 * jump).toFixed(1)}% is different`);
+  // and on the way through there is never one that fits to neither side: a ray that starts too close to the glass would miss it
+  let was = null; for (let k = -2; k <= 12; k++) { const c = way.moment(t + k * 7e-4), now = shot(c, indoorsAt(goal, c.eye)); if (was) { const d = apart(was, now); assert.ok(d < 0.3, `step ${k}: ${(100 * d).toFixed(0)}% is different`); } was = now; } assert.ok(inRoom(goal.pane, way.moment(t + 12 * 7e-4).eye)[2] > 0);
 });

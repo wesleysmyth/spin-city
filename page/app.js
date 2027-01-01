@@ -32,7 +32,7 @@ function flown(t) {
 }
 function viewOf(ratio) {
   const wide = ratio > 1.25, lens = LENS * (wide ? 1 : clamp(ratio / 1.25, 0.42, 1) ** 0.55), shift = wide ? [0.045, 0.01] : [0, -0.03];
-  if (fall?.way) { const c = fall.way.moment(fall.time / ROUND), far = hypot(...c.eye.map((v, i) => v - fall.way.aim[i])); return { ...held({ ...c, up: c.over }, fall.lens, ratio, fall.shift, clamp(far * 0.05, 0.003, 0.3)), indoors: fall.way.inside(c.eye), host: fall.way.id }; }
+  if (fall?.way) { const c = fall.way.moment(fall.time / ROUND), far = hypot(...c.eye.map((v, i) => v - fall.way.aim[i])); return { ...held({ ...c, up: c.over }, fall.lens, ratio, fall.shift, clamp(far * 0.02, 0.003, 0.3)), indoors: fall.way.inside(c.eye), host: fall.way.id }; }
   if (flight >= 0) { const f = flown(flight), k = ease(clamp(min(flight, 48 - flight) / 5, 0, 1)); return { ...looking(f.eye, f.at, lens * (1 - 0.42 * k), ratio, shift.map((s) => s * (1 - k)), 0.15), lens }; }
   if (dive) { const s = clamp(dive.time / LONG, 0, 1), { eye: from, at, far } = approach(dive, dive.light, s), calmer = clamp(far / 60, 0, 1); return { ...looking(from, at, lens, ratio, shift.map((v) => v * calmer), clamp(far * 0.08, 0.02, 0.3)), lens }; }
   const k = 1 - ease(clamp(intro, 0, 1)), a = ((eye.turn - 70 * k - 90) * PI) / 180, e = ((eye.up + 16 * k) * PI) / 180, far = (eye.far + 420 * k) * (wide ? 1 : 1 + 0.5 * (1.25 - min(ratio, 1.25)) * clamp(eye.far / 200, 0, 1)), calmer = clamp(eye.far / 60, 0, 1);

@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { studio } from "./render.js";
 import { jpegOf } from "./jpeg.js";
-import { windowFor, flightTo, inRoom, onScreen } from "./flight.js";
+import { windowFor, flightTo, indoorsAt, onScreen } from "./flight.js";
 import { Trouble } from "./github.js";
 
 const WORDS = 0.16; // the words at the beginning are gone after this part of the film
@@ -19,7 +19,7 @@ export async function filmOf(year, folder, { frames = 360, seconds = 12, wide = 
     // the first picture is on the screen in all the others, so every machine needs it
     const first = await place.shoot(undefined, { target: goal.id }), rgb = new Uint8Array(new SharedArrayBuffer(first.rgb.length)), picture = { rgb, wide, high }; rgb.set(first.rgb); if (part === 0) keep(0, first.rgb);
     for (let frame = part || parts; frame < frames; frame += parts) {
-      if (existsSync(join(folder, nameOf(frame)))) continue; const began = Date.now(), t = frame / frames, camera = moment(t), eye = inRoom(goal.pane, camera.eye), indoors = eye[2] > 0 ? { id: goal.id, pane: goal.pane, hue: goal.hue, at: eye } : null;
+      if (existsSync(join(folder, nameOf(frame)))) continue; const began = Date.now(), t = frame / frames, camera = moment(t), indoors = indoorsAt(goal, camera.eye);
       const shot = await place.shoot(camera, { indoors, target: goal.id, picture, now: t * seconds }, { words: t < WORDS, lift: { at, scale: scale(t), strong: 1 - t / WORDS } });
       keep(frame, onScreen(shot.rgb, shot.screen, camera, goal.pane, middle, picture)); say(frame, Date.now() - began);
     }

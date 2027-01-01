@@ -4,7 +4,8 @@ import { bake } from "../src/clouds.js";
 import { heavens } from "../src/sky.js";
 import { columnsOf, raysThrough } from "../src/rays.js";
 import { cameraOf } from "../src/trace.js";
-import { windowFor, flightTo, inRoom } from "../src/flight.js";
+import { windowFor, flightTo, indoorsAt } from "../src/flight.js";
+import { titles } from "../src/shelf.js";
 import * as shaders from "./shaders.js";
 
 const { cos, sin, min, max, PI, hypot, round, floor } = Math, SUN = 2048;
@@ -106,7 +107,7 @@ export function cityOn(canvas) {
     const sparkVao = gl.createVertexArray(); gl.bindVertexArray(sparkVao); stored(new Float32Array(sparks)); for (let i = 0; i < 2; i++) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, 4, gl.FLOAT, false, 32, i * 16); gl.vertexAttribDivisor(i, 1); } gl.bindVertexArray(null);
     const ink = (s) => texture(s.wide, s.high, gl.R8, gl.RED, gl.UNSIGNED_BYTE, s.pixels, { loop: true, small: "steps" });
     const columns = columnsOf(boxes), starts = new Map(); for (const b of boxes) if (b.kind === KIND.tower && !starts.has(b.day)) starts.set(b.day, b.first);
-    city = { point: (things, from) => { gl.bindBuffer(gl.ARRAY_BUFFER, things); point(from); }, scene, year, groups, lanes, buffers, columns, starts, sparkVao, sparks: sparks.length / 8, rays: raysThrough(columns), maps: { uWindows: long(windows), uMarks: long(scene.marks), uAtlas: texture(scene.atlas.all, scene.atlas.high, gl.R8, gl.RED, gl.UNSIGNED_BYTE, scene.atlas.pixels, { small: "steps" }), uMonths: ink(scene.months), uNames: ink(scene.names), uGlow: texture(W, H, gl.RGBA16F, gl.RGBA, gl.FLOAT, light, { loop: true }), uShade: shadeMap, uPicture: shown } };
+    city = { point: (things, from) => { gl.bindBuffer(gl.ARRAY_BUFFER, things); point(from); }, scene, year, groups, lanes, buffers, columns, starts, sparkVao, sparks: sparks.length / 8, rays: raysThrough(columns), maps: { uWindows: long(windows), uMarks: long(scene.marks), uTitles: long(titles), uAtlas: texture(scene.atlas.all, scene.atlas.high, gl.R8, gl.RED, gl.UNSIGNED_BYTE, scene.atlas.pixels, { small: "steps" }), uMonths: ink(scene.months), uNames: ink(scene.names), uGlow: texture(W, H, gl.RGBA16F, gl.RGBA, gl.FLOAT, light, { loop: true }), uShade: shadeMap, uPicture: shown } };
     gl.bindFramebuffer(gl.FRAMEBUFFER, shadeFrame); gl.viewport(0, 0, SUN, SUN); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(2, 4); use("shade", { uSee: sunSees, uEye: [0, 0, 0] }); towers(0); gl.disable(gl.POLYGON_OFFSET_FILL);
     return scene;
   }
@@ -141,7 +142,7 @@ export function cityOn(canvas) {
     if (!city) return; const s = sized(wide, high, min(samples, gl.getParameter(gl.MAX_SAMPLES))), { scene } = city, home = view.indoors; turn++;
     if (home) { // behind the glass: nothing but the room
       const { pane: { right: r, normal: o, like }, hue, id, at } = home, turned = (v) => [v[0] * r[0] + v[1] * r[1], v[2], -(v[0] * o[0] + v[1] * o[1])]; gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST); gl.depthMask(false); gl.disable(gl.CULL_FACE); s.was = null;
-      use("indoor", { uFrom: at, uAlong: turned(view.right), uOver: turned(view.up), uBehind: turned(view.back), uTint: hue, uMiddle: [0.5 + view.shift[0], 0.5 - view.shift[1]], uLens: [(2 * wide) / high / view.lens, 2 / view.lens], uSize: [wide, high], uId: { whole: id }, uHost: { whole: id }, uLike: like, uTime: time, uShown: pictured, uPicture: shown }); screen(s.mixed, wide, high);
+      use("indoor", { uFrom: at, uAlong: turned(view.right), uOver: turned(view.up), uBehind: turned(view.back), uTint: hue, uMiddle: [0.5 + view.shift[0], 0.5 - view.shift[1]], uLens: [(2 * wide) / high / view.lens, 2 / view.lens], uSize: [wide, high], uId: { whole: id }, uHost: { whole: id }, uLike: like, uTime: time, uShown: pictured, uPicture: shown, uAtlas: city.maps.uAtlas, uTitles: city.maps.uTitles }); screen(s.mixed, wide, high);
     } else {
     const n = (turn % 32) + 1, nudge = Float32Array.from([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, (part(n, 2) * 2) / wide, (part(n, 3) * 2) / high, 0, 1]), see = times(nudge, view.see), seen = { uSee: see, uEye: view.eye, uHost: { whole: view.host ?? -1 } }, back = { uBack: inverse(see), uDepth: s.depth }, uTurn = (turn * 0.61803398875) % 1;
     gl.bindFramebuffer(gl.FRAMEBUFFER, s.sharp ?? s.flat); gl.viewport(0, 0, wide, high); gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LEQUAL); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.CULL_FACE); gl.cullFace(gl.FRONT); // along, outwards and up are a left-handed set, so the corners run the other way round
@@ -160,7 +161,7 @@ export function cityOn(canvas) {
   }
   // the card finishes a program only when it draws with it for the first time, and that takes as long as ten pictures. So it draws one point, which nobody sees, before anybody falls
   let warm = false;
-  function doors() { if (draw.room === null || draw.indoor === null) return null; if (!warm && indoorsToo() && sheets) { warm = true; gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST); use("indoor", { uLens: [1, 1], uSize: [1, 1], uLike: 1.5, uPicture: shown }); screen(sheets.mixed, 1, 1); } return warm; }
+  function doors() { if (draw.room === null || draw.indoor === null) return null; if (!warm && indoorsToo() && sheets) { warm = true; gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST); use("indoor", { uLens: [1, 1], uSize: [1, 1], uLike: 1.5, uPicture: shown, uAtlas: city.maps.uAtlas, uTitles: city.maps.uTitles }); screen(sheets.mixed, 1, 1); } return warm; }
   // what stands at this place of the picture: where, which day, and if it is a lit window, which of the lights of that day
   function placeAt(view, x, y) {
     if (!city) return null; const k = inverse(view.see), to = (z) => { const p = [x, y, z, 1], o = [0, 0, 0, 0]; for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) o[r] += k[c * 4 + r] * p[c]; return o.slice(0, 3).map((v) => v / o[3]); }, d = unit(to(0.5).map((v, i) => v - view.eye[i]));
@@ -182,6 +183,6 @@ export function cityOn(canvas) {
     return null;
   }
   // the endless dive: through another window each time, onto a screen with the picture from which it began
-  function endless(home) { const goal = windowFor(city.scene, city.columns, home, Math.random); return goal && { ...goal, ...flightTo(home, goal.pane, goal.screen), nth: rank(goal.id, goal.day), inside: (eye) => { const at = inRoom(goal.pane, eye); return at[2] > 0 ? { id: goal.id, pane: goal.pane, hue: goal.hue, at } : null; } }; }
+  function endless(home) { const goal = windowFor(city.scene, city.columns, home, Math.random); return goal && { ...goal, ...flightTo(home, goal.pane, goal.screen), nth: rank(goal.id, goal.day), inside: (eye) => indoorsAt(goal, eye) }; }
   return { gl, build, show, placeAt, oneLight, endless, remember, doors, cut: () => { if (sheets) sheets.was = null; }, get scene() { return city?.scene; }, first };
 }
