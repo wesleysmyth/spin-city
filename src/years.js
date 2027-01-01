@@ -4,6 +4,8 @@ export class Trouble extends Error {} // something to tell the reader in these w
 export const sure = (login) => { if (!/^[\w-]{1,39}$/.test(login)) throw new Trouble("A name on GitHub has only letters, digits and hyphens."); return login; };
 export const nameOf = (text) => text.trim().replace(/^(https?:\/\/)?(www\.)?github\.com\//i, "").replace(/^@/, "").replace(/[/?#].*$/, "");
 
+export const quiet = ({ days }) => days.reduce((sum, { count }) => sum + count, 0) < days.length; // less than one light a day: often somebody who works where nobody can look
+
 // everything somebody did on GitHub: { years: [2027, 2026, ...], of(year) } where no year means the last 365 days
 export async function lifeOf(login, { get = fetch, today = new Date().toISOString().slice(0, 10) } = {}) {
   const key = sure(login).toLowerCase(); if (known.has(key)) return known.get(key);

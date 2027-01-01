@@ -90,7 +90,7 @@ The city is built again every night, in your own repository. `city.svg` is the p
 
 ## Good to know
 
-- GitHub shows private contributions as part of the number if you have allowed that in your profile. The city knows only that number, never what it was.
+- Too few lights? Private contributions only count if your profile shows them: press *Contribution settings* above your calendar there, then *Private contributions*. The page may need an hour to notice. The city knows only the number, never what it was.
 - The page asks the open service [github-contributions-api.jogruber.de](https://github.com/grubersjoe/github-contributions-api) for the calendar, and so does the command line: the name you type goes there. The Action asks GitHub itself. *For your README* asks GitHub whether the repository `YOU/YOU` is there.
 - The page needs WebGL 2. Everything is worked out on your own computer.
 - GitHub switches scheduled workflows off when nothing has happened in a public repository for 60 days. If your city stands still, switch it on again on the *Actions* tab.

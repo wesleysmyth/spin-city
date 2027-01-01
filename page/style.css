@@ -30,6 +30,7 @@ button:hover, #code:hover, button[aria-pressed="true"] { background: rgb(60 150 
 form { display: flex; } input { flex: 1; min-width: 0; padding: 0.7rem 0.95rem; border: 1px solid var(--line); border-right: 0; border-radius: 2px 0 0 2px; background: var(--glass); backdrop-filter: blur(10px); font-size: 1rem; } input::placeholder { color: var(--dim); opacity: 1; }
 .main { border-radius: 0 2px 2px 0; background: #bfefff; color: #0b0820; border-color: #bfefff; font-weight: 600; white-space: nowrap; } .main:hover { background: #fff; }
 #years { display: flex; gap: 0.35rem; margin-top: 0.6rem; overflow-x: auto; scrollbar-width: none; } #years:empty { display: none; } #years button { flex: none; padding: 0.3rem 0.6rem; font-size: 0.75rem; }
+#few { margin-top: 0.6rem; font-size: 0.8125rem; text-shadow: 0 1px 6px #000; } #few a { pointer-events: auto; }
 #say { margin-bottom: 0.6rem; font-size: 0.875rem; text-shadow: 0 1px 6px #000; } #say.trouble { color: #ffc9a0; }
 #more { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.4rem; }
 #tip { position: fixed; top: 0; left: 0; display: grid; padding: 0.55rem 0.8rem; border: 1px solid var(--line); border-left: 3px solid var(--hue, var(--ice)); border-radius: 2px; background: rgb(10 8 30 / 0.82); font-size: 0.8125rem; pointer-events: none; } #tip[hidden] { display: none; } #tip b { color: #fff; font-size: 1rem; font-variant-numeric: tabular-nums; } #tip span { color: var(--dim); }
@@ -41,5 +42,5 @@ dialog ol { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.1rem; m
 @media (max-width: 40rem) { #code { padding: 0.55rem; } #code span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } }
 @media (max-width: 60rem) { footer { grid-template-columns: 1fr; gap: 0.8rem; } #span { display: none; } #more { justify-content: flex-start; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-right: -1.6rem; padding-right: 3.2rem; mask: linear-gradient(90deg, #000 calc(100% - 3.2rem), transparent); } #more > * { flex: none; } #middle { order: 2; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
-.flat header, .flat #ask, .flat #years, .flat #more button:not(#share, #readme) { display: none; } /* the picture has its own words, and there is no city to fly through */
+.flat header, .flat #ask, .flat #years, .flat #few, .flat #more button:not(#share, #readme) { display: none; } /* the picture has its own words, and there is no city to fly through */
 .flat #middle, .flat #more { opacity: 1; } .flat #span { visibility: hidden; }

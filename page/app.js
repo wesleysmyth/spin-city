@@ -2,7 +2,7 @@
 import { cityOn, looking, held, NoGraphics } from "./live.js";
 import { paceOf } from "./pace.js";
 import { cameraFrom } from "../src/trace.js";
-import { lifeOf, nameOf, Trouble } from "../src/years.js";
+import { lifeOf, nameOf, quiet, Trouble } from "../src/years.js";
 import { grouped, hueOf, TAU } from "../src/scene.js";
 import { strokes, widthOf } from "../src/letters.js";
 import * as panel from "./panel.js";
@@ -94,7 +94,7 @@ function settle(now) { // the city goes dark, and the lights of another year com
   next = now; aim = 0; if (calm || !city.scene) dim = 0;
 }
 function choose(y) {
-  year = y; settle(life.of(y)); const q = new URLSearchParams(); q.set("user", life.login); if (y) q.set("year", y); history.replaceState(null, "", "?" + q);
+  const now = life.of(y); year = y; settle(now); $("few").hidden = !quiet(now); const q = new URLSearchParams(); q.set("user", life.login); if (y) q.set("year", y); history.replaceState(null, "", "?" + q);
   $("years").replaceChildren(...[null, ...life.years].map((n) => { const b = document.createElement("button"); b.type = "button"; b.textContent = n ?? "last 365 days"; b.setAttribute("aria-pressed", String(n === y || (!n && !y))); b.onclick = () => choose(n); return b; }));
 }
 async function visit(login, y = null) {
