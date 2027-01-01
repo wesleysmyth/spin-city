@@ -10,7 +10,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { year } from "./years.mjs";
 
-const sha = (kind, bytes) => createHash("sha1").update(`${kind} ${bytes.length}\0`).update(bytes).digest("hex"), TOKEN = "secret-token-of-the-test";
+const sha = (kind, bytes) => createHash("sha1").update(`${kind} ${bytes.length}\0`).update(bytes).digest("hex"), TOKEN = "secret-token-of-the-test", OURS = ["city.svg", "city.jpg"].map((path) => ({ path, type: "blob", sha: "old" }));
 // A stand-in for GitHub with one repository in it, as far as the Action asks for it. `refuse` answers 403 to everything that writes.
 async function hub({ branches = {}, refuse = false, rule = "", days = year((i) => i % 7) } = {}) {
   const things = {}, writes = [], asked = [], self = { branches, things, writes, asked, days };
@@ -19,11 +19,12 @@ async function hub({ branches = {}, refuse = false, rule = "", days = year((i) =
     const { method, url } = request, data = body && JSON.parse(body), send = (status, value) => { response.writeHead(status, { "content-type": "application/json" }); response.end(JSON.stringify(value)); };
     assert.equal(request.headers.authorization, "Bearer " + TOKEN);
     if (url === "/graphql") { asked.push(data.variables); return send(200, self.days ? { data: { user: { login: "Ann", contributionsCollection: { contributionCalendar: { weeks: [{ contributionDays: self.days.map((d) => ({ date: d.date, contributionCount: d.count })) }] } } } } } : { data: { user: null }, errors: [{ type: "NOT_FOUND" }] }); }
-    if (method !== "GET") { if (refuse) return send(403, {}); writes.push(method + " " + url); }
+    if (method !== "GET") { if (refuse) return send(403, {}); writes.push(method + " " + url); if (self.meanwhile) { self.meanwhile(); self.meanwhile = null; } }
     const path = url.replace("/repos/ann/ann", "");
     if (method === "GET" && path === "") return send(200, { default_branch: "main" });
     if (method === "GET" && path.startsWith("/git/ref/heads/")) { const commit = branches[path.slice(15)]; return commit ? send(200, { object: { sha: commit } }) : send(404, {}); }
-    if (method === "GET" && path.startsWith("/git/trees/")) { const thing = things[path.slice(11)]; return send(200, { tree: things[thing.tree].tree }); }
+    if (method === "GET" && path.startsWith("/git/commits/")) { const { tree, parents } = things[path.slice(13)]; return send(200, { tree: { sha: tree }, parents }); }
+    if (method === "GET" && path.startsWith("/git/trees/")) return send(200, { tree: things[path.slice(11)].tree });
     if (path === "/git/blobs") { const bytes = Buffer.from(data.content, data.encoding), id = sha("blob", bytes); things[id] = bytes; return send(201, { sha: id }); }
     if (path === "/git/trees") { const id = sha("tree", Buffer.from(body)); things[id] = { tree: data.tree }; return send(201, { sha: id }); }
     if (path === "/git/commits") { const id = sha("commit", Buffer.from(body + writes.length)); things[id] = data; return send(201, { sha: id }); }
@@ -54,16 +55,26 @@ test("it puts both pictures into a branch of their own with a single commit, and
   } finally { github.close(); }
 });
 test("it never touches a branch with somebody's work in it, and finds out before it draws", async () => {
-  const github = await hub({ branches: { main: "m1", docs: "d1", folder: "f1" } });
+  const before = { main: "m1", docs: "d1", folder: "f1", grown: "g1", empty: "e1" }, github = await hub({ branches: { ...before } });
   try {
-    github.things.d1 = { tree: "t1" }; github.things.t1 = { tree: [{ path: "city.svg", type: "blob", sha: "x" }, { path: "thesis\n::set-env::.md", type: "blob", sha: "y" }] }; github.things.f1 = { tree: "t2" }; github.things.t2 = { tree: [{ path: "city.svg", type: "tree", sha: "z" }] };
-    const [main, docs, folder, odd] = await Promise.all(["main", "docs", "folder", "../main"].map((b) => github.run({ INPUT_BRANCH: b })));
+    Object.assign(github.things, { g1: { tree: "ours", parents: [{ sha: "g0" }] }, e1: { tree: "none", parents: [] }, ours: { tree: OURS }, none: { tree: [] } }); // the newest commit looks like ours, but work lies behind it; and a branch that somebody has just begun
+    github.things.d1 = { tree: "t1", parents: [] }; github.things.t1 = { tree: [{ path: "city.svg", type: "blob", sha: "x" }, { path: "thesis\n::set-env::.md", type: "blob", sha: "y" }] }; github.things.f1 = { tree: "t2", parents: [] }; github.things.t2 = { tree: [{ path: "city.svg", type: "tree", sha: "z" }] };
+    const all = await Promise.all(["main", "docs", "folder", "../main", "grown", "empty"].map((b) => github.run({ INPUT_BRANCH: b }))), [main, docs, folder, odd, grown, empty] = all;
     assert.match(main.said, /main branch of ann\/ann/); assert.match(docs.said, /^::error::[^\n]*holds other files, such as thesis%0A::set-env::\.md[^\n]*\n$/); assert.match(folder.said, /holds other files/); assert.match(odd.said, /can't be the name of a branch/);
-    assert.deepEqual([main, docs, folder, odd].map((r) => r.code), [1, 1, 1, 1]); assert.deepEqual(github.writes, []); assert.deepEqual(github.asked, []); assert.deepEqual(github.branches, { main: "m1", docs: "d1", folder: "f1" });
+    assert.match(grown.said, /not made by Spin City: it has a history/); assert.match(empty.said, /not made by Spin City\./);
+    assert.deepEqual(all.map((r) => r.code), [1, 1, 1, 1, 1, 1]); assert.deepEqual(github.writes, []); assert.deepEqual(github.asked, []); assert.deepEqual(github.branches, before);
   } finally { github.close(); }
 });
+test("a push during the drawing wins", async () => { // drawing takes minutes, enough for somebody to put something of their own there
+  const github = await hub({ branches: { "spin-city": "c1" } }), fresh = await hub();
+  try {
+    Object.assign(github.things, { c1: { tree: "ours", parents: [] }, ours: { tree: OURS } }); github.meanwhile = () => { github.branches["spin-city"] = "theirs"; }; fresh.meanwhile = () => { fresh.branches["spin-city"] = "theirs"; };
+    for (const { code, said } of await Promise.all([github.run(), fresh.run()])) { assert.equal(code, 1); assert.match(said, /::error::Somebody changed the branch "spin-city" during the drawing/); }
+    for (const { branches, writes } of [github, fresh]) { assert.equal(branches["spin-city"], "theirs"); assert.ok(writes.every((w) => !w.includes("/refs"))); }
+  } finally { github.close(); fresh.close(); }
+});
 test("what goes wrong is said in one sentence", async () => {
-  const closed = await hub({ refuse: true }), nobody = await hub(), ruled = await hub({ rule: "Cannot force-push to this branch", branches: { "spin-city": "c1" } }); nobody.days = null; ruled.things.c1 = { tree: "t1" }; ruled.things.t1 = { tree: [] };
+  const closed = await hub({ refuse: true }), nobody = await hub(), ruled = await hub({ rule: "Cannot force-push to this branch", branches: { "spin-city": "c1" } }); nobody.days = null; Object.assign(ruled.things, { c1: { tree: "ours", parents: [] }, ours: { tree: OURS } });
   try {
     const [a, b, c, d, e] = await Promise.all([closed.run(), nobody.run(), ruled.run(), nobody.run({ INPUT_YEAR: "last" }), nobody.run({ INPUT_WIDTH: "99999" })]);
     assert.match(a.said, /::error::.*permissions: contents: write/); assert.match(b.said, /^::error::GitHub knows nobody called ann\./); assert.match(c.said, /::error::GitHub answered 422 .*Cannot force-push to this branch/); assert.match(d.said, /"last" is not a year/); assert.match(e.said, /from 640 to 7680/); assert.deepEqual([a, b, c, d, e].map((r) => r.code), [1, 1, 1, 1, 1]);
