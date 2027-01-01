@@ -14,7 +14,7 @@ try {
   const file = name + (year ? "-" + year : ""), folder = file + "-film"; let done = 0;
   const { day } = await filmOf(city, folder, { wide, frames: FRAMES, part: share[0] - 1, parts: share[1], say: (frame, ms) => { done++; console.log(`picture ${frame} of ${FRAMES}, ${(ms / 1000).toFixed(1)} s`); } });
   const there = readdirSync(folder).filter((f) => /^\d{4}\.jpg$/.test(f)).length; console.log(`${done} pictures drawn, ${there} of ${FRAMES} are there. The window is one of ${day}.`);
-  if (there === FRAMES) for (const [to, ...how] of [[file + ".mp4", "-c:v", "libx264", "-crf", "18", "-preset", "slow", "-pix_fmt", "yuv420p", "-movflags", "+faststart"], [file + ".webp", "-vf", "fps=15,scale=720:-2:flags=lanczos", "-c:v", "libwebp_anim", "-q:v", "50", "-compression_level", "6", "-loop", "0"]]) {
+  if (there === FRAMES) for (const [to, ...how] of [[file + ".mp4", "-c:v", "libx264", "-crf", "18", "-preset", "slow", "-pix_fmt", "yuv420p", "-movflags", "+faststart"], [file + ".webp", "-vf", "fps=15,scale=min(960\\,iw):-2:flags=lanczos,format=yuv420p", "-c:v", "libwebp", "-q:v", "50", "-compression_level", "5", "-loop", "0"]]) {
     const { status, error } = spawnSync("ffmpeg", ["-v", "error", "-y", "-framerate", "30", "-i", `./${folder}/%04d.jpg`, ...how, "./" + to], { stdio: "inherit" }); if (error || status) throw new Error("ffmpeg could not make " + to); console.log(to);
   }
 } catch (error) { console.log(error.message); process.exitCode = 1; }
