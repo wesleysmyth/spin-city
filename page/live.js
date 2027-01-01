@@ -18,11 +18,13 @@ function inverse(m) { // Gauss and Jordan
   return Float32Array.from({ length: 16 }, (_, i) => a[i % 4][4 + floor(i / 4)]);
 }
 const unit = (v) => { const l = hypot(...v) || 1; return v.map((x) => x / l); }, cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-export function looking(eye, at, lens, ratio, shift = [0, 0], near = 0.3, far = 6000) { // lens: how long it is, compared to half the height of the picture
-  const back = unit(eye.map((v, i) => v - at[i])), right = unit(cross([0, 0, 1], back)), up = cross(back, right);
+export function looking(eye, at, lens, ratio, shift, near) { // lens: how long it is, compared to half the height of the picture
+  const back = unit(eye.map((v, i) => v - at[i])), right = unit(cross([0, 0, 1], back)); return held({ eye, back, right, up: cross(back, right) }, lens, ratio, shift, near);
+}
+export function held({ eye, back, right, up }, lens, ratio, shift = [0, 0], near = 0.3, far = 6000) {
   const turn = Float32Array.from([right[0], up[0], back[0], 0, right[1], up[1], back[1], 0, right[2], up[2], back[2], 0, -dot(right, eye), -dot(up, eye), -dot(back, eye), 1]);
   const flat = Float32Array.from([lens / ratio, 0, 0, 0, 0, lens, 0, 0, -shift[0] * 2, shift[1] * 2, (far + near) / (near - far), -1, 0, 0, (2 * far * near) / (near - far), 0]);
-  return { eye, back, right, up, see: times(flat, turn) };
+  return { eye, back, right, up, lens, shift, see: times(flat, turn) };
 }
 
 // ---- the shapes: each corner says to which face it belongs, the card works out the rest ----
@@ -45,8 +47,9 @@ export function cityOn(canvas) {
   for (const [name, [v, p]] of Object.entries(all)) draw[name] = program(v, p); // first all of them, so that the card can work on them side by side
   for (const [name, { p }] of Object.entries(draw)) if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(`${name}: ${gl.getProgramInfoLog(p)} ${gl.getAttachedShaders(p).map((s) => gl.getShaderInfoLog(s)).join(" ")}`);
   // the program that can look into the rooms is made in the background, while the city is already there
-  const later = gl.getExtension("KHR_parallel_shader_compile"); let frames = 0, began = 0;
-  const inside = () => { if (draw.room === undefined) { draw.room = null; began = performance.now(); draw.coming = program(shaders.cityVertex, shaders.roomPixel); } const p = draw.coming?.p; if (p && (later ? gl.getProgramParameter(p, later.COMPLETION_STATUS_KHR) : performance.now() - began > 1500)) { if (gl.getProgramParameter(p, gl.LINK_STATUS)) draw.room = draw.coming; else console.warn("rooms:", gl.getProgramInfoLog(p), ...gl.getAttachedShaders(p).map((s) => gl.getShaderInfoLog(s))); draw.coming = null; } return Boolean(draw.room); };
+  const later = gl.getExtension("KHR_parallel_shader_compile"), coming = new Map(); let frames = 0;
+  const ready = (name, vertex, pixel) => { if (draw[name] !== undefined) return Boolean(draw[name]); if (!coming.has(name)) coming.set(name, { ...program(vertex, pixel), began: performance.now() }); const c = coming.get(name), { p } = c; if (later ? !gl.getProgramParameter(p, later.COMPLETION_STATUS_KHR) : performance.now() - c.began < 1500) return false; draw[name] = gl.getProgramParameter(p, gl.LINK_STATUS) ? c : null; if (!draw[name]) console.warn(`${name}:`, gl.getProgramInfoLog(p), ...gl.getAttachedShaders(p).map((s) => gl.getShaderInfoLog(s))); return Boolean(draw[name]); };
+  const inside = () => ready("room", shaders.cityVertex, shaders.roomPixel), indoorsToo = () => ready("indoor", shaders.screenVertex, shaders.indoorPixel) & inside();
   let current;
   const use = (name, values) => {
     current = draw[name]; gl.useProgram(current.p); let unit = 0;
@@ -135,7 +138,11 @@ export function cityOn(canvas) {
   let turn = 0; const part = (i, base) => { let f = 1, r = 0; for (; i > 0; i = floor(i / base)) { f /= base; r += f * (i % base); } return r - 0.5; }; // Halton: places that never lie close together
   // keep: how much of the pictures before stays; 0 begins anew
   function show(view, { time = 0, wide = canvas.width, high = canvas.height, samples = 4, steps = 90, picked = -1, dim = 1, keep = 0.88 } = {}) {
-    if (!city) return; const s = sized(wide, high, min(samples, gl.getParameter(gl.MAX_SAMPLES))), { scene } = city; turn++;
+    if (!city) return; const s = sized(wide, high, min(samples, gl.getParameter(gl.MAX_SAMPLES))), { scene } = city, home = view.indoors; turn++;
+    if (home) { // behind the glass: nothing but the room
+      const { pane: { right: r, normal: o, like }, hue, id, at } = home, turned = (v) => [v[0] * r[0] + v[1] * r[1], v[2], -(v[0] * o[0] + v[1] * o[1])]; gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST); gl.depthMask(false); gl.disable(gl.CULL_FACE); s.was = null;
+      use("indoor", { uFrom: at, uAlong: turned(view.right), uOver: turned(view.up), uBehind: turned(view.back), uTint: hue, uMiddle: [0.5 + view.shift[0], 0.5 - view.shift[1]], uLens: [(2 * wide) / high / view.lens, 2 / view.lens], uSize: [wide, high], uId: { whole: id }, uLike: like, uTime: time, uShown: pictured, uPicture: shown }); screen(s.mixed, wide, high);
+    } else {
     const n = (turn % 32) + 1, nudge = Float32Array.from([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, (part(n, 2) * 2) / wide, (part(n, 3) * 2) / high, 0, 1]), see = times(nudge, view.see), seen = { uSee: see, uEye: view.eye }, back = { uBack: inverse(see), uDepth: s.depth }, uTurn = (turn * 0.61803398875) % 1;
     gl.bindFramebuffer(gl.FRAMEBUFFER, s.sharp ?? s.flat); gl.viewport(0, 0, wide, high); gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LEQUAL); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.CULL_FACE); gl.cullFace(gl.FRONT); // along, outwards and up are a left-handed set, so the corners run the other way round
    
@@ -146,9 +153,10 @@ export function cityOn(canvas) {
     use("mix", { ...seen, ...back, ...sky, uLight: s.light, uWay: s.way, uCloud: s.cloud, uSize: [wide, high], uTime: time, uTurn, uFine: 2 / (view.lens * high) }); screen(s.mixed, wide, high);
     const [now, old] = turn % 2 ? [0, 1] : [1, 0]; use("blend", { uNow: s.whole, uOld: s.pair[old], uDepth: s.depth, uBack: inverse(view.see), uWas: s.was ?? view.see, uKeep: s.was ? keep : 0 }); screen(s.pairs[now], wide, high); s.was = view.see; use("copy", { uFrom: s.pair[now] }); screen(s.mixed, wide, high);
     gl.bindFramebuffer(gl.FRAMEBUFFER, s.sparks); gl.viewport(0, 0, wide, high); gl.enable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); use("spark", { ...seen, uLanes: city.lanes, uTime: time, uSize: [wide, high] }); gl.bindVertexArray(city.sparkVao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, city.sparks); gl.bindVertexArray(null); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
+    }
     let from = s.whole; s.levels.forEach((l, i) => { use("down", { uFrom: from, uFirst: i ? 0 : 1 }); screen(s.steps[i], l.wide, l.high); from = l; });
     const weight = [0.07, 0.055, 0.042, 0.032, 0.025, 0.02, 0.016]; gl.enable(gl.BLEND); for (let i = s.levels.length - 1; i > 0; i--) { gl.blendFunc(gl.ONE, gl.ONE); use("up", { uFrom: s.levels[i], uWeight: weight[i] / weight[i - 1] }); screen(s.steps[i - 1], s.levels[i - 1].wide, s.levels[i - 1].high); } gl.disable(gl.BLEND);
-    use("tone", { uLight: s.whole, uGlow: s.levels[0], uTime: time, uDim: dim }); gl.activeTexture(gl.TEXTURE0); screen(null, canvas.width, canvas.height); gl.depthMask(true);
+    use("tone", { uLight: s.whole, uGlow: s.levels[0], uTime: time, uDim: dim, uExact: home ? min(1, home.at[2] * 2) : 0 }); gl.activeTexture(gl.TEXTURE0); screen(null, canvas.width, canvas.height); gl.depthMask(true);
   }
   // what stands at this place of the picture: where, which day, and if it is a lit window, which of the lights of that day
   function placeAt(view, x, y) {
@@ -170,5 +178,7 @@ export function cityOn(canvas) {
     }
     return null;
   }
-  return { gl, build, show, placeAt, oneLight, get scene() { return city?.scene; }, first };
+  // the endless dive: through another window each time, onto a screen with the picture from which it began
+  function endless(home) { const goal = windowFor(city.scene, city.columns, home, Math.random); return goal && { ...goal, ...flightTo(home, goal.pane, goal.screen), nth: rank(goal.id, goal.day), inside: (eye) => { const at = inRoom(goal.pane, eye); return at[2] > 0 ? { id: goal.id, pane: goal.pane, hue: goal.hue, at } : null; } }; }
+  return { gl, build, show, placeAt, oneLight, endless, remember, doors: indoorsToo, cut: () => { if (sheets) sheets.was = null; }, get scene() { return city?.scene; }, first };
 }

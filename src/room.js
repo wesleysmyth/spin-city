@@ -12,7 +12,7 @@ const egg = (x, y, z, a, b, c) => { const u = x / a, v = y / b, w = z / c; retur
 export const HIGH = 0.103, WIDE = (HIGH * 16) / 9; // half the size of what is lit on a screen
 function cityOn(chance, picture, x, y, o) {
   if (picture) {
-    const { rgb, wide, high } = picture, u = min(wide - 1.001, max(0, x * wide - 0.5)), v = min(high - 1.001, max(0, y * high - 0.5)), i = floor(u), j = floor(v), a = u - i, b = v - j, p = (j * wide + i) * 3, q = p + wide * 3, at = (c) => (((rgb[p + c] * (1 - a) + rgb[p + 3 + c] * a) * (1 - b) + (rgb[q + c] * (1 - a) + rgb[q + 3 + c] * a) * b) / 255) ** 2.2 * 1.1;
+    const { rgb, wide, high } = picture, u = min(wide - 1.001, max(0, x * wide - 0.5)), v = min(high - 1.001, max(0, y * high - 0.5)), i = floor(u), j = floor(v), a = u - i, b = v - j, p = (j * wide + i) * 3, q = p + wide * 3, at = (c) => (((rgb[p + c] * (1 - a) + rgb[p + 3 + c] * a) * (1 - b) + (rgb[q + c] * (1 - a) + rgb[q + 3 + c] * a) * b) / 255) ** 2.2 * 0.6;
     o.r = at(0); o.g = at(1); o.b = at(2); return;
   }
   const up = 1 - y, hill = (x - 0.6) / 0.17, tall = 0.24 + 0.6 * exp(-hill * hill) * (0.4 + 0.6 * chance(floor(x * 70), 3, 4)), gold = x > 0.52;

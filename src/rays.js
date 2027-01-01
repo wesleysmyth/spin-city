@@ -1,5 +1,5 @@
 // What does a ray meet first? All prisms of the scene lie in a tree of boxes, so that a ray has to try only a few of them.
-const { abs, min, max, sqrt, cos, sin, PI, SQRT2, hypot } = Math, FAR = 1e9;
+const { abs, min, max, floor, sqrt, cos, sin, PI, SQRT2, hypot } = Math, FAR = 1e9;
 export const TOP = 100, FOOT = 101; // the faces that lie flat; the others are counted around, from the one that looks along the ring
 
 // The prisms as columns of numbers, and the tree over them: once for all threads
@@ -11,23 +11,30 @@ export function columnsOf(boxes) {
   const many = [], starts = [], FACES = of(Int32Array, boxes.map((b) => { const at = many.length; let sum = b.first; for (const c of b.cols) { many.push(c); starts.push(sum); sum += c * b.rows; } return at; })), COLS = of(Int32Array, many), FIRST = of(Int32Array, starts);
   const wide = (b) => max(1, 1 - b.taper), EX = boxes.map((b) => (abs(b.sa) * b.hx + abs(b.ca) * b.hy) * wide(b)), EY = boxes.map((b) => (abs(b.ca) * b.hx + abs(b.sa) * b.hy) * wide(b)), EZ = HZ;
 
-  // the tree: each knot has the room its branches need, the first branch follows right after it
-  const order = Int32Array.from({ length: N }, (_, i) => i), rooms = [], second = [], count = [], axis = [];
-  const grow = (from, to) => {
-    const at = second.length, lo = [FAR, FAR, FAR], hi = [-FAR, -FAR, -FAR], mid = [FAR, FAR, FAR, -FAR, -FAR, -FAR];
-    for (let i = from; i < to; i++) {
-      const b = order[i], c = [X[b], Y[b], Z[b]], e = [EX[b], EY[b], EZ[b]];
-      for (let k = 0; k < 3; k++) { lo[k] = min(lo[k], c[k] - e[k]); hi[k] = max(hi[k], c[k] + e[k]); mid[k] = min(mid[k], c[k]); mid[k + 3] = max(mid[k + 3], c[k]); }
-    }
-    rooms.push(lo[0], lo[1], lo[2], hi[0], hi[1], hi[2]); second.push(0); count.push(0); axis.push(0);
+  // the tree: each knot has the room its branches need, the first branch follows right after it. A knot is divided where a ray
+  // will have the least to do: the chance to meet a branch grows with its surface, the work in it with the number of prisms
+  const order = Int32Array.from({ length: N }, (_, i) => i), other = new Int32Array(N), rooms = [], second = [], count = [], axis = [], BINS = 14, E = [EX, EY, EZ], C = [X, Y, Z];
+  const surface = (b, o) => { const x = b[o + 3] - b[o], y = b[o + 4] - b[o + 1], z = b[o + 5] - b[o + 2]; return x < 0 ? 0 : x * y + y * z + z * x; }, empty = [FAR, FAR, FAR, -FAR, -FAR, -FAR], bins = new Float64Array(BINS * 6), inside = new Int32Array(BINS), cost = new Float64Array(BINS), all = new Float64Array(6);
+  const grow = (from, to, deep) => {
+    const at = second.length, room = empty.slice(), mid = empty.slice();
+    for (let i = from; i < to; i++) { const b = order[i]; for (let k = 0; k < 3; k++) { const c = C[k][b], e = E[k][b]; if (c - e < room[k]) room[k] = c - e; if (c + e > room[k + 3]) room[k + 3] = c + e; if (c < mid[k]) mid[k] = c; if (c > mid[k + 3]) mid[k + 3] = c; } }
+    rooms.push(...room); second.push(0); count.push(0); axis.push(0);
     if (to - from <= 2) { second[at] = from; count[at] = to - from; return at; }
-    const spread = [0, 1, 2].map((k) => mid[k + 3] - mid[k]), by = spread.indexOf(max(...spread)), key = [X, Y, Z][by];
-    order.subarray(from, to).sort((p, q) => key[p] - key[q]);
-    const half = (from + to) >> 1;
-    axis[at] = by; grow(from, half); second[at] = grow(half, to);
+    let best = Infinity, by = -1, cut = 0;
+    for (let k = 0; k < 3 && deep < 56; k++) {
+      const low = mid[k], wide = mid[k + 3] - low; if (wide < 1e-9) continue; const scale = (BINS * 0.999999) / wide; inside.fill(0); for (let n = 0; n < BINS; n++) bins.set(empty, n * 6);
+      for (let i = from; i < to; i++) { const b = order[i], n = floor((C[k][b] - low) * scale), o = n * 6; inside[n]++; for (let q = 0; q < 3; q++) { const c = C[q][b], e = E[q][b]; if (c - e < bins[o + q]) bins[o + q] = c - e; if (c + e > bins[o + q + 3]) bins[o + q + 3] = c + e; } }
+      const join = (o) => { for (let q = 0; q < 3; q++) { if (bins[o + q] < all[q]) all[q] = bins[o + q]; if (bins[o + q + 3] > all[q + 3]) all[q + 3] = bins[o + q + 3]; } };
+      all.set(empty); for (let n = 0, sum = 0; n < BINS - 1; n++) { join(n * 6); sum += inside[n]; cost[n] = sum ? surface(all, 0) * sum : Infinity; }
+      all.set(empty); for (let n = BINS - 1, sum = 0; n > 0; n--) { join(n * 6); sum += inside[n]; const c = sum ? cost[n - 1] + surface(all, 0) * sum : Infinity; if (c < best) { best = c; by = k; cut = n; } }
+    }
+    let half = from;
+    if (by >= 0) { const low = mid[by], scale = (BINS * 0.999999) / (mid[by + 3] - low); let up = 0; for (let i = from; i < to; i++) { const b = order[i]; if (floor((C[by][b] - low) * scale) < cut) order[half++] = b; else other[up++] = b; } for (let i = 0; i < up; i++) order[half + i] = other[i]; }
+    else { by = 0; half = (from + to) >> 1; } // all in one place, or too deep
+    axis[at] = by; grow(from, half, deep + 1); second[at] = grow(half, to, deep + 1);
     return at;
   };
-  if (N) grow(0, N);
+  if (N) grow(0, N, 0);
   return { N, X, Y, Z, HX, HY, HZ, CA, SA, CUT, TAPER, POWER, SIDES, KINDS, LEVEL, ROWS, DAY, SIGN, HUE, FACES, COLS, FIRST, ORDER: of(Int32Array, order), B: of(Float64Array, rooms), NEXT: of(Int32Array, second), MANY: of(Int32Array, count), BY: of(Int32Array, axis) };
 }
 

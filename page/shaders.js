@@ -77,7 +77,7 @@ void tower(float u, float v, vec2 dd) {
     shown = tint * strong; inside = 0.02;
 ${rooms ? `    float close = 1.0 - smoothstep(0.17, 0.28, w.x); if (close > 0.0) { // near enough to look inside. Seen from outside, u runs from right to left
       vec3 e = normalize(vWorld - uEye), out_ = normalize(vec3(vNormal.xy, 0)); float span = vForm.w < 1.0 ? TAU * 0.5 * vBox.x * vForm.z : vFace.z * vForm.z * length(vec2(vFace.y, vFace.x) * vBox.xy), tall = 2.0 * vBox.z * 0.975 / rows * 0.74, wide = 2.0 * span * 0.96 / n * 0.8;
-      shown = mix(shown, 1.25 * roomAt(at, clamp(vec2(0.9 - q.x, q.y - 0.14) / vec2(0.8, 0.74), 0.0, 1.0), vec3(e.y * out_.x - e.x * out_.y, e.z, -dot(e, out_)), wide / tall, hue, uTime), close);
+      shown = mix(shown, 1.25 * roomAt(at, clamp(vec2(0.9 - q.x, q.y - 0.14) / vec2(0.8, 0.74), 0.0, 1.0), vec3(e.y * out_.x - e.x * out_.y, e.z, -dot(e, out_)), wide / tall, hue, uTime, 0.0), close);
     }` : ""}
   } else { // nobody there: dark glass, drawn curtains, or a blind
     shown = hue * 0.01; mirror = mix(0.1, 0.2, glass); rough = 0.0; float k = chance(at, 1, 31), low = 0.14 + 0.74 * (0.65 - 0.65 * chance(at, 2, 31)), sharp = 1.0 - smoothstep(0.01, 0.03, max(w.x, w.y));
@@ -158,6 +158,14 @@ void main() {
 }`;
 
 export const cityPixel = cityWith(false), roomPixel = cityWith(true); // the second one takes longer to get ready, so it comes later
+
+// when the eye has come through the glass there is only the room. uMiddle and uLens: from a place in the picture to a way to look
+export const indoorPixel = head + room + `
+uniform vec3 uFrom, uAlong, uOver, uBehind, uTint; uniform vec2 uMiddle, uLens, uSize; uniform int uId; uniform float uLike, uTime; in vec2 vAt; out vec4 o;
+void main() {
+  vec3 sum = vec3(0); float lit = 0.0; for (int i = 0; i < 2; i++) { rLit = 0.0; vec2 p = (vAt + (i == 0 ? vec2(-0.25, 0.2) : vec2(0.25, -0.2)) / uSize - uMiddle) * uLens; sum += roomAt(uId, vec2(uFrom.x / uLike, uFrom.y), uAlong * p.x + uOver * p.y - uBehind, uLike, uTint, uTime, uFrom.z); lit += rLit * 0.5; }
+  o = vec4(0.625 * sum, lit);
+}`;
 
 export const shadeVertex = cityVertex, shadePixel = `#version 300 es
 precision mediump float; void main() {}`;
@@ -290,6 +298,7 @@ export const upPixel = `#version 300 es
 precision highp float; uniform sampler2D uFrom; uniform float uWeight; in vec2 vAt; out vec4 o;
 void main() { vec2 p = 1.0 / vec2(textureSize(uFrom, 0)); vec3 s = vec3(0); for (int j = -1; j < 2; j++) for (int i = -1; i < 2; i++) s += texture(uFrom, vAt + vec2(i, j) * p).rgb * (i == 0 ? 2.0 : 1.0) * (j == 0 ? 2.0 : 1.0) / 16.0; o = vec4(s * uWeight, 1); }`;
 export const tonePixel = `#version 300 es
-precision highp float; uniform sampler2D uLight, uGlow; uniform float uTime, uDim; in vec2 vAt; out vec4 o;
+precision highp float; uniform sampler2D uLight, uGlow; uniform float uTime, uDim, uExact; in vec2 vAt; out vec4 o; // uExact: how much the picture on a screen stays as it was
 void main() { vec2 v = (vAt - 0.5) * 1.1; vec3 c = (texture(uLight, vAt).rgb + texture(uGlow, vAt).rgb * 0.07) * 0.95 * (1.0 - 0.55 * dot(v, v)) * uDim; c += max(0.0, max(c.r, max(c.g, c.b)) - 1.1) * 0.16; c = c * (2.51 * c + 0.03) / (c * (2.43 * c + 0.59) + 0.14); c = mix(12.92 * c, 1.055 * pow(max(c, vec3(0)), vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
+  if (uExact > 0.0) { vec4 s = texture(uLight, vAt); c = mix(c, pow(max(s.rgb / 0.75, vec3(0)), vec3(1.0 / 2.2)) * uDim, s.a * uExact); }
   o = vec4(c + (fract(52.9829189 * fract(dot(gl_FragCoord.xy + fract(uTime) * 60.0, vec2(0.06711056, 0.00583715)))) - 0.5) / 210.0, 1); }`;

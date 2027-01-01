@@ -1,5 +1,6 @@
 // What one can do on the page: look around, fly, ask for somebody else, pick a day, take a picture.
-import { cityOn, looking, NoGraphics } from "./live.js";
+import { cityOn, looking, held, NoGraphics } from "./live.js";
+import { cameraFrom } from "../src/trace.js";
 import { lifeOf, nameOf, Trouble } from "../src/years.js";
 import { grouped, hueOf, TAU } from "../src/scene.js";
 import { strokes, widthOf, plain } from "../src/letters.js";
@@ -18,8 +19,8 @@ function write(box, text, high, thick) {
 }
 
 // ---- the camera: a place on a globe around the city, and a flight back through the year ----
-const fly = (t) => { flight = t; dive = null; document.body.classList.remove("diving"); document.body.classList.toggle("flying", t >= 0); $("fly").textContent = t >= 0 ? "Land" : "Fly through the year"; $("tip").hidden = true; picked = -1; };
-const HERO = { turn: 9, up: 10.5, far: 222, x: 0, y: 0, aim: 15 }, LENS = 2.12, NEAR = 0.7, WIDE = 520, LONG = 10, eye = { ...HERO }, want = { ...HERO }; let flight = -1, dive = null, idle = 0, intro = calm || asked.has("still") ? 1 : 0;
+const fly = (t) => { flight = t; dive = fall = null; document.body.classList.remove("diving"); document.body.classList.toggle("flying", t >= 0); $("fly").textContent = t >= 0 ? "Land" : "Fly through the year"; $("tip").hidden = true; picked = -1; };
+const HERO = { turn: 9, up: 10.5, far: 222, x: 0, y: 0, aim: 15 }, LENS = 2.12, NEAR = 0.7, WIDE = 520, LONG = 10, eye = { ...HERO }, want = { ...HERO }; let flight = -1, dive = null, fall = null, idle = 0, intro = calm || asked.has("still") ? 1 : 0;
 const polar = (a, r, z) => [cos((a * PI) / 180) * r, sin((a * PI) / 180) * r, z];
 const WAY = [ // second; angle, distance and height of the eye; and of what it looks at. Today is at -90, and the year runs backwards from there
   [0, -81, 218, 55.5, 0, 0, 15], [4.5, -80, 132, 17, -76, 50, 15], [8, -66, 94, 5.2, -46, 88, 9], [13, -12, 92.5, 4.6, 12, 88, 9], [18, 42, 92.5, 6.5, 66, 84, 11], [23, 92, 95, 15, 116, 62, 20], [28, 142, 86, 34, 168, 38, 30], [33, 192, 62, 58, 218, 18, 44], [38, 236, 46, 94, 262, 2, 40], [42.5, 262, 118, 104, 0, 0, 22], [48, 279, 218, 55.5, 0, 0, 15]];
@@ -30,6 +31,7 @@ function flown(t) {
 }
 function viewOf(ratio) {
   const wide = ratio > 1.25, lens = LENS * (wide ? 1 : clamp(ratio / 1.25, 0.42, 1) ** 0.55), shift = wide ? [0.045, 0.01] : [0, -0.03];
+  if (fall?.way) { const c = fall.way.moment(fall.time / ROUND), far = hypot(...c.eye.map((v, i) => v - fall.way.aim[i])); return { ...held({ ...c, up: c.over }, fall.lens, ratio, fall.shift, clamp(far * 0.05, 0.003, 0.3)), indoors: fall.way.inside(c.eye) }; }
   if (flight >= 0) { const f = flown(flight), k = ease(clamp(min(flight, 48 - flight) / 5, 0, 1)); return { ...looking(f.eye, f.at, lens * (1 - 0.42 * k), ratio, shift.map((s) => s * (1 - k)), 0.15), lens }; }
   if (dive) { const s = clamp(dive.time / LONG, 0, 1), { eye: from, at, far } = approach(dive, dive.light, s), calmer = clamp(far / 60, 0, 1); return { ...looking(from, at, lens, ratio, shift.map((v) => v * calmer), clamp(far * 0.08, 0.02, 0.3)), lens }; }
   const k = 1 - ease(clamp(intro, 0, 1)), a = ((eye.turn - 70 * k - 90) * PI) / 180, e = ((eye.up + 16 * k) * PI) / 180, far = (eye.far + 420 * k) * (wide ? 1 : 1 + 0.5 * (1.25 - min(ratio, 1.25)) * clamp(eye.far / 200, 0, 1)), calmer = clamp(eye.far / 60, 0, 1);
@@ -39,6 +41,24 @@ function viewOf(ratio) {
 function approach({ from, at }, light, s) {
   const d0 = from.map((v, i) => v - light.at[i]), D0 = hypot(...d0), D1 = light.high * 1.7, t = s * s * (3 - 2 * s), far = D0 * (D1 / D0) ** t, side = [-light.out[1], light.out[0], 0], last = light.out.map((v, i) => v + side[i] * 0.16 + (i === 2 ? 0.12 : 0)), L = hypot(...last), way = d0.map((v, i) => (v / D0) * (1 - t) + (last[i] / L) * t), W = hypot(...way), k = clamp((far - D1) / (D0 - D1), 0, 1) ** 1.5;
   return { eye: light.at.map((v, i) => v + (way[i] / W) * far), at: light.at.map((v, i) => v + (at[i] - v) * k), far };
+}
+// the endless dive: through a window onto a screen that shows the city, and so on
+const ROUND = 12;
+function begin() { // one more round, from the picture that is there now
+  const way = city.endless(fall.home); if (!way) { stop(); visitLight(); return; } Object.assign(fall, { way, fresh: true }); city.cut(); document.body.classList.add("diving", "falling");
+}
+function plunge() {
+  if (!city.scene?.total || fall) return; if (flight >= 0) land(); dive = null; intro = 1; picked = -1; $("tip").hidden = true; if (eye.far < 130 || hypot(eye.x, eye.y) > 9) Object.assign(want, HERO); fall = { time: 0, ratio: 0 }; if (!city.doors()) say("Opening the doors …");
+}
+function stop() { const deep = fall?.time > ROUND * 0.35; fall = null; say(""); $("tip").hidden = true; document.body.classList.remove("diving", "falling"); if (deep) { dim = 0; city.cut(); } idle = 0; }
+function falling(long) {
+  if (!fall.way) { // the eye has to be out there, and the rooms have to be ready
+    for (const key of ["turn", "up", "far", "x", "y", "aim"]) eye[key] += (want[key] - eye[key]) * (1 - exp(-long * 4)); if (!city.doors() || Math.abs(eye.far - want.far) > 1 || dim < 1) return;
+    say(""); const v = viewOf(canvas.width / canvas.height), { width: wide, height: high } = canvas; Object.assign(fall, { lens: v.lens, shift: v.shift, ratio: wide / high, home: cameraFrom({ wide, high, k: (v.lens * high) / 2, cx: wide * (0.5 + v.shift[0]), cy: high * (0.5 + v.shift[1]), eye: v.eye, back: v.back, right: v.right, over: v.up }) }); begin(); return;
+  }
+  if (Math.abs(canvas.width / canvas.height - fall.ratio) > 0.01) { stop(); return; }
+  fall.time += long; if (fall.time >= ROUND) { fall.time -= ROUND; begin(); } const t = fall?.time / ROUND; if (!fall) return;
+  if (t > 0.5 && t < 0.8) { if ($("tip").hidden) tag({ day: fall.way.day, nth: fall.way.nth }, innerWidth / 2 - 130, innerHeight * 0.1); } else $("tip").hidden = true;
 }
 function visitLight(day = -1) {
   if (!city.scene?.total) return; intro = 1; const v = view, flat = v.back.map((b, i) => v.eye[i] - b * hypot(v.eye[0] - eye.x, v.eye[1] - eye.y, v.eye[2] - eye.aim)); let from = { from: v.eye, at: flat }; if (flight >= 0) land();
@@ -91,7 +111,7 @@ function tag({ day, nth }, x, y) {
 }
 
 const fingers = new Map(); let spread = 0, moved = 0;
-canvas.addEventListener("pointerdown", (e) => { canvas.setPointerCapture(e.pointerId); fingers.set(e.pointerId, [e.clientX, e.clientY]); moved = 0; idle = 0; intro = 1; spread = 0; if (dive) arrive(); });
+canvas.addEventListener("pointerdown", (e) => { canvas.setPointerCapture(e.pointerId); fingers.set(e.pointerId, [e.clientX, e.clientY]); moved = 0; idle = 0; intro = 1; spread = 0; if (fall) stop(); if (dive) arrive(); });
 canvas.addEventListener("pointermove", (e) => {
   const was = fingers.get(e.pointerId); if (!was) { if (e.pointerType === "mouse") tell(e.clientX, e.clientY); return; } idle = 0; const dx = e.clientX - was[0], dy = e.clientY - was[1]; fingers.set(e.pointerId, [e.clientX, e.clientY]); moved += Math.abs(dx) + Math.abs(dy); if (moved > 6) { picked = -1; $("tip").hidden = true; if (flight >= 0) land(); }
   if (fingers.size === 2) { const [a, b] = [...fingers.values()], d = hypot(a[0] - b[0], a[1] - b[1]); if (spread) zoom(spread / d, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); spread = d; return; }
@@ -99,10 +119,10 @@ canvas.addEventListener("pointermove", (e) => {
 });
 for (const end of ["pointerup", "pointercancel"]) canvas.addEventListener(end, (e) => { fingers.delete(e.pointerId); spread = 0; if (end === "pointerup" && moved < 6) tell(e.clientX, e.clientY); });
 canvas.addEventListener("pointerleave", () => { if (!fingers.size) { picked = -1; $("tip").hidden = true; } });
-canvas.addEventListener("wheel", (e) => { e.preventDefault(); idle = 0; intro = 1; if (flight >= 0) land(); if (dive) arrive(); $("tip").hidden = true; zoom(exp(clamp(e.deltaY * (e.deltaMode ? 30 : 1), -120, 120) * 0.0022), e.clientX, e.clientY); }, { passive: false });
+canvas.addEventListener("wheel", (e) => { e.preventDefault(); idle = 0; intro = 1; if (fall) { stop(); return; } if (flight >= 0) land(); if (dive) arrive(); $("tip").hidden = true; zoom(exp(clamp(e.deltaY * (e.deltaMode ? 30 : 1), -120, 120) * 0.0022), e.clientX, e.clientY); }, { passive: false });
 canvas.addEventListener("dblclick", (e) => { if (flight < 0 && !dive) zoom(0.35, e.clientX, e.clientY); });
-addEventListener("keydown", (e) => { if (e.key !== "Escape") return; if (flight >= 0) land(); else home(); });
-canvas.addEventListener("keydown", (e) => { const step = { ArrowLeft: ["turn", -6], ArrowRight: ["turn", 6], ArrowUp: ["up", 4], ArrowDown: ["up", -4], "+": ["", 0.8], "=": ["", 0.8], "-": ["", 1.25] }[e.key]; if (!step) return; e.preventDefault(); idle = 0; intro = 1; if (flight >= 0) land(); if (dive) arrive(); if (step[0]) { want[step[0]] += step[1]; want.up = clamp(want.up, -9, 84); } else zoom(step[1], innerWidth / 2, innerHeight / 2); });
+addEventListener("keydown", (e) => { if (e.key !== "Escape") return; if (fall) stop(); else if (flight >= 0) land(); else home(); });
+canvas.addEventListener("keydown", (e) => { const step = { ArrowLeft: ["turn", -6], ArrowRight: ["turn", 6], ArrowUp: ["up", 4], ArrowDown: ["up", -4], "+": ["", 0.8], "=": ["", 0.8], "-": ["", 1.25] }[e.key]; if (!step) return; e.preventDefault(); idle = 0; intro = 1; if (fall) stop(); if (flight >= 0) land(); if (dive) arrive(); if (step[0]) { want[step[0]] += step[1]; want.up = clamp(want.up, -9, 84); } else zoom(step[1], innerWidth / 2, innerHeight / 2); });
 function land() { // from the flight back to the hand of the visitor, without a jump
   const [x, y, z] = view.eye; fly(-1); const far = max(62, hypot(x, y, z - 15)); Object.assign(eye, { turn: (Math.atan2(y, x) * 180) / PI + 90, up: clamp((Math.asin(clamp((z - 15) / far, -1, 1)) * 180) / PI, -9, 84), far, x: 0, y: 0, aim: 15 }); Object.assign(want, eye, { far: max(130, far) });
 }
@@ -119,20 +139,20 @@ async function keep() {
 function fit() { const w = max(1, Math.round(innerWidth * scale)), h = max(1, Math.round(innerHeight * scale)); if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; } }
 function turn(now) {
   requestAnimationFrame(turn); const long = min(0.1, (now - last) / 1000 || 0.016); if (document.hidden) { last = now; return; } last = now; clock += calm ? 0 : long;
-  if (next && dim <= 0.02) { city.build(next); city.year = next; labels(city.scene); next = null; aim = 1; if (eye.far < 90) { Object.assign(eye, HERO); Object.assign(want, HERO); } dive = null; document.body.classList.remove("diving"); $("tip").hidden = true; document.body.classList.add("ready"); } dim += clamp(aim - dim, -long * 2.4, long * 1.1); if (!city.scene) return;
-  if (dive) { dive.time += long; if (dive.time > LONG) { dive.time = LONG; view = viewOf(canvas.width / canvas.height); arrive(); } }
+  if (next && fall) stop(); if (next && dim <= 0.02) { city.build(next); city.year = next; labels(city.scene); next = null; aim = 1; if (eye.far < 90) { Object.assign(eye, HERO); Object.assign(want, HERO); } dive = null; document.body.classList.remove("diving"); $("tip").hidden = true; document.body.classList.add("ready"); } dim += clamp(aim - dim, -long * 2.4, long * 1.1); if (!city.scene) return;
+  if (fall) falling(long); else if (dive) { dive.time += long; if (dive.time > LONG) { dive.time = LONG; view = viewOf(canvas.width / canvas.height); arrive(); } }
   else if (flight >= 0) { flight += long; if (flight > 48) { fly(-1); Object.assign(eye, HERO); Object.assign(want, HERO); idle = 0; } } else { intro = min(1, intro + long / 6.5); idle += long; if (!calm && idle > 4 && intro >= 1 && want.far > 120) want.turn += long * 1.5 * min(1, (idle - 4) / 3); const k = 1 - exp(-long * 7); for (const key of ["turn", "up", "far", "x", "y", "aim"]) eye[key] += (want[key] - eye[key]) * k; }
   // as sharp as the card can do smoothly
-  slow += (long * 1000 - slow) * 0.06; if (++seen > 50) { const before = scale; if (slow > 27 && scale > 0.5) scale = max(0.5, scale * 0.85); else if (slow < 13 && scale < min(devicePixelRatio || 1, 2)) scale = min(min(devicePixelRatio || 1, 2), scale * 1.08); if (scale !== before) { seen = 0; slow = 18; } }
-  fit(); view = viewOf(canvas.width / canvas.height); city.show(view, { time: clock, picked, dim: dim * dim, samples: scale > 1.5 ? 2 : 4, steps: scale < 0.8 ? 56 : 84 });
+  slow += (long * 1000 - slow) * 0.06; if (++seen > 50 && !fall) { const before = scale; if (slow > 27 && scale > 0.5) scale = max(0.5, scale * 0.85); else if (slow < 13 && scale < min(devicePixelRatio || 1, 2)) scale = min(min(devicePixelRatio || 1, 2), scale * 1.08); if (scale !== before) { seen = 0; slow = 18; } }
+  fit(); view = viewOf(canvas.width / canvas.height); city.show(view, { time: clock, picked, dim: dim * dim, samples: scale > 1.5 ? 2 : 4, steps: scale < 0.8 ? 56 : 84 }); if (fall?.fresh) { city.remember(); fall.fresh = false; }
 }
 
 $("ask").addEventListener("submit", (e) => { e.preventDefault(); const name = nameOf($("name").value); if (name) { $("name").blur(); visit(name); } });
 $("fly").onclick = () => { if (flight >= 0) land(); else fly(0); };
-$("dive").onclick = () => visitLight();
+$("dive").onclick = () => visitLight(); $("fall").onclick = plunge; $("fall").hidden = calm;
 $("keep").onclick = async () => { say("Drawing 3840 x 2160 …"); await new Promise((r) => setTimeout(r, 60)); try { await keep(); say(""); } catch (error) { console.error(error); say("This browser can't make the picture.", true); } };
 $("share").onclick = async () => { try { if (navigator.share && matchMedia("(pointer: coarse)").matches) await navigator.share({ title: document.title, url: location.href }); else { await navigator.clipboard.writeText(location.href); say("The link is copied."); setTimeout(() => say(""), 2500); } } catch { /* closed again */ } };
 
 try {
-  city = cityOn(canvas); const who = nameOf(asked.get("user") ?? ""), y = Number(asked.get("year")) || null; if (who) visit(who, y); else await sample(); window.spin = { city, eye, want, ready: () => Boolean(city.scene), at: (t, v) => { clock = t; Object.assign(eye, v); Object.assign(want, v); intro = 1; dim = aim = 1; }, fly, dive: (time) => { if (!dive) visitLight(); if (dive && time !== undefined) dive.time = time; return dive; }, zoom, tell }; requestAnimationFrame(turn);
+  city = cityOn(canvas); const who = nameOf(asked.get("user") ?? ""), y = Number(asked.get("year")) || null; if (who) visit(who, y); else await sample(); if (asked.has("dive") && !calm) plunge(); window.spin = { city, plunge, falling: () => fall, eye, want, ready: () => Boolean(city.scene), at: (t, v) => { clock = t; Object.assign(eye, v); Object.assign(want, v); intro = 1; dim = aim = 1; }, fly, dive: (time) => { if (!dive) visitLight(); if (dive && time !== undefined) dive.time = time; return dive; }, zoom, tell }; requestAnimationFrame(turn);
 } catch (error) { console.error(error); document.body.classList.add("ready", "flat"); say(error instanceof NoGraphics ? "This browser shows no WebGL 2, so here is the picture instead." : "The city can't be drawn here, so here is the picture instead.", true); }

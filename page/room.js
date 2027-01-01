@@ -58,10 +58,11 @@ float things(vec3 q) {
   return rBest;
 }
 vec3 cloth(float q) { return q < 1.0 ? vec3(0.75, 0.16, 0.2) : q < 2.0 ? vec3(0.12, 0.35, 0.7) : q < 3.0 ? vec3(0.9, 0.62, 0.16) : q < 4.0 ? vec3(0.2, 0.55, 0.42) : q < 5.0 ? vec3(0.55, 0.3, 0.75) : vec3(0.85, 0.85, 0.88); }
-uniform sampler2D uPicture; uniform float uShown; // the whole city, as soon as there is a picture of it, and how wide it is compared to its height
+float rLit = 0.0; uniform sampler2D uPicture; uniform float uShown; // the whole city, as soon as there is a picture of it, and how wide it is compared to its height
 vec3 cityOn(vec2 at) {
+  rLit = 1.0;
   if (uShown > 0.0) { // it keeps its shape: what is narrower or wider than the screen leaves a dark edge
-    vec2 q = (at - 0.5) * vec2(max(1.0, 1.7778 / uShown), max(1.0, uShown / 1.7778)) + 0.5; return abs(q.x - 0.5) > 0.5 || abs(q.y - 0.5) > 0.5 ? vec3(0.01, 0.01, 0.02) : pow(texture(uPicture, vec2(q.x, 1.0 - q.y)).rgb, vec3(2.2)) * 1.1;
+    vec2 q = (at - 0.5) * vec2(max(1.0, ${f(WIDE / HIGH)} / uShown), max(1.0, uShown / ${f(WIDE / HIGH)})) + 0.5; return abs(q.x - 0.5) > 0.5 || abs(q.y - 0.5) > 0.5 ? vec3(0.01, 0.01, 0.02) : pow(texture(uPicture, vec2(q.x, 1.0 - q.y)).rgb, vec3(2.2)) * 0.6;
   }
   float up = 1.0 - at.y, hill = (at.x - 0.6) / 0.17, tall = 0.24 + 0.6 * exp(-hill * hill) * (0.4 + 0.6 * chance(int(floor(at.x * 70.0)), 3, 4)); bool gold = at.x > 0.52;
   if (abs(at.x - 0.56) < 0.27 && up > 0.2 && up < tall) return (chance(int(floor(at.x * 210.0)), int(floor(at.y * 118.0)), 5) > 0.45 ? 1.0 : 0.12) * (gold ? vec3(1.1, 0.72, 0.3) : vec3(0.15, 0.8, 0.75));
@@ -69,8 +70,9 @@ vec3 cityOn(vec2 at) {
   return vec3(0.1, 0.07, 0.3) + vec3(0.1, 0.1, 0.2) * at.y;
 }
 // at: where on the glass, from 0 to 1. d: the way one looks, in heights of the window
-vec3 roomAt(int id, vec2 at, vec3 d, float wide, vec3 tint, float now) {
-  enter(id, wide, now); d = normalize(d); d.z = max(d.z, 1e-3); vec3 o = vec3(at.x * wide, at.y, 0), e3 = vec3((d.x > 0.0 ? wide + ${f(SIDE)} - o.x : -${f(SIDE)} - o.x) / (abs(d.x) < 1e-6 ? 1e-6 : d.x), (d.y > 0.0 ? ${f(TOP)} - o.y : -o.y) / (abs(d.y) < 1e-6 ? 1e-6 : d.y), ${f(DEEP)} / d.z);
+// from: how far behind the glass the eye is already
+vec3 roomAt(int id, vec2 at, vec3 d, float wide, vec3 tint, float now, float from) {
+  enter(id, wide, now); d = normalize(d); d.z = max(d.z, 1e-3); vec3 o = vec3(at.x * wide, at.y, from), e3 = vec3((d.x > 0.0 ? wide + ${f(SIDE)} - o.x : -${f(SIDE)} - o.x) / (abs(d.x) < 1e-6 ? 1e-6 : d.x), (d.y > 0.0 ? ${f(TOP)} - o.y : -o.y) / (abs(d.y) < 1e-6 ? 1e-6 : d.y), (${f(DEEP)} - from) / d.z);
   // one loop for everything that has to ask where the nearest thing is, or the compiler would copy all of them for each question:
   // first along the way one looks (0), then around the place that was hit for the way it faces (1 to 4), then for the shade (5 and 6)
   float end = min(e3.x, min(e3.y, e3.z)), t = 0.004, glow = 0.0, near0 = 0.0, shade = 1.0; bool hit = false; int kind = 0, step_ = 0; vec3 p = vec3(0), n = vec3(0), l = vec3(0);
@@ -118,7 +120,7 @@ vec3 roomAt(int id, vec2 at, vec3 d, float wide, vec3 tint, float now) {
     vec3 q = vec3(rSx + 0.5 * rSt, 0.495, rSz + 0.5 * rCt) - p; float q2 = dot(q, q); q /= sqrt(q2 + 1e-4); float cool = rWho == 0 ? max(0.0, dot(n, q)) * max(0.0, q.x * rSt + q.z * rCt) * 0.14 / (0.05 + q2) : 0.0;
     light = c * ((0.26 + lamp) * shade * vec3(1.06, 0.96, 0.84) + cool * vec3(0.45, 0.8, 1.15) + glow);
   }
-  float k = luck(22); if (k < 0.3) { float b = min(at.x, 1.0 - at.x); if (b < 0.1 + 0.25 * k) light = light * 0.12 + (tint * 0.6 + 0.3) * (0.5 + 0.3 * sin(at.x * wide * 110.0 + 2.0 * sin(at.y * 3.0))); } else if (k > 0.9 && at.y > 0.6) { float b = fract(at.y * 26.0) < 0.55 ? 1.0 : 0.15; light = light * (1.0 - b) + 0.6 * b * (tint * 0.5 + 0.4); }
+  float k = from > 0.0 ? 0.5 : luck(22); if (k < 0.3) { float b = min(at.x, 1.0 - at.x); if (b < 0.1 + 0.25 * k) light = light * 0.12 + (tint * 0.6 + 0.3) * (0.5 + 0.3 * sin(at.x * wide * 110.0 + 2.0 * sin(at.y * 3.0))); } else if (k > 0.9 && at.y > 0.6) { float b = fract(at.y * 26.0) < 0.55 ? 1.0 : 0.15; light = light * (1.0 - b) + 0.6 * b * (tint * 0.5 + 0.4); }
   return light;
 }
 `;

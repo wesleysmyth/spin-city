@@ -16,7 +16,7 @@ header p { margin-bottom: 0.75em; line-height: 0; } header p:last-child { margin
 svg { display: block; overflow: visible; } svg path { fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 5px rgb(110 220 255 / 0.55)); }
 header #many { color: #fff; margin-bottom: 1.15em; } #rule { opacity: 0.75; }
 footer { inset: auto 0 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 27rem) minmax(0, 1fr); gap: 1.2rem; align-items: end; padding: 1.6rem max(1.6rem, env(safe-area-inset-right)) max(1.4rem, env(safe-area-inset-bottom)) max(1.6rem, env(safe-area-inset-left)); background: linear-gradient(transparent, rgb(8 6 26 / 0.6)); }
-.flying header, .flying #span, .flying #middle, .flying #more > :not(#fly), .diving #span, .diving #middle, .diving #more { opacity: 0; pointer-events: none; } #span, #middle, #more > * { transition: opacity 0.8s; }
+.flying header, .falling header, .flying #span, .flying #middle, .flying #more > :not(#fly), .diving #span, .diving #middle, .diving #more { opacity: 0; pointer-events: none; } #span, #middle, #more > * { transition: opacity 0.8s; }
 footer > * { min-width: 0; } footer button, footer a, footer input, #years { pointer-events: auto; }
 #span { max-width: 17rem; font-size: 14px; } #span i { display: block; height: 5px; margin-bottom: 0.7rem; background: linear-gradient(90deg, #19e7cd, #2dbcff, #6a7cff, #bd59ff, #ff55ac, #ff8f4d, #ffbf5a); mask: repeating-linear-gradient(90deg, #000 0 1.5px, transparent 1.5px 4px); }
 #span div { display: flex; justify-content: space-between; } #span span { line-height: 0; opacity: 0.85; }

@@ -19,7 +19,7 @@ export function windowOf(b, face, n, i, j) {
 // home: the camera of the whole picture. pane: a window, screen: where the screen stands behind it, in heights of the window.
 // Gives the camera for every moment from 0 to 1
 export function flightTo(home, pane, screen) {
-  const { wide, high, k, cx, cy, lens = (2 * k) / high } = home, { corner, right, normal, high: unit } = pane, up = [0, 0, 1], w = WIDE * unit, h = HIGH * unit;
+  const { wide, high, k, cx, cy, lens = (2 * k) / high } = home, { corner, right, normal, high: unit } = pane, up = [0, 0, 1], w = min(WIDE, (HIGH * wide) / high) * unit, h = min(HIGH, (WIDE * high) / wide) * unit; // a picture with another shape has a dark edge
   const middle = along(corner, [right, screen[0] * unit], [up, screen[1] * unit], [normal, -screen[2] * unit]), on = (x, y) => along(middle, [right, (2 * x - 1) * w], [up, (1 - 2 * y) * h]); // a place on the screen, from 0 to 1
   const last = along(on(cx / wide, cy / high), [normal, lens * h]); // from here the screen fills the picture exactly
   let aim = middle, p; for (let n = 0; n < 6; n++) { p = home.see(aim); aim = on(p[0] / wide, p[1] / high); } // the one place that is where it is in the picture of itself
@@ -35,29 +35,31 @@ export function flightTo(home, pane, screen) {
 // where the eye is, measured in the room
 export const inRoom = ({ corner, right, normal, high }, eye) => { const d = less(eye, corner); return [dot(d, right) / high, d[2] / high, -dot(d, normal) / high]; };
 
-// The best window for it: somebody stands there and waves, their screen faces the glass, and nothing is in the way
-export function windowFor(scene, columns, home) {
+// The best window for it: somebody stands there and waves, their screen faces the glass, and nothing is in the way. In a quiet
+// year it may be somebody with a cup, or a cat. luck: 0 for always the same window, or dice for another one each time
+export const windowFor = (scene, columns, home, luck = () => 0) => [true, false].reduce((found, strict) => found ?? search(scene, columns, home, luck, strict), null);
+function search(scene, columns, home, luck, strict) {
   const { guest } = roomsWith(chance), { meet, hit } = raysThrough(columns), found = [], lit = new Map(), all = new Map();
   for (const b of scene.boxes) if (b.kind === KIND.tower) { lit.set(b.day, (lit.get(b.day) ?? 0) + b.power * b.slots); all.set(b.day, (all.get(b.day) ?? 0) + b.slots); }
   scene.boxes.forEach((b, q) => {
     if (b.kind !== KIND.tower || !b.sides || b.taper) return;
     for (let face = 0; face < b.sides; face += b.sides === 8 ? 2 : 1) {
-      const n = columns.COLS[columns.FACES[q] + face], first = columns.FIRST[columns.FACES[q] + face]; if (!n) continue; const sample = windowOf(b, face, n, 0, 0), side = dot(sample.normal, home.back); if (side < 0.55 || sample.like < 0.95) continue;
-      for (let id = first; id < first + n * b.rows; id++) if (scene.windows[id]) { const g = guest(id, sample.like); if (g.who !== 1 || !g.waves || g.cat || !g.open) continue; const pane = windowOf(b, face, n, (id - first) % n, floor((id - first) / n)), [x, y, , deep] = home.see(pane.corner); if (x < home.wide * 0.3 || x > home.wide * 0.82) continue; found.push({ id, q, day: b.day, hue: b.hue, pane, screen: g.screen, good: (6 * lit.get(b.day)) / all.get(b.day) + 0.5 * g.duck + 0.5 * g.hung + pane.high * 2.5 + min(1.7, pane.like) - 2 * abs(side - 0.9) - abs(x / home.wide - 0.55) - 0.004 * deep }); }
+      const n = columns.COLS[columns.FACES[q] + face], first = columns.FIRST[columns.FACES[q] + face]; if (!n) continue; const sample = windowOf(b, face, n, 0, 0), side = dot(sample.normal, home.back); if (side < (strict ? 0.55 : 0.3) || sample.like < (strict ? 0.95 : 0.7)) continue;
+      for (let id = first; id < first + n * b.rows; id++) if (scene.windows[id]) { const g = guest(id, sample.like); if (!g.who || !g.open || (strict && (g.who !== 1 || !g.waves || g.cat))) continue; const pane = windowOf(b, face, n, (id - first) % n, floor((id - first) / n)), [x, y, , deep] = home.see(pane.corner); if (x < home.wide * 0.2 || x > home.wide * 0.85) continue; found.push({ id, q, day: b.day, hue: b.hue, pane, screen: g.screen, good: 4 * luck() + (6 * lit.get(b.day)) / all.get(b.day) + 0.5 * g.duck + 0.5 * g.hung + pane.high * 2.5 + min(1.7, pane.like) - 2 * abs(side - 0.9) - abs(x / home.wide - 0.55) - 0.004 * deep }); }
     }
   });
   found.sort((a, b) => b.good - a.good);
   return found.find(({ q, pane, screen }) => {
-    const { moment } = flightTo(home, pane, screen); let before = null;
+    const { moment } = flightTo(home, pane, screen), side = strict ? 0.16 : 0.05; let before = null;
     for (let t = 0; t <= 1; t += 1 / 160) {
       const { eye, back, right, over } = moment(t), [x, y, z] = inRoom(pane, eye);
-      if (z > -0.02) return x > 0.16 && x < pane.like - 0.16 && y > 0.2 && y < 0.9; // through the glass, with some room on all sides
+      if (z > -0.02) return x > side && x < pane.like - side && y > 0.2 && y < 0.9; // through the glass, with some room on all sides
       const d = less(flightAim(pane, screen), eye), l = hypot(...d), reach = l * (-z / (screen[2] - z)); if (meet(...eye, ...d.map((v) => v / l), reach * 0.995, false) && hit.who !== q) return false; // somebody stands between
       const room = min(0.9, 0.03 * l + 0.01); for (const way of [right, over, right.map((v) => -v), over.map((v) => -v), back.map((v) => -v)]) if (-z * pane.high > room && meet(...eye, ...way, room, true)) return false;
       if (before) { const m = less(eye, before), f = hypot(...m); if (meet(...before, ...m.map((v) => v / f), f, true)) return false; } before = eye;
     }
     return false;
-  });
+  }) ?? null;
 }
 const flightAim = ({ corner, right, normal, high }, s) => along(corner, [right, s[0] * high], [[0, 0, 1], s[1] * high], [normal, -s[2] * high]);
 
