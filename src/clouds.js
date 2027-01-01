@@ -1,7 +1,7 @@
 // The sea of clouds below the city. Two small blocks of noise are baked once; every ray that looks down then walks through them.
 import { glowAt, CLOUDS } from "./scene.js";
 const { floor, min, max, exp, hypot, sqrt, atan2, PI, imul } = Math, N = 64, ALL = N * N * N;
-export const NEAR = CLOUDS + 27, HIGH = 85, WIDE = 420, BOTTOM = CLOUDS - 50; // near the city no cloud is higher than NEAR, further away they tower up to HIGH; below BOTTOM it is too dark to look
+export const NEAR = CLOUDS + 27, HIGH = 106, WIDE = 420, BOTTOM = CLOUDS - 50; // near the city no cloud is higher than NEAR, further away they tower up to HIGH; below BOTTOM it is too dark to look
 
 const dot3 = (x, y, z, s) => { let h = (imul(x, 374761393) + imul(y, 668265263) + imul(z, 1274126177) + imul(s, 1103515245)) | 0; h = imul(h ^ (h >>> 13), 1274126177); h = imul(h ^ (h >>> 16), 0x2c1b3c6d); return ((h ^ (h >>> 15)) >>> 0) / 4294967296; };
 const wrap = (v, n) => ((v % n) + n) % n, ease = (t) => t * t * t * (t * (t * 6 - 15) + 10);
@@ -30,6 +30,8 @@ export function bake() { // the large forms, then the small ones
   return noise;
 }
 
+const peak = (v) => 84 * (1 - exp(-v / 84)); // no mountain reaches HIGH, or it would be cut off flat there
+
 export function cloudsOf(noise, key) {
   const at = (x, y, z, from) => { // between eight values
     x *= N; y *= N; z *= N; const i = floor(x), j = floor(y), k = floor(z), u = x - i, v = y - j, w = z - k, i0 = i & 63, i1 = (i + 1) & 63, j0 = (j & 63) * N, j1 = ((j + 1) & 63) * N, k0 = (k & 63) * 4096 + from, k1 = ((k + 1) & 63) * 4096 + from;
@@ -38,7 +40,7 @@ export function cloudsOf(noise, key) {
   };
   function density(x, y, z, fine) {
     const r = hypot(x, y), swell = at(x / 760 + 0.3, y / 760 + 0.7, 0.37, 0), dish = exp(-((r / 125) ** 4)); // around the hull the clouds keep away a little
-    const tower = r > WIDE ? min(1, (r - WIDE) / 500) * max(0, at(x / 3100 + 0.1, y / 3100 + 0.45, 0.81, 0) - 0.5) * 420 : 0; // and on the horizon they stand like mountains
+    const tower = r > WIDE ? min(1, (r - WIDE) / 500) * peak(max(0, at(x / 3100 + 0.1, y / 3100 + 0.45, 0.81, 0) - 0.5) * 420) : 0; // and on the horizon they stand like mountains
     const tall = 24 + tower * 0.5, top = CLOUDS - 8 + 36 * swell * (1 - dish) - 7 * dish + tower, h = (z - top) / tall; if (h > 0.5) return 0;
     const need = h > -1 ? max(0, 0.4 + 0.66 * h) : 0, wide = tower > 0 ? 210 : 165, d = at(x / wide, y / wide, z / 140, 0) * 1.3 - need; if (d <= 0) return 0;
     return fine ? max(0, d - (0.62 - at(x / 41, y / 41, z / 41, ALL)) * 0.62 * max(0, 1 - d * 1.3)) : d;

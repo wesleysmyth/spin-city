@@ -111,10 +111,18 @@ void plateau(float r, float a) {
   if (r > 5.0 && r < 16.0) light += vec3(0.2, 0.75, 1.0) * line(d, 0.07, fw) * (1.5 * exp(-(r - 5.0) / 7.0) + 0.3); if (r < 5.0) light += vec3(0.45, 0.9, 1.0) * 3.2 * exp(-r * r / 9.0);
 }
 
+vec2 onFace() { return vGrid.w > 0.5 ? vLocal * vBox.xy : vec2(vForm.w < 1.0 ? atan(vLocal.y, vLocal.x) * vBox.x : dot(vLocal, vec2(-vFace.y, vFace.x)) * length(vec2(vFace.y, vFace.x) * vBox.xy), vHeight * vBox.z); }
+
 void plates() { // on larger metal parts, seen from near
-  vec2 p = vGrid.w > 0.5 ? vLocal * vBox.xy : vec2(vForm.w < 1.0 ? atan(vLocal.y, vLocal.x) * vBox.x : dot(vLocal, vec2(-vFace.y, vFace.x)) * length(vec2(vFace.y, vFace.x) * vBox.xy), vHeight * vBox.z);
+  vec2 p = onFace();
   float w = length(fwidth(p)), see = 1.0 - smoothstep(0.02, 0.06, w); if (see <= 0.0 || min(vBox.x, min(vBox.y, vBox.z)) < 0.12) return; int s = int(vSeed), j = int(floor(p.y * 2.9)); float x = p.x * 1.7 + chance(j, s, 5), d = fract(p.y * 2.9), e = fract(x); int i = int(floor(x));
   float k = e < 0.03 || d < 0.045 ? 0.3 : 0.75 + 0.55 * chance(i, j, s); if (chance(i, j, s + 9) > 0.93 && e > 0.3 && e < 0.7 && d > 0.3 && d < 0.6) k *= 0.35; base *= mix(1.0, k, see);
+}
+
+float panes() { // strips of light are made of panes, seen from near
+  vec2 p = onFace();
+  float w = length(fwidth(p)), see = 1.0 - smoothstep(0.015, 0.04, w), s = p.x / 0.62, e = fract(s), edge = vGrid.w > 0.5 ? 0.0 : abs(vHeight); if (see <= 0.0) return 1.0;
+  return mix(1.0, e < 0.04 ? 0.25 : (0.78 + 0.3 * chance(int(floor(s)), int(vSeed), 41)) * (1.0 - 0.45 * edge * edge * edge * edge), see);
 }
 
 void plaque(float u, float w) { // the date on a tower, from top to bottom; or one letter of a name on a wall
@@ -141,7 +149,7 @@ void pad() {
 void main() {
   vec3 n = normalize(vNormal); float r = length(vWorld.xy), a = atan(vWorld.y, vWorld.x), kind = vForm.x; light = vec3(0); base = 0.04; mirror = 0.1; rough = 0.15;
   float u = vForm.w < 1.0 ? atan(vLocal.y, vLocal.x) / (TAU / 2.0) : dot(vLocal, vec2(-vFace.y, vFace.x)) / (vFace.z * vForm.z); vec2 dd = max(vec2(vForm.w < 1.0 ? length(fwidth(vLocal)) / (TAU / 2.0) : fwidth(u), fwidth(vHeight)), vec2(1e-5)); float w = length(fwidth(vWorld));
-  if (kind == ${f(KIND.tower)}) tower(u, vHeight, dd); else if (kind == ${f(KIND.light)}) { base = 0.08; mirror = 0.02; light = (vHue.rgb * 0.85 + 0.15) * vHue.a; } else if (kind == ${f(KIND.metal)}) { base = 0.07 + 0.06 * chance(int(vSeed), 1, 1); mirror = 0.16; rough = 0.16; plates(); }
+  if (kind == ${f(KIND.tower)}) tower(u, vHeight, dd); else if (kind == ${f(KIND.light)}) { base = 0.08; mirror = 0.02; light = (vHue.rgb * 0.85 + 0.15) * vHue.a * panes(); } else if (kind == ${f(KIND.metal)}) { base = 0.07 + 0.06 * chance(int(vSeed), 1, 1); mirror = 0.16; rough = 0.16; plates(); }
   else if (kind == ${f(KIND.leaf)}) { ivec3 g = ivec3(floor(vWorld * 11.0)); float c = mix(chance(g.x, g.y, g.z), 0.5, smoothstep(0.05, 0.2, w)); base = 0.03 + 0.05 * c; mirror = 0.0; light = vHue.rgb * (0.05 + 0.3 * c * c); }
   else if (kind == ${f(KIND.folk)}) { base = 0.1; mirror = 0.0; light = vHue.rgb * 0.09; }
   else if (kind == ${f(KIND.lawn)}) { float c = mix(chance(int(floor(vWorld.x * 7.0)), int(floor(vWorld.y * 7.0)), 3), 0.5, smoothstep(0.08, 0.3, w)); base = 0.03 + 0.03 * c; mirror = 0.01; light = vec3(vHue.r, vHue.g * 0.8 + 0.2, vHue.b) * (0.02 + 0.05 * c * c); }
@@ -182,7 +190,7 @@ export const cloudPixel = head + camera + place + `
 uniform sampler3D uNoise; uniform vec3 uKey; uniform float uTime, uSteps, uTurn; out vec4 oCloud;
 float big(vec3 p) { return texture(uNoise, p).r; }
 float density(vec3 p, bool fine) {
-  float r = length(p.xy); p.xy += uTime * vec2(0.9, 0.35); float swell = big(vec3(p.xy / 760.0 + vec2(0.3, 0.7), 0.37)), dish = exp(-pow(r / 125.0, 4.0)), tower = r > ${f(WIDE)} ? min(1.0, (r - ${f(WIDE)}) / 500.0) * max(0.0, big(vec3(p.xy / 3100.0 + vec2(0.1, 0.45), 0.81)) - 0.5) * 420.0 : 0.0;
+  float r = length(p.xy); p.xy += uTime * vec2(0.9, 0.35); float swell = big(vec3(p.xy / 760.0 + vec2(0.3, 0.7), 0.37)), dish = exp(-pow(r / 125.0, 4.0)), tower = r > ${f(WIDE)} ? min(1.0, (r - ${f(WIDE)}) / 500.0) * 84.0 * (1.0 - exp(-5.0 * max(0.0, big(vec3(p.xy / 3100.0 + vec2(0.1, 0.45), 0.81)) - 0.5))) : 0.0;
   float top = ${f(CLOUDS - 8)} + 36.0 * swell * (1.0 - dish) - 7.0 * dish + tower, h = (p.z - top) / (24.0 + tower * 0.5); if (h > 0.5) return 0.0;
   float need = h > -1.0 ? max(0.0, 0.4 + 0.66 * h) : 0.0, d = big(vec3(p.xy / (tower > 0.0 ? 210.0 : 165.0), p.z / 140.0)) * 1.3 - need; if (d <= 0.0) return 0.0;
   return fine ? max(0.0, d - (0.62 - texture(uNoise, p / 41.0).g) * 0.62 * max(0.0, 1.0 - d * 1.3)) : d;

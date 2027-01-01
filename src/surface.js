@@ -12,6 +12,10 @@ export function surfaceOf({ columns, windows, marks, atlas, months, names, last,
   const add = (k, r, g, b) => { m.r += r * k; m.g += g * k; m.b += b * k; };
   const letter = (s, a, z) => { const x = floor(((a < 0 ? a + TAU : a) / TAU) * s.wide) % s.wide, y = floor(z * s.dense); return y < 0 || y >= s.high ? 0 : s.pixels[y * s.wide + x] / 255; };
 
+  const along = (q, f, spot) => { // how far to the side on a face, in the measures of the city
+    if (f >= TOP) return spot.u * HX[q]; if (!SIDES[q]) return spot.u * PI * HX[q];
+    const a = (f / SIDES[q]) * TAU, half = SIDES[q] === 4 ? 1 : f & 1 ? SQRT2 - CUT[q] : CUT[q] * SQRT2 - 1; return spot.u * half * hypot(Math.sin(a) * HX[q], Math.cos(a) * HY[q]);
+  };
   const room = roomsWith(chance, picture, target);
   function tower(q, f, spot, fine, way, pixel) {
     const r = HUE[q * 3], g = HUE[q * 3 + 1], u = HUE[q * 3 + 2];
@@ -114,11 +118,15 @@ export function surfaceOf({ columns, windows, marks, atlas, months, names, last,
   return function surface(q, f, x, y, z, spot, fine, way, pixel) {
     const kind = KINDS[q]; m.r = m.g = m.b = 0; m.id = m.su = -1; m.base = 0.04; m.mirror = 0.1; m.rough = 0.15;
     if (kind === KIND.tower) tower(q, f, spot, fine, way, pixel);
-    else if (kind === KIND.light) { m.base = 0.08; m.mirror = 0.02; add(POWER[q], HUE[q * 3] * 0.85 + 0.15, HUE[q * 3 + 1] * 0.85 + 0.15, HUE[q * 3 + 2] * 0.85 + 0.15); }
+    else if (kind === KIND.light) { m.base = 0.08; m.mirror = 0.02; let k = POWER[q];
+      if (pixel < 0.03) { // strips of light are made of panes, seen from near
+        const s = along(q, f, spot) / 0.62, i = floor(s), edge = f >= TOP ? 0 : spot.v; k *= s - i < 0.04 ? 0.25 : (0.78 + 0.3 * chance(i, q, 41)) * (1 - 0.45 * edge ** 4);
+      }
+      add(k, HUE[q * 3] * 0.85 + 0.15, HUE[q * 3 + 1] * 0.85 + 0.15, HUE[q * 3 + 2] * 0.85 + 0.15); }
     else if (kind === KIND.metal) {
       m.base = 0.07 + 0.06 * chance(q, 1, 1); m.mirror = 0.16; m.rough = 0.16;
       if (pixel < 0.03 && min(HX[q], HY[q], HZ[q]) > 0.12) { // plates with seams between them
-        const a = f >= TOP ? spot.u * HX[q] : spot.u * (SIDES[q] ? (f % 4 === 0 ? HX[q] : HY[q]) : 3 * HX[q]), b = f >= TOP ? spot.v * HY[q] : spot.v * HZ[q], j = floor(b * 2.9), i = floor(a * 1.7 + chance(j, q, 5)), e = a * 1.7 + chance(j, q, 5) - i, d = b * 2.9 - j;
+        const a = along(q, f, spot), b = f >= TOP ? spot.v * HY[q] : spot.v * HZ[q], j = floor(b * 2.9), i = floor(a * 1.7 + chance(j, q, 5)), e = a * 1.7 + chance(j, q, 5) - i, d = b * 2.9 - j;
         m.base *= e < 0.03 || d < 0.045 ? 0.3 : 0.75 + 0.55 * chance(i, j, q); if (chance(i, j, q + 9) > 0.93 && e > 0.3 && e < 0.7 && d > 0.3 && d < 0.6) m.base *= 0.35;
       }
     }
