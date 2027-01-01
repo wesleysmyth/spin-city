@@ -3,7 +3,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { sceneOf, KIND } from "../src/scene.js";
 import { columnsOf } from "../src/rays.js";
-import { cameraOf } from "../src/trace.js";
+import { cameraOf, tracer, sheets } from "../src/trace.js";
+import { bake } from "../src/clouds.js";
 import { windowFor, windowOf, flightTo, inRoom, onScreen } from "../src/flight.js";
 import { roomsWith, WIDE, HIGH } from "../src/room.js";
 import { chance } from "../src/surface.js";
@@ -34,4 +35,10 @@ test("in a quiet year most of the few lights are where one can see them from the
   const quiet = sceneOf({ login: "someone", days: year((i) => (i % 24 ? 0 : 1)) }), columns = columnsOf(quiet.boxes); let all = 0, seen = 0;
   quiet.boxes.forEach((b, q) => { if (b.kind === KIND.tower) b.cols.forEach((n, face) => { const from = columns.FIRST[columns.FACES[q] + face]; for (let id = from; id < from + n * b.rows; id++) if (quiet.windows[id]) { all++; if (windowOf(b, face, n, 0, 0).normal[1] < 0) seen++; } }); });
   assert.equal(all, 16); assert.ok(seen >= 12, `only ${seen} of ${all}`);
+});
+test("nobody changes places while the eye comes through the glass", () => {
+  // the same window from just before the glass and from just behind it: nearly the same picture
+  const wide = 64, high = 36, small = cameraOf(wide, high), way = flightTo(small, goal.pane, goal.screen), noise = bake(); let t = 0; while (inRoom(goal.pane, way.moment(t).eye)[2] <= 0) t += 1e-4;
+  const shot = (t) => { const camera = way.moment(t), at = inRoom(goal.pane, camera.eye), s = sheets(wide, high), { row } = tracer({ ...scene, columns }, camera, noise, { home: small, target: goal.id, indoors: at[2] > 0 ? { id: goal.id, pane: goal.pane, hue: goal.hue, at } : null }); for (let y = 0; y < high; y++) row(y, 1, s); return s.sharp; };
+  const before = shot(t - 2e-3), behind = shot(t + 2e-3); let off = 0, all = 0; for (let i = 0; i < before.length; i++) { off += Math.abs(before[i] - behind[i]); all += Math.abs(before[i]); } assert.ok(off / all < 0.25, `${(100 * off / all).toFixed(0)}% is different`);
 });

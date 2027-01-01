@@ -35,7 +35,7 @@ export const sheets = (wide, high) => {
 
 // home: the camera that has the planet where it should be. indoors: the eye is in a room already: { id, pane, hue }. target: the window whose screen is of interest
 export function tracer(scene, camera, noise, { home = camera, indoors = null, target = -1, picture, now = 0 } = {}) {
-  const { meet, hit, place } = raysThrough(scene.columns), surface = surfaceOf(scene, { picture, now, target }), { look: heaven, key } = skyOf({ ...home, k: camera.k }, home.planet), clouds = cloudsOf(noise, key), [ox, oy, oz] = camera.eye, room = indoors && roomsWith(chance, picture), within = {}, [rx, ry, rz] = indoors?.at ?? [];
+  const { meet, hit, place } = raysThrough(scene.columns), surface = surfaceOf(scene, { picture, now, target }), { look: heaven, key } = skyOf({ ...home, k: camera.k }, home.planet), clouds = cloudsOf(noise, key), [ox, oy, oz] = camera.eye, room = indoors && roomsWith(chance, picture, target), within = {}, [rx, ry, rz] = indoors?.at ?? [];
   let seed = 1;
   const luck = () => { seed = imul(seed ^ (seed >>> 15), 0x2c1b3c6d); seed = imul(seed ^ (seed >>> 12), 0x297a2d39); seed ^= seed >>> 15; seed = (seed + 0x9e3779b9) | 0; return (seed >>> 0) / 4294967296; };
 
