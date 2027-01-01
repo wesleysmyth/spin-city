@@ -50,7 +50,7 @@ function begin() { // one more round, from the picture that is there now
   const way = city.endless(fall.home); if (!way) { stop(); visitLight(); return; } Object.assign(fall, { way, fresh: true }); city.cut(); document.body.classList.add("diving", "falling");
 }
 function plunge() {
-  if (!city.scene?.total || fall) return; if (flight >= 0) land(); dive = null; intro = 1; picked = -1; $("tip").hidden = true; if (eye.far < 130 || hypot(eye.x, eye.y) > 9) Object.assign(want, HERO); fall = { time: 0, ratio: 0 }; if (!city.doors()) say("Opening the doors …");
+  if (!city.scene || fall) return; if (!city.scene.total) { nobody(); return; } if (flight >= 0) land(); dive = null; intro = 1; picked = -1; $("tip").hidden = true; if (eye.far < 130 || hypot(eye.x, eye.y) > 9) Object.assign(want, HERO); fall = { time: 0, ratio: 0 }; if (!city.doors()) say("Opening the doors …");
 }
 function stop() { const deep = fall?.time > ROUND * 0.35; fall = null; say(""); $("tip").hidden = true; document.body.classList.remove("diving", "falling"); if (deep) { dim = 0; city.cut(); } idle = 0; }
 function falling(long) {
@@ -63,9 +63,9 @@ function falling(long) {
   if (t > 0.5 && t < 0.8) { if ($("tip").hidden) tag({ day: fall.way.day, nth: fall.way.nth }, innerWidth / 2 - 130, innerHeight * 0.1); } else $("tip").hidden = true;
 }
 function visitLight(day = -1) {
-  if (!city.scene?.total) return; intro = 1; const v = view, flat = v.back.map((b, i) => v.eye[i] - b * hypot(v.eye[0] - eye.x, v.eye[1] - eye.y, v.eye[2] - eye.aim)); let from = { from: v.eye, at: flat }; if (flight >= 0) land();
+  if (!city.scene) return; if (!city.scene.total) { nobody(); return; } intro = 1; const v = view, flat = v.back.map((b, i) => v.eye[i] - b * hypot(v.eye[0] - eye.x, v.eye[1] - eye.y, v.eye[2] - eye.aim)); let from = { from: v.eye, at: flat }; if (flight >= 0) land();
   if (eye.far < 90) { const a = ((HERO.turn - 90) * PI) / 180, e = (HERO.up * PI) / 180; from = { from: [cos(a) * cos(e) * HERO.far, sin(a) * cos(e) * HERO.far, sin(e) * HERO.far + HERO.aim], at: [0, 0, HERO.aim] }; }
-  const light = city.oneLight((l, s) => approach(from, l, s), day); if (!light) { say("No light can be seen from here. Turn the city a little.", true); setTimeout(() => say(""), 3500); return; }
+  const light = city.oneLight((l, s) => approach(from, l, s), day); if (!light) { brief("No light can be seen from here. Turn the city a little."); return; }
   picked = -1; $("tip").hidden = true; dive = { ...from, light, time: calm ? LONG : 0 }; document.body.classList.add("diving");
 }
 function arrive() { // the visitor takes over where the dive ends, without a jump
@@ -85,6 +85,7 @@ function zoom(f, x, y) {
 // ---- the page ----
 const canvas = $("city"); let city, life, typed = "", year, away = 0, losses = 0, picked = -1, dim = 0, aim = 1, next = null, scale = min(devicePixelRatio || 1, 2), pace = paceOf(), last = 0, clock = 0, view;
 const say = (text, trouble = false) => { const s = $("say"); s.textContent = text; s.classList.toggle("trouble", trouble); s.hidden = !text; };
+const brief = (text) => { say(text, true); setTimeout(() => { if ($("say").textContent === text) say(""); }, 4000); }, nobody = () => brief("No light is on this year, so nobody is at home.");
 function labels(scene) {
   write($("who"), scene.login, 30, 0.095); write($("many"), grouped(scene.total), 88, 0.07); write($("days"), `contribution${scene.total === 1 ? "" : "s"} in ${scene.days} day${scene.days === 1 ? "" : "s"}`, 17, 0.1); write($("rule"), scene.total ? "every lit window is one" : "the lights are out this year", 12, 0.11); write($("from"), scene.span.first, 11, 0.11); write($("to"), scene.span.end, 11, 0.11);
   canvas.setAttribute("aria-label", `The year of ${scene.login} on GitHub as a city above the clouds: ${grouped(scene.total)} contributions, every lit window is one`); document.title = `${scene.login}: ${grouped(scene.total)} lights · Spin City`;
