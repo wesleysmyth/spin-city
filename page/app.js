@@ -1,7 +1,7 @@
 // What one can do on the page: look around, fly, ask for somebody else, pick a day, take a picture.
 import { cityOn, looking, held, NoGraphics } from "./live.js";
 import { paceOf } from "./pace.js";
-import { cameraFrom } from "../src/trace.js";
+import { cameraFrom, FRONT } from "../src/trace.js";
 import { lifeOf, nameOf, quiet, Trouble } from "../src/years.js";
 import { grouped, hueOf, TAU } from "../src/scene.js";
 import { strokes, widthOf } from "../src/letters.js";
@@ -50,7 +50,7 @@ const fly = (t) => {
   $("tip").hidden = true;
   picked = -1;
 };
-const HERO = { turn: 9, up: 10.5, far: 222, x: 0, y: 0, aim: 15 },
+const HERO = { turn: FRONT, up: 10.5, far: 222, x: 0, y: 0, aim: 15 },
   LENS = 2.12,
   NEAR = 0.7,
   WIDE = 520,

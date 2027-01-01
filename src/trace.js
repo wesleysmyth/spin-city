@@ -12,10 +12,11 @@ const { sqrt, abs, min, max, exp, cos, sin, atan2, PI, imul, hypot, round } = Ma
 export const FAR = 1e9;
 const TINT = [0.9, 1, 1.24]; // of everything that gives off no light
 
+export const FRONT = 9; // the side from which the whole city is shown, in degrees
 export function cameraOf(
   wide,
   high,
-  { turn = 9, up = 10.5, far = 205, lens = 2.12, shift = 0.07, slide = 0.045, aim = 15, planet = {} } = {},
+  { turn = FRONT, up = 10.5, far = 205, lens = 2.12, shift = 0.07, slide = 0.045, aim = 15, planet = {} } = {},
 ) {
   const a = ((turn - 90) * PI) / 180,
     e = (up * PI) / 180,

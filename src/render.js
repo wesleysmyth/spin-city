@@ -35,7 +35,7 @@ export function studio(
     { length: threads },
     () =>
       new Worker(fileURLToPath(import.meta.url), {
-        workerData: { city: true, plan, rays, more, home: plain(home), sheet, next, spare, noise },
+        workerData: { city: true, plan, rays, more, sheet, next, spare, noise },
       }),
   );
   const all = (job) => {
@@ -67,9 +67,9 @@ export function studio(
     columns: plan.columns,
     wide,
     high,
-    // camera: without one it is the whole city. look: { indoors, target, picture, now }, see tracer(). The rest is for finish()
+    // camera: without one it is the whole city. look: { home, indoors, target, picture, now }, see tracer(). The rest is for finish()
     async shoot(camera = home, look = {}, options = {}) {
-      await all({ aim: { camera: plain(camera), look } });
+      await all({ aim: { camera: plain(camera), look: { ...look, home: plain(look.home ?? home) } } });
       if (more) {
         await all({ edges: true });
         await all({ more: true });
@@ -101,11 +101,11 @@ export async function render(year, { words = true, cars = true, ...options } = {
 }
 
 if (!isMainThread && workerData?.city) {
-  const { plan, rays, more, home, sheet, next, spare, noise } = workerData;
+  const { plan, rays, more, sheet, next, spare, noise } = workerData;
   let row;
   parentPort.on("message", (job) => {
     const { aim, edges, pass } = job;
-    if (aim) row = tracer(plan, cameraFrom(aim.camera), noise, { home, ...aim.look }).row;
+    if (aim) row = tracer(plan, cameraFrom(aim.camera), noise, aim.look).row;
     for (let y; (y = Atomics.add(next, 0, 1)) < sheet.high;)
       if (aim) row(y, rays, sheet);
       else if (edges) findEdges(sheet, y);

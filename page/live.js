@@ -3,14 +3,13 @@ import { LANES, KIND, TAU, IN, OUT, RING, dice, hueOf, sceneOf } from "../src/sc
 import { bake } from "../src/clouds.js";
 import { heavens } from "../src/sky.js";
 import { columnsOf, raysThrough } from "../src/rays.js";
-import { cameraOf } from "../src/trace.js";
+import { cameraOf, FRONT } from "../src/trace.js";
 import { tour, indoorsAt } from "../src/flight.js";
 import { titles } from "../src/shelf.js";
 import * as shaders from "./shaders.js";
 
 const { cos, sin, min, max, PI, hypot, round, floor } = Math,
-  SUN = 2048,
-  TODAY = 9; // from this side the sky looks as in the still picture
+  SUN = 2048;
 export class NoGraphics extends Error {}
 
 // ---- a little arithmetic with 4 x 4 numbers, column after column ----
@@ -246,7 +245,7 @@ export function cityOn(canvas) {
   let air = null;
   function under(turned) {
     if (air?.turned === turned) return air;
-    const { key, sun, home, pole, px, py, right, R } = heavens(cameraOf(1600, 900, { turn: TODAY + turned })),
+    const { key, sun, home, pole, px, py, right, R } = heavens(cameraOf(1600, 900, { turn: FRONT + turned })),
       along = unit(cross([0, 0, 1], key)),
       up = cross(key, along),
       w = 1 / 118,

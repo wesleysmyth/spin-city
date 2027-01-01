@@ -95,7 +95,7 @@ The city is built again every night, in your own repository. `city.svg` is the p
 - The page needs WebGL 2. Everything is worked out on your own computer.
 - GitHub switches scheduled workflows off when nothing has happened in a public repository for 60 days. If your city stands still, switch it on again on the *Actions* tab.
 - Inputs of the Action: `user` (without it, the owner of the repository), `year` (a calendar year such as `2025`; without it, the last 365 days), `branch` (without it, `spin-city`), `width` (640 to 7680; without it, 3840) and `token` (without it, the one that GitHub gives to every workflow).
-- On the command line: `node draw.mjs YOU`, or `node draw.mjs YOU 2025`. And `node film.mjs YOU` draws the flight as a film. That needs ffmpeg and some hours.
+- On the command line: `node draw.mjs YOU`, or `node draw.mjs YOU 2025`. And `node film.mjs YOU` draws the flight as a film. That needs ffmpeg and some hours. With `3x` at the end it flies three rounds, each of them from another side of the city.
 
 ## How it works
 
