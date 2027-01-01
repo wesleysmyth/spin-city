@@ -2,30 +2,48 @@
 // The room is measured in heights of its window (about 2.4 m). x runs across, y upwards, z away from the glass. page/shaders.js has the same room for graphics cards.
 const { abs, min, max, hypot, floor, sqrt, sin, exp, PI } = Math;
 export const DEEP = 1.3, SIDE = 0.14, TOP = 1.06, LAMP = [0.9, 0.62]; // the room is a little wider and higher than the glass
-const WOOD = 1, DARK = 2, CLOTH = 3, SKIN = 4, HAIR = 5, SCREEN = 6, BULB = 7, LEAF = 8, CUP = 9, CAT = 10, JEANS = 11;
+const WOOD = 1, DARK = 2, CLOTH = 3, SKIN = 4, HAIR = 5, SCREEN = 6, BULB = 7, LEAF = 8, CUP = 9, CAT = 10, JEANS = 11, PAPER = 12, PEN = 13, DUCK = 14, SHADE = 15, KEYS = 16;
 
 const box = (x, y, z, a, b, c) => { const p = abs(x) - a, q = abs(y) - b, r = abs(z) - c, u = max(p, 0), v = max(q, 0), w = max(r, 0); return sqrt(u * u + v * v + w * w) + min(max(p, q, r), 0); };
 const limb = (x, y, z, ax, ay, az, bx, by, bz, r) => { const px = x - ax, py = y - ay, pz = z - az, dx = bx - ax, dy = by - ay, dz = bz - az, h = min(1, max(0, (px * dx + py * dy + pz * dz) / (dx * dx + dy * dy + dz * dz))), u = px - dx * h, v = py - dy * h, w = pz - dz * h; return sqrt(u * u + v * v + w * w) - r; };
 const egg = (x, y, z, a, b, c) => { const u = x / a, v = y / b, w = z / c; return (sqrt(u * u + v * v + w * w) - 1) * min(a, b, c); };
 
-export function roomsWith(chance) {
-  let id = 0, like = 1, time = 0, who = 0, sx = 0, sz = 0, ct = 1, st = 0, plant = 0, px = 0, m = 0, best = 9, up = 0, waves = false;
+// What is on the screen of somebody who has got up: the city itself. picture: { rgb, wide, high } if it is there already, otherwise a quick sketch
+export const HIGH = 0.103, WIDE = (HIGH * 16) / 9; // half the size of what is lit on a screen
+function cityOn(chance, picture, x, y, o) {
+  if (picture) {
+    const { rgb, wide, high } = picture, u = min(wide - 1.001, max(0, x * wide - 0.5)), v = min(high - 1.001, max(0, y * high - 0.5)), i = floor(u), j = floor(v), a = u - i, b = v - j, p = (j * wide + i) * 3, q = p + wide * 3, at = (c) => (((rgb[p + c] * (1 - a) + rgb[p + 3 + c] * a) * (1 - b) + (rgb[q + c] * (1 - a) + rgb[q + 3 + c] * a) * b) / 255) ** 2.2 * 1.1;
+    o.r = at(0); o.g = at(1); o.b = at(2); return;
+  }
+  const up = 1 - y, hill = (x - 0.6) / 0.17, tall = 0.24 + 0.6 * exp(-hill * hill) * (0.4 + 0.6 * chance(floor(x * 70), 3, 4)), gold = x > 0.52;
+  if (abs(x - 0.56) < 0.27 && up > 0.2 && up < tall) { const lit = chance(floor(x * 210), floor(y * 118), 5) > 0.45 ? 1 : 0.12; o.r = lit * (gold ? 1.1 : 0.15); o.g = lit * (gold ? 0.72 : 0.8); o.b = lit * (gold ? 0.3 : 0.75); }
+  else if (hypot((x - 0.56) / 0.33, (up - 0.19) / 0.07) < 1) { o.r = 0.07; o.g = 0.1; o.b = 0.16; }
+  else if (hypot((x - 0.76) * 1.78, up - 0.84) < 0.33) { o.r = 0.42; o.g = 0.3; o.b = 0.62; }
+  else { o.r = 0.1 + 0.1 * (1 - up); o.g = 0.07 + 0.1 * (1 - up); o.b = 0.3 + 0.2 * (1 - up); }
+}
+
+export function roomsWith(chance, picture) {
+  let gone = 0, duck = false, reads = false, id = 0, like = 1, time = 0, who = 0, sx = 0, sz = 0, ct = 1, st = 0, plant = 0, px = 0, m = 0, best = 9, up = 0, waves = false;
   const h = (n) => chance(id, n, 77), near = (d, k) => { if (d < best) { best = d; m = k; } };
   // who = 0 sits at the desk, 1 stands at the window, 2 is a cat
   function enter(window, wide, now) {
     id = window; like = wide; time = now; const k = h(5), t = h(6); who = k < 0.84 ? 0 : k < 0.95 ? 1 : 2; waves = h(9) < 0.5;
     const way = who || like < 0.85 || t < 0.36 ? 0 : t < 0.68 ? 1 : -1; ct = way ? 0 : 1; st = way; // which way the desk stands: to the back, to the right, to the left
-    sx = like * (0.5 + (who ? (h(1) < 0.5 ? -0.16 : 0.16) : way ? 0 : (h(1) - 0.5) * 0.3)) - way * 0.24; sz = who ? 0.72 : way ? 0.52 + 0.16 * h(2) : 0.42; plant = h(7) < 0.5 ? 1 : 0; px = (h(8) < 0.5) === (way > 0) ? 0.02 : like - 0.02; up = sin(now * 7 + id);
+    sx = like * (0.5 + (who ? (h(1) < 0.5 ? -0.16 : 0.16) : way ? 0 : (h(1) - 0.5) * 0.3)) - way * 0.24; sz = who ? 0.72 : way ? 0.52 + 0.16 * h(2) : 0.42; gone = who ? (h(1) < 0.5 ? -0.3 : 0.3) : 0; duck = h(23) < 0.4; reads = h(24) < 0.45; plant = h(7) < 0.5 ? 1 : 0; px = (h(8) < 0.5) === (way > 0) ? 0.02 : like - 0.02; up = sin(now * 7 + id);
   }
   function things(x, y, z) {
     best = 9; const u = (x - sx) * ct - (z - sz) * st, w = (x - sx) * st + (z - sz) * ct, s = abs(u), k = u < 0 ? -1 : 1;
     // the desk with a screen, a keyboard and a mug, and the chair
-    const desk = box(u, y - 0.32, w - 0.3, 0.36, 0.34, 0.5), sits = who === 0 ? box(u, y - 0.33, w - 0.1, 0.16, 0.36, 0.24) : 9; if (desk >= 0.12) near(desk, DARK); // from afar only the way to all of it, or a ray would step right over it
+    const c = u - gone, desk = box(u, y - 0.32, w - 0.3, who ? 0.44 : 0.36, 0.34, 0.5), sits = who === 0 ? box(u, y - 0.33, w - 0.1, 0.16, 0.36, 0.24) : 9; if (desk >= 0.12) near(desk, DARK); // from afar only the way to all of it, or a ray would step right over it
     else {
       near(box(u, y - 0.3, w - 0.42, 0.34, 0.012, 0.17), WOOD); near(box(s - 0.32, y - 0.15, w - 0.42, 0.012, 0.15, 0.15), DARK);
-      near(box(u, y - 0.495, w - 0.5, 0.185, 0.108, 0.008) - 0.004, SCREEN); near(box(u, y - 0.35, w - 0.51, 0.02, 0.05, 0.01), DARK); near(box(u, y - 0.316, w - 0.5, 0.07, 0.004, 0.045), DARK); near(box(u, y - 0.317, w - 0.335, 0.1, 0.005, 0.034), CUP);
+      near(box(u, y - 0.495, w - 0.5, 0.188, 0.108, 0.008) - 0.004, SCREEN); near(box(u, y - 0.35, w - 0.51, 0.02, 0.05, 0.01), DARK); near(box(u, y - 0.316, w - 0.5, 0.07, 0.004, 0.045), DARK); near(box(u, y - 0.317, w - 0.335, 0.1, 0.005, 0.034), KEYS);
       near(max(hypot(u - 0.24, w - 0.36) - 0.019, abs(y - 0.335) - 0.024), CUP);
-      near(box(u, y - 0.2, w, 0.085, 0.014, 0.085) - 0.01, DARK); near(box(u, y - 0.37, w + 0.105, 0.075, 0.1, 0.006) - 0.012, DARK); near(limb(u, y, w, 0, 0.03, 0, 0, 0.2, 0, 0.011), DARK); near(box(u, y - 0.02, w, 0.1, 0.006, 0.012) - 0.004, DARK); near(box(u, y - 0.02, w, 0.012, 0.006, 0.1) - 0.004, DARK);
+      near(egg(u - 0.15, y - 0.318, w - 0.335, 0.016, 0.01, 0.024), DARK); near(box(u + 0.2, y - 0.314, w - 0.35, 0.05, 0.002, 0.07), PAPER);
+      near(max(hypot(u + 0.27, w - 0.47) - 0.016, abs(y - 0.335) - 0.022), DARK); near(limb(u, y, w, -0.272, 0.33, 0.47, -0.285, 0.395, 0.475, 0.0035), PEN); near(limb(u, y, w, -0.266, 0.33, 0.47, -0.255, 0.39, 0.46, 0.0035), PEN);
+      if (duck) { near(egg(u - 0.1, y - 0.624, w - 0.5, 0.024, 0.017, 0.016), DUCK); near(egg(u - 0.086, y - 0.647, w - 0.5, 0.013, 0.013, 0.012), DUCK); } // it listens when a program doesn't work
+      if (reads) { near(max(hypot(u - 0.3, w - 0.5) - 0.03, abs(y - 0.317) - 0.005), DARK); near(limb(u, y, w, 0.3, 0.32, 0.5, 0.31, 0.5, 0.52, 0.005), DARK); near(limb(u, y, w, 0.31, 0.5, 0.52, 0.27, 0.58, 0.42, 0.005), DARK); near(egg(u - 0.265, y - 0.575, w - 0.405, 0.03, 0.018, 0.03), SHADE); }
+      near(box(c, y - 0.2, w, 0.085, 0.014, 0.085) - 0.01, DARK); near(box(c, y - 0.37, w + 0.105, 0.075, 0.1, 0.006) - 0.012, DARK); near(limb(c, y, w, 0, 0.03, 0, 0, 0.2, 0, 0.011), DARK); near(box(c, y - 0.02, w, 0.1, 0.006, 0.012) - 0.004, DARK); near(box(c, y - 0.02, w, 0.012, 0.006, 0.1) - 0.004, DARK); // who gets up pushes it aside
     }
     if (sits >= 0.1) near(sits, CLOTH);
     else { // somebody types
@@ -52,11 +70,12 @@ export function roomsWith(chance) {
   function head(u, y, w) { near(egg(u, y, w, 0.046, 0.057, 0.052), SKIN); const long = h(13); near(max(egg(u, y - 0.012, w + 0.008, 0.053, 0.06, 0.058), (w - 0.022) * 0.8 - (y - 0.018) * 0.6), HAIR); if (long < 0.4) near(egg(u, y + 0.03, w + 0.035, 0.05, 0.075, 0.026), HAIR); else if (long < 0.55) near(egg(u, y - 0.068, w + 0.02, 0.024, 0.022, 0.024), HAIR); if (h(14) < 0.3) { near(box(abs(u) - 0.052, y, w, 0.007, 0.018, 0.016) - 0.005, DARK); near(max(abs(hypot(u, y) - 0.064) - 0.005, abs(w) - 0.007, -y), DARK); } }
 
   // x and y: where on the glass, from 0 to 1. d: the way one looks, in heights of the window. The light goes into o.r, o.g, o.b
-  return function room(window, x, y, dx, dy, dz, wide, r, g, b, o, now = 0) {
+  // oz: how far behind the glass the eye already is. o.su and o.sv: where on the screen with the city the eye arrives, from 0 to 1
+  function room(window, x, y, dx, dy, dz, wide, r, g, b, o, now = 0, oz = 0) {
     enter(window, wide, now); const l = 1 / (hypot(dx, dy, dz) || 1), vx = dx * l, vy = dy * l, vz = max(1e-3, dz * l), ox = x * like, oy = y;
-    const tx = (vx > 0 ? like + SIDE - ox : -SIDE - ox) / (vx || 1e-9), ty = (vy > 0 ? TOP - oy : -oy) / (vy || 1e-9), tz = DEEP / vz, end = min(tx, ty, tz); let t = 0.004, hit = false;
-    for (let i = 0; i < 64 && t < end; i++) { const d = things(ox + vx * t, oy + vy * t, vz * t); if (d < 0.0016) { hit = true; break; } t += max(0.002, d * 0.9); }
-    if (!hit) t = end; const X = ox + vx * t, Y = oy + vy * t, Z = vz * t, warm = h(3), wr = r * 0.55 + 0.45 * (warm < 0.5 ? 1 : 0.62), wg = g * 0.55 + 0.45 * (warm < 0.5 ? 0.8 : 0.74), wb = b * 0.55 + 0.45 * (warm < 0.5 ? 0.6 : 0.95); let nx = 0, ny = 0, nz = 0, cr, cg, cb, glow = 0;
+    const tx = (vx > 0 ? like + SIDE - ox : -SIDE - ox) / (vx || 1e-9), ty = (vy > 0 ? TOP - oy : -oy) / (vy || 1e-9), tz = (DEEP - oz) / vz, end = min(tx, ty, tz); let t = 0.004, hit = false;
+    for (let i = 0; i < 64 && t < end; i++) { const d = things(ox + vx * t, oy + vy * t, oz + vz * t); if (d < 0.0016) { hit = true; break; } t += max(0.002, d * 0.9); }
+    if (!hit) t = end; const X = ox + vx * t, Y = oy + vy * t, Z = oz + vz * t, warm = h(3), wr = r * 0.55 + 0.45 * (warm < 0.5 ? 1 : 0.62), wg = g * 0.55 + 0.45 * (warm < 0.5 ? 0.8 : 0.74), wb = b * 0.55 + 0.45 * (warm < 0.5 ? 0.6 : 0.95); let nx = 0, ny = 0, nz = 0, cr, cg, cb, glow = 0;
     if (hit) {
       const kind = m, e = 0.003, c = things(X, Y, Z); nx = things(X + e, Y, Z) - c; ny = things(X, Y + e, Z) - c; nz = things(X, Y, Z + e) - c; const q = 1 / (hypot(nx, ny, nz) || 1); nx *= q; ny *= q; nz *= q;
       const u = (X - sx) * ct - (Z - sz) * st, w = (X - sx) * st + (Z - sz) * ct, tone = h(15), pick = h(16);
@@ -66,20 +85,31 @@ export function roomsWith(chance) {
       else if (kind === SKIN) { cr = 0.92 - 0.6 * tone; cg = 0.66 - 0.46 * tone; cb = 0.52 - 0.4 * tone; const fx = who === 1 ? X - like * (h(1) < 0.5 ? 0.66 : 0.34) : u, fy = Y - (who === 1 ? 0.73 : 0.575), fz = who === 1 ? 0.2 - Z : w - 0.022; if (fz > 0.02 && fy > -0.05) { if (hypot(abs(fx) - 0.018, fy - 0.004) < 0.0062) cr = cg = cb = 0.03; const s = fy + 0.026 - fx * fx * 9; if (abs(s) < 0.0024 && abs(fx) < 0.016) { cr = 0.45; cg = 0.12; cb = 0.12; } } }
       else if (kind === HAIR) { const q = h(17); cr = q < 0.45 ? 0.05 : q < 0.7 ? 0.26 : q < 0.85 ? 0.75 : q < 0.93 ? 0.6 : 0.55; cg = q < 0.45 ? 0.035 : q < 0.7 ? 0.14 : q < 0.85 ? 0.52 : q < 0.93 ? 0.2 : 0.55; cb = q < 0.45 ? 0.03 : q < 0.7 ? 0.07 : q < 0.85 ? 0.24 : q < 0.93 ? 0.08 : 0.6; }
       else if (kind === LEAF) { cr = 0.1; cg = 0.42; cb = 0.2; } else if (kind === JEANS) { cr = 0.1 + 0.12 * pick; cg = 0.13 + 0.1 * pick; cb = 0.26; } else if (kind === CAT) { const q = h(18), s = sin(Y * 90 + X * 20) > 0.3 ? 0.55 : 1; cr = q < 0.35 ? 0.04 : q < 0.7 ? 0.85 * s : 0.8; cg = q < 0.35 ? 0.04 : q < 0.7 ? 0.45 * s : 0.78; cb = q < 0.35 ? 0.05 : q < 0.7 ? 0.16 * s : 0.74; const fx = X - like * (0.25 + 0.5 * h(1)), fy = Y - 0.2; if (0.1 - Z > 0.04 && hypot(abs(fx) - 0.017, fy) < 0.0075) { cr = 0.5; cg = 1.6; cb = 0.4; glow = 0.5; } }
-      else if (kind === BULB) { cr = 1; cg = 0.86; cb = 0.64; glow = 3.2; } else if (kind === CUP) { cr = 0.8; cg = 0.8; cb = 0.84; if (pick < 0.5) { cr = 0.85; cg = 0.3; cb = 0.25; } }
+      else if (kind === BULB) { cr = 1; cg = 0.86; cb = 0.64; glow = 3.2; } else if (kind === SHADE) { cr = 1; cg = 0.78; cb = 0.45; glow = 1.3; } else if (kind === DUCK) { cr = 1; cg = 0.74; cb = 0.08; if (u > 0.096) { cg = 0.32; cb = 0.03; } if (hypot(u - 0.089, Y - 0.651) < 0.0028) cr = cg = cb = 0.02; } else if (kind === PEN) { cr = u < -0.27 ? 0.9 : 0.1; cg = 0.25; cb = u < -0.27 ? 0.15 : 0.85; }
+      else if (kind === PAPER) { const s = (w * 75) % 1 < 0.22 && abs(u + 0.2) < 0.038 && chance(floor(u * 130), floor(w * 75), id) > 0.3 ? 0.35 : 0.9; cr = s; cg = s; cb = min(0.9, s * 1.25); } else if (kind === KEYS) { const s = ((u + 0.1) * 75) % 1 < 0.84 && ((w - 0.3) * 72) % 1 < 0.84 ? 0.75 : 0.16; cr = s; cg = s * 0.98; cb = s * (pick < 0.5 ? 0.9 : 1.05); }
+      else if (kind === 0) { cr = cg = cb = 0.5; } else if (kind === CUP) { cr = 0.8; cg = 0.8; cb = 0.84; if (pick < 0.5) { cr = 0.85; cg = 0.3; cb = 0.25; } }
       else { // the screen: what one writes there, line by line
-        cr = cg = cb = 0.05; if (w < 0.497 && abs(u) < 0.18 && abs(Y - 0.495) < 0.103) {
+        cr = cg = cb = 0.05; if (w < 0.497 && abs(u) < WIDE && abs(Y - 0.495) < HIGH) if (who) { o.su = (u / WIDE + 1) / 2; o.sv = (1 - (Y - 0.495) / HIGH) / 2; cityOn(chance, picture, o.su, o.sv, o); cr = o.r; cg = o.g; cb = o.b; glow = 1; } else {
           const row = floor((0.598 - Y) * 78), a = (u + 0.18) / 0.36, scroll = row + floor(now * 0.7 + id * 3), indent = 0.05 + 0.06 * floor(3 * chance(scroll, id, 5)), long = indent + 0.15 + 0.6 * chance(scroll, id, 6), word = floor(a * 11), c = chance(scroll, word, id), on = ((0.598 - Y) * 78) % 1 < 0.55 && a > indent && a < long && chance(floor(a * 42), scroll, id) > 0.16 && chance(scroll, id, 8) > 0.14; glow = 1;
           if (h(19) < 0.2) { const i = floor(a * 17), j = floor((0.58 - Y) / 0.02), lit = j >= 0 && j < 7 && (a * 17) % 1 < 0.78 && ((0.58 - Y) / 0.02) % 1 < 0.78 ? chance(i, j, id) : -1; cr = lit < 0 ? 0.03 : 0.06 + 0.1 * lit; cg = lit < 0 ? 0.05 : 0.12 + 1.5 * lit * lit; cb = lit < 0 ? 0.08 : 0.12 + 0.5 * lit; } // or a year, as a field of little squares
           else if (on) { cr = c < 0.3 ? 1.5 : c < 0.55 ? 0.35 : c < 0.8 ? 1.2 : 0.5; cg = c < 0.3 ? 0.5 : c < 0.55 ? 1.2 : c < 0.8 ? 1.25 : 1.4; cb = c < 0.3 ? 0.9 : c < 0.55 ? 1.5 : c < 0.8 ? 1.3 : 0.6; } else { cr = 0.05; cg = 0.09; cb = 0.17; }
         }
       }
     } else if (t === tz) { // the back wall
-      nz = -1; cr = wr * 0.62; cg = wg * 0.62; cb = wb * 0.62; const a = (X + SIDE) / (like + 2 * SIDE), q = h(4);
+      nz = -1; cr = wr * 0.62; cg = wg * 0.62; cb = wb * 0.62; const a = (X + SIDE) / (like + 2 * SIDE), q = h(4), skin = h(25);
+      if (skin < 0.35) { const row = floor(Y * 34), s = (X * 13 + (row & 1) * 0.5) % 1, c = 0.78 + 0.34 * chance(floor(X * 13 + (row & 1) * 0.5), row, id); if ((Y * 34) % 1 < 0.13 || (s + 1) % 1 < 0.05) { cr *= 1.12; cg *= 1.12; cb *= 1.12; } else { cr *= c; cg *= c * 0.86; cb *= c * 0.76; } } // bricks
+      else if (skin < 0.7) { const s = abs((X * 9 + 40) % 1 - 0.5), c = Y < 0.3 ? (s > 0.46 ? 0.62 : 0.8) : abs(Y - 0.31) < 0.01 ? 1.25 : s < 0.25 ? 0.93 : 1; cr *= c; cg *= c; cb *= c; } // panels below, stripes above
       if (Y < 0.035) { cr *= 0.5; cg *= 0.5; cb *= 0.5; }
       else if (q < 0.5) { const shelf = Y * 5.2, j = floor(shelf), f = shelf - j, X2 = (a * 2.2) % 1; if (Y > 0.19 && a > 0.06 && a < 0.94) { if (f < 0.09 || X2 < 0.02) { cr = 0.32; cg = 0.2; cb = 0.12; } else { const i = floor(X * 42), c = chance(i, j, id), tall = 0.5 + 0.4 * chance(i, j, id + 3); if (f < tall && c > 0.14) { cr = 0.15 + 0.75 * chance(i, j, id + 5); cg = 0.15 + 0.55 * chance(i, j, id + 6); cb = 0.15 + 0.6 * chance(i, j, id + 7); if (f > tall * 0.7 && f < tall * 0.78) { cr += 0.3; cg += 0.28; cb += 0.15; } const e = (X * 42) % 1; if (e < 0.14) { cr *= 0.3; cg *= 0.3; cb *= 0.3; } } else { cr *= 0.22; cg *= 0.2; cb *= 0.2; } } } }
       else if (q < 0.86) { const fx = X - like * (0.3 + 0.4 * h(20)), fy = Y - 0.68, big = 0.15; if (abs(fx) < big * 1.35 && abs(fy) < big) { if (abs(fx) > big * 1.27 || abs(fy) > big * 0.91) { cr = cg = cb = 0.05; } else if (q < 0.68) { const d = hypot(fx, fy), ring = abs(hypot(fx * 0.55 + fy * 0.25, fy * 1.9 - fx * 0.5) - 0.085); cr = 0.08; cg = 0.06; cb = 0.2; if (d < 0.062) { const s = 0.7 + 0.3 * sin(fy * 90); cr = 0.95 * s; cg = 0.55 * s; cb = 0.6 * s; } if (ring < 0.008) { cr = 0.95; cg = 0.85; cb = 0.7; } } else { const i = floor((fx + 0.2) * 52), j = floor((fy + 0.07) * 52), c = j >= 0 && j < 7 && ((fx + 0.2) * 52) % 1 < 0.75 && ((fy + 0.07) * 52) % 1 < 0.75 ? chance(i, j, id) : -1; cr = c < 0 ? 0.9 : 0.75 * (1 - c); cg = c < 0 ? 0.9 : 0.9 - 0.45 * c; cb = c < 0 ? 0.88 : 0.75 * (1 - c); } } }
       else if (abs(X - like * 0.3) < 0.17 && Y < 0.86) { const fx = abs(X - like * 0.3); cr = 0.4; cg = 0.25; cb = 0.15; if (fx > 0.155 || Y > 0.845) { cr = cg = cb = 0.75; } else if (abs(fx - 0.075) < 0.05 && (abs(Y - 0.62) < 0.15 || abs(Y - 0.24) < 0.16)) { cr *= 0.75; cg *= 0.75; cb *= 0.75; } }
+      if (!st && q >= 0.5) { // what somebody puts up over the desk: a shelf, photographs, or a string of lights. And notes beside the screen
+        const x1 = X - sx, over = h(26), c = floor(x1 / 0.09 + 50), e = (x1 / 0.09 + 50) % 1, side = abs(x1);
+        if (over < 0.4) { if (side < 0.34 && Y > 0.735 && Y < 0.88) { if (Y < 0.75) { cr = 0.42; cg = 0.27; cb = 0.15; } else { const i = floor(x1 * 48 + 50), k = chance(i, 3, id), f = (Y - 0.75) / 0.13, s = (x1 * 48 + 50) % 1; if (k > 0.2 && f < 0.5 + 0.5 * chance(i, 4, id)) { const d = s < 0.14 ? 0.35 : f > 0.32 && f < 0.38 ? 1.35 : 1; cr = d * (0.12 + 0.7 * chance(i, 5, id)); cg = d * (0.12 + 0.5 * chance(i, 6, id)); cb = d * (0.14 + 0.6 * chance(i, 7, id)); } else { cr *= 0.72; cg *= 0.72; cb *= 0.72; } } } }
+        else if (over < 0.75) { const j = floor((Y - 0.66) / 0.115), f = ((Y - 0.66) / 0.115) % 1; if (side < 0.36 && j >= 0 && j < 3 && chance(c, j, id) > 0.22 && e > 0.1 && e < 0.9 && f > 0.08 && f < 0.94) { const in_ = e > 0.17 && e < 0.83 && f > 0.27 && f < 0.87, k = chance(c, j, id + 1), hill = 0.45 + 0.14 * sin(e * 9 + k * 20); cr = cg = 0.86; cb = 0.82; if (in_) { const low = f < hill, sun = hypot(e - 0.3 - 0.4 * k, (f - 0.72) * 1.2) < 0.07; cr = sun ? 1 : low ? 0.1 + 0.3 * k : 0.35 + 0.5 * k; cg = sun ? 0.85 : low ? 0.3 : 0.5; cb = sun ? 0.5 : low ? 0.25 + 0.2 * k : 0.8 - 0.4 * k; } } }
+        else { const line = 0.86 - 0.05 * abs(sin(x1 * 7)); if (side < 0.5) { if (abs(Y - line) < 0.0025) cr = cg = cb = 0.1; const i = floor(x1 * 17 + 50), d = hypot((x1 * 17 + 50) % 1 - 0.5, (Y - line + 0.016) * 17); if (d < 0.17) { const k = i % 3; cr = k === 1 ? 0.4 : 1; cg = k === 2 ? 0.45 : 0.8; cb = k === 1 ? 1 : 0.4; glow = 1.6; } } }
+        if (side > 0.22 && side < 0.36 && Y > 0.4 && Y < 0.62) { const i = floor(side / 0.047), j = floor(Y / 0.055), f = (side / 0.047) % 1, v = (Y / 0.055) % 1, k = chance(i, j + (x1 < 0 ? 40 : 0), id); if (k > 0.45 && f > 0.1 && f < 0.9 && v > 0.1 && v < 0.9) { const s = v > 0.25 && v < 0.75 && (v * 8) % 1 < 0.35 && f > 0.2 && f < 0.5 + k * 0.35 ? 0.4 : 1; cr = s * (k < 0.8 ? 0.95 : 0.5); cg = s * (k < 0.62 ? 0.85 : k < 0.8 ? 0.5 : 0.85); cb = s * (k < 0.62 ? 0.3 : k < 0.8 ? 0.65 : 0.95); } }
+      }
     } else if (t === ty) { ny = vy > 0 ? -1 : 1; if (ny > 0) { const plank = floor(X * 11), s = 0.75 + 0.35 * chance(plank, floor(Z * 2.3 + chance(plank, 1, id) * 3), id), e = (X * 11) % 1; cr = 0.42 * s; cg = 0.27 * s; cb = 0.17 * s; if (e < 0.05) { cr *= 0.5; cg *= 0.5; cb *= 0.5; } const d = hypot((X - like * 0.5) / 0.48, (Z - 0.6) / 0.4); if (d < 1 && h(21) < 0.6) { const k = d > 0.9 || (d > 0.55 && d < 0.62) ? 1.5 : 0.8; cr = r * 0.5 * k + 0.05; cg = g * 0.5 * k + 0.05; cb = b * 0.5 * k + 0.05; } } else { cr = cg = cb = 0.72; } }
     else { nx = vx > 0 ? -1 : 1; cr = wr * 0.6; cg = wg * 0.6; cb = wb * 0.6; if (Y < 0.035) { cr *= 0.5; cg *= 0.5; cb *= 0.5; } }
     if (glow > 0.9) { o.r = cr * glow; o.g = cg * glow; o.b = cb * glow; } else {
@@ -89,8 +119,11 @@ export function roomsWith(chance) {
       const shade = min(1, max(0.25, things(X + nx * 0.07, Y + ny * 0.07, Z + nz * 0.07) / 0.07)) * (0.55 + 0.45 * min(1, max(0, things(X + Lx * L * 0.2, Y + Ly * L * 0.2, Z + Lz * L * 0.2) / 0.09))), all = 0.26 + lamp;
       o.r = cr * (all * 1.06 * shade + cool * 0.45) + cr * glow; o.g = cg * (all * 0.96 * shade + cool * 0.8) + cg * glow; o.b = cb * (all * 0.84 * shade + cool * 1.15) + cb * glow;
     }
-    const k = h(22); if (k < 0.3) { const edge = 0.1 + 0.25 * k, f = min(x, 1 - x); if (f < edge) { const fold = 0.5 + 0.3 * sin(x * like * 110 + 2 * sin(y * 3)); o.r = o.r * 0.12 + (r * 0.6 + 0.3) * fold; o.g = o.g * 0.12 + (g * 0.6 + 0.3) * fold; o.b = o.b * 0.12 + (b * 0.6 + 0.3) * fold; } } // curtains
+    const k = oz ? 0.5 : h(22); if (k < 0.3) { const edge = 0.1 + 0.25 * k, f = min(x, 1 - x); if (f < edge) { const fold = 0.5 + 0.3 * sin(x * like * 110 + 2 * sin(y * 3)); o.r = o.r * 0.12 + (r * 0.6 + 0.3) * fold; o.g = o.g * 0.12 + (g * 0.6 + 0.3) * fold; o.b = o.b * 0.12 + (b * 0.6 + 0.3) * fold; } } // curtains
     else if (k > 0.9 && y > 0.6) { const s = (y * 26) % 1 < 0.55 ? 1 : 0.15; o.r = o.r * (1 - s) + 0.6 * s * (r * 0.5 + 0.4); o.g = o.g * (1 - s) + 0.6 * s * (g * 0.5 + 0.4); o.b = o.b * (1 - s) + 0.6 * s * (b * 0.5 + 0.4); } // a blind
     return who;
-  };
+  }
+  // who lives behind a window and where the screen stands, in the measures of the room
+  room.guest = (window, wide) => { enter(window, wide, 0); return { who, waves, cat: who === 2 || h(10) < 0.07, open: h(22) >= 0.3 && h(22) <= 0.9, duck, hung: h(4) >= 0.5 && h(26) < 0.75, screen: [sx + 0.488 * st, 0.495, sz + 0.488 * ct] }; };
+  return room;
 }

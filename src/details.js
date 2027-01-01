@@ -1,12 +1,13 @@
 // Everything one finds only when one looks closer. None of it lights up like a window, and what can mean something does:
 // a day off is a park, a bridge joins two days in a row, every tower wears its date, and today is still being built.
 import { KIND, TAU, STEP, IN, RING, OUT, EDGE, RISE, CORE, dice, hueOf } from "./scene.js";
+import { wallsOf } from "./walls.js";
 const { cos, sin, min, max, floor, ceil, round, PI, hypot } = Math;
 const MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
 const ICE = [0.3, 0.82, 1], WARM = [1, 0.62, 0.28], RED = [1, 0.14, 0.08], WHITE = [0.85, 0.95, 1];
 export const SIGNS = " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"; // what can stand on a sign; the place in this row is its number
 
-export function detailsOf({ login, days, size, houses, angle, box, marks }) {
+export function detailsOf({ login, days, total, size, houses, angle, box, marks }) {
   const roll = dice(login + " details"), pick = (list) => list[floor(roll() * list.length)], between = (a, b) => a + (b - a) * roll();
   const m = min(0.42, (size * 1.3) / 3.2); // one metre: a floor is a little over three of them high
   // a small world of its own: a place on the platform, and things put down around it. x runs along the ring, y outwards
@@ -106,8 +107,9 @@ export function detailsOf({ login, days, size, houses, angle, box, marks }) {
   for (let j = 0; j < 260; j++) person(roll() * TAU, EDGE - between(0.5, 5.4), 0);
 
   // ---- the ring road: cars on six lanes, lamps, and a gate for every month ----
+  const driving = [];
   for (let j = 0; j < 210; j++) {
-    const lane = floor(roll() * 6), a = roll() * TAU, r = OUT + 0.6 + (lane + 0.5) * 1.25, way = lane < 3 ? 1 : -1, put = place(a, r, 0.02), l = m * between(1.9, 2.6), w = 0.9 * m, bus = roll() < 0.14, long = bus ? l * 2 : l, tall = bus ? 2.3 * m : 0.65 * m;
+    const lane = floor(roll() * 6), a = roll() * TAU; if (driving.some(([l, b]) => l === lane && Math.abs(Math.sin((a - b) / 2)) < 0.012)) continue; driving.push([lane, a]); const r = OUT + 0.6 + (lane + 0.5) * 1.25, way = lane < 3 ? 1 : -1, put = place(a, r, 0.02), l = m * between(1.9, 2.6), w = 0.9 * m, bus = roll() < 0.14, long = bus ? l * 2 : l, tall = bus ? 2.3 * m : 0.65 * m;
     put(0, 0, 0.2 * m, long, w, tall, { taper: 0.06 }); if (!bus) put(-way * l * 0.1, 0, 0.85 * m, l * 0.55, w * 0.85, 0.55 * m, { taper: 0.35 }); put(way * long * 1.005, 0, 0.45 * m, 0.03, w * 0.86, 0.16 * m, light(WHITE, 3.4)); put(-way * long * 1.005, 0, 0.5 * m, 0.03, w * 0.86, 0.14 * m, light(RED, 2.6)); put(0, 0, 0.12 * m, long * 0.9, w * 0.9, 0.05 * m, light(way > 0 ? RED : ICE, 0.9));
   }
   for (let j = 0; j < 96; j++) { const put = place((j / 96) * TAU, EDGE - 5.65, 0); put(0, 0, 0, 0.05, 0.05, 2.2, { sides: 0, taper: 0.4 }); put(0, -0.7, 2.2, 0.05, 0.9, 0.05); put(0, -1.3, 2.14, 0.08, 0.3, 0.05, light(ICE, 2.8)); }
@@ -126,5 +128,17 @@ export function detailsOf({ login, days, size, houses, angle, box, marks }) {
     for (let j = 0; j < 14; j++) s(between(-2.6, 1.2), between(-0.6, 0.6), 1.28, between(0.06, 0.3), between(0.05, 0.2), between(0.08, 0.24)); s(-3.05, 0, 0.66, 0.06, 0.5, 0.46, light([0.35, 0.8, 1], 4));
   };
   [0.09, 0.47, 0.86].forEach((k) => ship(-PI / 2 + k * TAU, EDGE + 8.5, -1.6, 0.6 + k * 5, 0.82));
-  [[0.2, 136, 6, 1.1, 2.6], [0.61, 150, 22, -0.4, 3.2], [0.93, 128, -7, 2.9, 2]].forEach(([k, r, z, turn, s]) => ship(-PI / 2 + k * TAU, r, z, turn, s));
+  [[0.2, 136, 6, 1.1, 2.6], [0.61, 150, 22, -0.4, 3.2], [0.9, 126, 3, 2.9, 1.7]].forEach(([k, r, z, turn, s]) => ship(-PI / 2 + k * TAU, r, z, turn, s));
+  for (let j = 0; j < 26; j++) { const k = between(0.08, 0.92); ship(-PI / 2 + k * TAU, between(108, 116 + 70 * min(k, 1 - k)), between(-9, 46), roll() * TAU, between(0.28, 0.8)); }
+
+  // ---- in the streets of the air: drones with parcels, and somebody has to clean all these windows ----
+  for (const { a, r, z, h, wx, wy, parts, style } of houses) {
+    for (let k = 0; k < 2; k++) if (roll() < 0.45) {
+      const put = place(a + between(-1, 1) * wx * 1.3 / r, r + wy + between(0.3, 1.1), z + h * between(0.12, 1.05), roll() * TAU), s = m * between(0.8, 1.3); put(0, 0, 0, 0.22 * s, 0.22 * s, 0.14 * s, { sides: 8 }); put(0, 0, -0.34 * s, 0.2 * s, 0.16 * s, 0.3 * s, { kind: KIND.folk, hue: [0.75, 0.45, 0.2] });
+      for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { put(x * 0.3 * s, y * 0.3 * s, 0.1 * s, 0.14 * s, 0.02 * s, 0.03 * s); put(x * 0.46 * s, y * 0.3 * s, 0.17 * s, 0.17 * s, 0.17 * s, 0.015 * s, round_); } put(0, 0.23 * s, 0.03 * s, 0.05 * s, 0.03 * s, 0.05 * s, light(k ? RED : [0.2, 1, 0.45], 4));
+    }
+    const foot = parts[0]; if (h < 9 || foot.taper || foot.sides !== 8 || roll() > 0.4) continue;
+    const put = place(a, r, z), x = style === "twins" ? -wx * 0.57 : 0, y = foot.hy + 0.13 + 0.55 * m, high = foot.hz * 2, low = high * between(0.25, 0.8), w = min(foot.hx * 0.7, 2.2 * m); put(x, y, low, w, 0.4 * m, 0.1 * m); for (const e of [-1, 1]) { put(x, y + e * 0.4 * m, low + 0.95 * m, w, 0.02, 0.03, light([1, 0.6, 0.1], 0.6)); put(x + e * w, y, low, 0.02, 0.4 * m, 1 * m); put(x + e * w * 0.9, y, low, 0.008, 0.008, high - low + 0.2); put(x + e * w * 0.9, y - 0.3, high + 0.14, 0.03, 0.45, 0.05); person(a + (x + e * w * 0.45) / r, r + y, z + low + 0.1 * m); } put(x, y + 0.1 * m, low + 0.1 * m, 0.14 * m, 0.14 * m, 0.3 * m, { kind: KIND.folk, hue: [0.1, 0.5, 1], sides: 0 });
+  }
+  wallsOf({ login, total, last, m, box, place, light, person, letters: (c) => marks.push(SIGNS.indexOf(c)) - 1 });
 }

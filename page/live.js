@@ -4,6 +4,7 @@ import { bake } from "../src/clouds.js";
 import { heavens } from "../src/sky.js";
 import { columnsOf, raysThrough } from "../src/rays.js";
 import { cameraOf } from "../src/trace.js";
+import { windowFor, flightTo, inRoom } from "../src/flight.js";
 import * as shaders from "./shaders.js";
 
 const { cos, sin, min, max, PI, hypot, round, floor } = Math, SUN = 2048;
@@ -70,10 +71,16 @@ export function cityOn(canvas) {
   // the picture the far sun sees, for the shadows
   const shadeMap = texture(SUN, SUN, gl.DEPTH_COMPONENT24, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null, { shade: true }), shadeFrame = frame([], shadeMap), sunSees = (() => { const back = air.key, right = unit(cross([0, 0, 1], back)), up = cross(back, right), w = 1 / 118, d = 1 / 260; return Float32Array.from([right[0] * w, up[0] * w, -back[0] * d, 0, right[1] * w, up[1] * w, -back[1] * d, 0, right[2] * w, up[2] * w, -back[2] * d, 0, 0, -up[2] * 20 * w, 0, 1]); })();
 
+  // the picture on the screens of those who have got up: the whole city, as it was shown last
+  const shown = texture(2048, 2048, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, null, { small: "steps" }); let pictured = 0;
+  function remember() { // copies what is on the canvas, whatever its size, into that square
+    const { width, height } = canvas, f = frame([shown]); gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, f); gl.blitFramebuffer(0, 0, width, height, 0, 0, 2048, 2048, gl.COLOR_BUFFER_BIT, gl.LINEAR); gl.deleteFramebuffer(f); gl.bindTexture(gl.TEXTURE_2D, shown.texture); gl.generateMipmap(gl.TEXTURE_2D); pictured = width / height;
+  }
+
   // ---- what belongs to one year ----
   let city = null;
   function build(year) {
-    const limit = gl.getParameter(gl.MAX_TEXTURE_SIZE), scene = sceneOf(year, { dense: min(20, (limit - 1) / (TAU * 100)) }), { boxes, windows } = scene; if (city) { for (const g of city.groups) gl.deleteVertexArray(g.vao); gl.deleteVertexArray(city.sparkVao); for (const b of city.buffers) gl.deleteBuffer(b); for (const [name, t] of Object.entries(city.maps)) if (name !== "uShade") gl.deleteTexture(t.texture); } const buffers = [], stored = (data) => { const b = gl.createBuffer(); buffers.push(b); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW); };
+    const limit = gl.getParameter(gl.MAX_TEXTURE_SIZE), scene = sceneOf(year, { dense: min(20, (limit - 1) / (TAU * 100)) }), { boxes, windows } = scene; if (city) { for (const g of city.groups) gl.deleteVertexArray(g.vao); gl.deleteVertexArray(city.sparkVao); for (const b of city.buffers) gl.deleteBuffer(b); for (const [name, t] of Object.entries(city.maps)) if (name !== "uShade" && name !== "uPicture") gl.deleteTexture(t.texture); } const buffers = [], stored = (data) => { const b = gl.createBuffer(); buffers.push(b); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW); };
     const long = (list) => { const high = max(1, Math.ceil(list.length / 2048)), flat = new Uint8Array(high * 2048); flat.set(list); return texture(2048, high, gl.R8UI, gl.RED_INTEGER, gl.UNSIGNED_BYTE, flat, { smooth: false }); };
     const number = (b) => { const c = b.cols.length ? b.cols : [0, 0, 0], grid = b.sides === 4 ? [c[0], 0, c[1]] : b.sides === 8 ? [c[0], c[1], c[2]] : [c[0], 0, 0]; return [b.x, b.y, b.z, b.hz, b.hx, b.hy, b.ca, b.sa, ...b.hue, b.power, b.taper, b.cut, b.kind, b.level ?? 0, b.rows, ...grid, b.first, b.kind === KIND.sign ? b.first : b.seed, b.sides, b.day]; };
     const point = (from) => { for (let i = 0; i < 6; i++) gl.vertexAttribPointer(i + 1, 4, gl.FLOAT, false, 96, from * 96 + i * 16); };
@@ -96,7 +103,7 @@ export function cityOn(canvas) {
     const sparkVao = gl.createVertexArray(); gl.bindVertexArray(sparkVao); stored(new Float32Array(sparks)); for (let i = 0; i < 2; i++) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, 4, gl.FLOAT, false, 32, i * 16); gl.vertexAttribDivisor(i, 1); } gl.bindVertexArray(null);
     const ink = (s) => texture(s.wide, s.high, gl.R8, gl.RED, gl.UNSIGNED_BYTE, s.pixels, { loop: true, small: "steps" });
     const columns = columnsOf(boxes), starts = new Map(); for (const b of boxes) if (b.kind === KIND.tower && !starts.has(b.day)) starts.set(b.day, b.first);
-    city = { point: (things, from) => { gl.bindBuffer(gl.ARRAY_BUFFER, things); point(from); }, scene, year, groups, lanes, buffers, columns, starts, sparkVao, sparks: sparks.length / 8, rays: raysThrough(columns), maps: { uWindows: long(windows), uMarks: long(scene.marks), uAtlas: texture(scene.atlas.all, scene.atlas.high, gl.R8, gl.RED, gl.UNSIGNED_BYTE, scene.atlas.pixels, { small: "steps" }), uMonths: ink(scene.months), uNames: ink(scene.names), uGlow: texture(W, H, gl.RGBA16F, gl.RGBA, gl.FLOAT, light, { loop: true }), uShade: shadeMap } };
+    city = { point: (things, from) => { gl.bindBuffer(gl.ARRAY_BUFFER, things); point(from); }, scene, year, groups, lanes, buffers, columns, starts, sparkVao, sparks: sparks.length / 8, rays: raysThrough(columns), maps: { uWindows: long(windows), uMarks: long(scene.marks), uAtlas: texture(scene.atlas.all, scene.atlas.high, gl.R8, gl.RED, gl.UNSIGNED_BYTE, scene.atlas.pixels, { small: "steps" }), uMonths: ink(scene.months), uNames: ink(scene.names), uGlow: texture(W, H, gl.RGBA16F, gl.RGBA, gl.FLOAT, light, { loop: true }), uShade: shadeMap, uPicture: shown } };
     gl.bindFramebuffer(gl.FRAMEBUFFER, shadeFrame); gl.viewport(0, 0, SUN, SUN); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(2, 4); use("shade", { uSee: sunSees, uEye: [0, 0, 0] }); towers(0); gl.disable(gl.POLYGON_OFFSET_FILL);
     return scene;
   }
@@ -132,7 +139,7 @@ export function cityOn(canvas) {
     const n = (turn % 32) + 1, nudge = Float32Array.from([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, (part(n, 2) * 2) / wide, (part(n, 3) * 2) / high, 0, 1]), see = times(nudge, view.see), seen = { uSee: see, uEye: view.eye }, back = { uBack: inverse(see), uDepth: s.depth }, uTurn = (turn * 0.61803398875) % 1;
     gl.bindFramebuffer(gl.FRAMEBUFFER, s.sharp ?? s.flat); gl.viewport(0, 0, wide, high); gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LEQUAL); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.CULL_FACE); gl.cullFace(gl.FRONT); // along, outwards and up are a left-handed set, so the corners run the other way round
    
-    frames++; const fine = frames > 2 && inside() && ((hypot(...view.eye) - 66) * 2) / (view.lens * high) < 0.3; use(fine ? "room" : "city", { ...seen, ...city.maps, uSun: sunSees, uKey: air.key, uLast: scene.last, uOffset: scene.offset, uPicked: picked, uTime: time }); towers(1.4 / (view.lens * high), view.eye, view.back); gl.disable(gl.CULL_FACE);
+    frames++; const fine = frames > 2 && inside() && ((hypot(...view.eye) - 66) * 2) / (view.lens * high) < 0.3; use(fine ? "room" : "city", { ...seen, ...city.maps, uSun: sunSees, uKey: air.key, uLast: scene.last, uOffset: scene.offset, uPicked: picked, uTime: time, uShown: pictured }); towers(1.4 / (view.lens * high), view.eye, view.back); gl.disable(gl.CULL_FACE);
     if (s.sharp) { gl.bindFramebuffer(gl.READ_FRAMEBUFFER, s.sharp); for (const [i, to] of [[0, s.lights], [1, s.ways]]) { gl.readBuffer(gl.COLOR_ATTACHMENT0 + i); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, to); gl.blitFramebuffer(0, 0, wide, high, 0, 0, wide, high, gl.COLOR_BUFFER_BIT, gl.NEAREST); } gl.readBuffer(gl.COLOR_ATTACHMENT0); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, s.flat); gl.blitFramebuffer(0, 0, wide, high, 0, 0, wide, high, gl.DEPTH_BUFFER_BIT, gl.NEAREST); }
     gl.bindTexture(gl.TEXTURE_2D, s.light.texture); gl.generateMipmap(gl.TEXTURE_2D); gl.disable(gl.DEPTH_TEST); gl.depthMask(false);
     use("cloud", { ...seen, ...back, uNoise: clouds, uKey: air.key, uTime: time, uSteps: steps, uTurn }); screen(s.clouds, s.cloud.wide, s.cloud.high);

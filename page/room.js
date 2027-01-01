@@ -1,8 +1,8 @@
 // The room of src/room.js, in the language of graphics cards: the same people in the same windows.
-import { DEEP, SIDE, TOP, LAMP } from "../src/room.js";
+import { DEEP, SIDE, TOP, LAMP, WIDE, HIGH } from "../src/room.js";
 const f = (v) => (Number.isInteger(v) ? v + ".0" : String(v));
 export const room = `
-int rId, rWho; float rWide, rTime, rSx, rSz, rCt, rSt, rPlant, rPx, rUp, rPlace, rLong, rEars; bool rWave, rCat, rBare; float rBest; int rMat;
+int rId, rWho; float rWide, rTime, rSx, rSz, rCt, rSt, rPlant, rPx, rUp, rPlace, rLong, rEars; bool rWave, rCat, rBare, rDuck, rReads; float rBest, rGone; int rMat;
 float luck(int n) { return chance(rId, n, 77); }
 float cube(vec3 p, vec3 b) { vec3 q = abs(p) - b; return length(max(q, 0.0)) + min(max(q.x, max(q.y, q.z)), 0.0); }
 float limb(vec3 p, vec3 a, vec3 b, float r) { vec3 d = b - a; return length(p - a - d * clamp(dot(p - a, d) / dot(d, d), 0.0, 1.0)) - r; }
@@ -11,7 +11,7 @@ void near(float d, int k) { if (d < rBest) { rBest = d; rMat = k; } }
 void enter(int id, float wide, float now) {
   rId = id; rWide = wide; rTime = now; float k = luck(5), t = luck(6); rWho = k < 0.84 ? 0 : k < 0.95 ? 1 : 2; rWave = luck(9) < 0.5; rPlace = luck(1); rCat = rWho == 2 || luck(10) < 0.07; rLong = luck(13); rBare = luck(12) < 0.5; rEars = luck(14);
   float way = rWho > 0 || wide < 0.85 || t < 0.36 ? 0.0 : t < 0.68 ? 1.0 : -1.0; rCt = way == 0.0 ? 1.0 : 0.0; rSt = way;
-  rSx = wide * (0.5 + (rWho > 0 ? (rPlace < 0.5 ? -0.16 : 0.16) : way != 0.0 ? 0.0 : (rPlace - 0.5) * 0.3)) - way * 0.24; rSz = rWho > 0 ? 0.72 : way != 0.0 ? 0.52 + 0.16 * luck(2) : 0.42; rPlant = luck(7) < 0.5 ? 1.0 : 0.0; rPx = (luck(8) < 0.5) == (way > 0.0) ? 0.02 : wide - 0.02; rUp = sin(now * 7.0 + float(id));
+  rSx = wide * (0.5 + (rWho > 0 ? (rPlace < 0.5 ? -0.16 : 0.16) : way != 0.0 ? 0.0 : (rPlace - 0.5) * 0.3)) - way * 0.24; rSz = rWho > 0 ? 0.72 : way != 0.0 ? 0.52 + 0.16 * luck(2) : 0.42; rGone = rWho > 0 ? (rPlace < 0.5 ? -0.3 : 0.3) : 0.0; rDuck = luck(23) < 0.4; rReads = luck(24) < 0.45; rPlant = luck(7) < 0.5 ? 1.0 : 0.0; rPx = (luck(8) < 0.5) == (way > 0.0) ? 0.02 : wide - 0.02; rUp = sin(now * 7.0 + float(id));
 }
 void head(vec3 p) {
   near(egg(p, vec3(0.046, 0.057, 0.052)), 4); near(max(egg(p - vec3(0, 0.012, -0.008), vec3(0.053, 0.06, 0.058)), (p.z - 0.022) * 0.8 - (p.y - 0.018) * 0.6), 5);
@@ -19,13 +19,17 @@ void head(vec3 p) {
   if (rEars < 0.3) { near(cube(vec3(abs(p.x) - 0.052, p.yz), vec3(0.007, 0.018, 0.016)) - 0.005, 2); near(max(max(abs(length(p.xy) - 0.064) - 0.005, abs(p.z) - 0.007), -p.y), 2); }
 }
 float things(vec3 q) {
-  rBest = 9.0; float id = float(rId); vec3 p = vec3((q.x - rSx) * rCt - (q.z - rSz) * rSt, q.y, (q.x - rSx) * rSt + (q.z - rSz) * rCt), s = vec3(abs(p.x), p.yz); float k = p.x < 0.0 ? -1.0 : 1.0;
-  float desk = cube(p - vec3(0, 0.32, 0.3), vec3(0.36, 0.34, 0.5)), sits = rWho == 0 ? cube(p - vec3(0, 0.33, 0.1), vec3(0.16, 0.36, 0.24)) : 9.0, green = rPlant > 0.0 ? length(q.xz - vec2(rPx, 1.08)) - 0.2 : 9.0; if (desk >= 0.12) near(desk, 2);
+  rBest = 9.0; float id = float(rId); vec3 p = vec3((q.x - rSx) * rCt - (q.z - rSz) * rSt, q.y, (q.x - rSx) * rSt + (q.z - rSz) * rCt), s = vec3(abs(p.x), p.yz), c = p - vec3(rGone, 0, 0); float k = p.x < 0.0 ? -1.0 : 1.0;
+  float desk = cube(p - vec3(0, 0.32, 0.3), vec3(rWho > 0 ? 0.44 : 0.36, 0.34, 0.5)), sits = rWho == 0 ? cube(p - vec3(0, 0.33, 0.1), vec3(0.16, 0.36, 0.24)) : 9.0, green = rPlant > 0.0 ? length(q.xz - vec2(rPx, 1.08)) - 0.2 : 9.0; if (desk >= 0.12) near(desk, 2);
   else {
     near(cube(p - vec3(0, 0.3, 0.42), vec3(0.34, 0.012, 0.17)), 1); near(cube(s - vec3(0.32, 0.15, 0.42), vec3(0.012, 0.15, 0.15)), 2);
-    near(cube(p - vec3(0, 0.495, 0.5), vec3(0.185, 0.108, 0.008)) - 0.004, 6); near(cube(p - vec3(0, 0.35, 0.51), vec3(0.02, 0.05, 0.01)), 2); near(cube(p - vec3(0, 0.316, 0.5), vec3(0.07, 0.004, 0.045)), 2); near(cube(p - vec3(0, 0.317, 0.335), vec3(0.1, 0.005, 0.034)), 9);
+    near(cube(p - vec3(0, 0.495, 0.5), vec3(0.188, 0.108, 0.008)) - 0.004, 6); near(cube(p - vec3(0, 0.35, 0.51), vec3(0.02, 0.05, 0.01)), 2); near(cube(p - vec3(0, 0.316, 0.5), vec3(0.07, 0.004, 0.045)), 2); near(cube(p - vec3(0, 0.317, 0.335), vec3(0.1, 0.005, 0.034)), 16);
     near(max(length(p.xz - vec2(0.24, 0.36)) - 0.019, abs(p.y - 0.335) - 0.024), 9);
-    near(cube(p - vec3(0, 0.2, 0), vec3(0.085, 0.014, 0.085)) - 0.01, 2); near(cube(p - vec3(0, 0.37, -0.105), vec3(0.075, 0.1, 0.006)) - 0.012, 2); near(limb(p, vec3(0, 0.03, 0), vec3(0, 0.2, 0), 0.011), 2); near(cube(p - vec3(0, 0.02, 0), vec3(0.1, 0.006, 0.012)) - 0.004, 2); near(cube(p - vec3(0, 0.02, 0), vec3(0.012, 0.006, 0.1)) - 0.004, 2);
+    near(egg(p - vec3(0.15, 0.318, 0.335), vec3(0.016, 0.01, 0.024)), 2); near(cube(p - vec3(-0.2, 0.314, 0.35), vec3(0.05, 0.002, 0.07)), 12);
+    near(max(length(p.xz - vec2(-0.27, 0.47)) - 0.016, abs(p.y - 0.335) - 0.022), 2); near(limb(p, vec3(-0.272, 0.33, 0.47), vec3(-0.285, 0.395, 0.475), 0.0035), 13); near(limb(p, vec3(-0.266, 0.33, 0.47), vec3(-0.255, 0.39, 0.46), 0.0035), 13);
+    if (rDuck) { near(egg(p - vec3(0.1, 0.624, 0.5), vec3(0.024, 0.017, 0.016)), 14); near(egg(p - vec3(0.086, 0.647, 0.5), vec3(0.013, 0.013, 0.012)), 14); }
+    if (rReads) { near(max(length(p.xz - vec2(0.3, 0.5)) - 0.03, abs(p.y - 0.317) - 0.005), 2); near(limb(p, vec3(0.3, 0.32, 0.5), vec3(0.31, 0.5, 0.52), 0.005), 2); near(limb(p, vec3(0.31, 0.5, 0.52), vec3(0.27, 0.58, 0.42), 0.005), 2); near(egg(p - vec3(0.265, 0.575, 0.405), vec3(0.03, 0.018, 0.03)), 15); }
+    near(cube(c - vec3(0, 0.2, 0), vec3(0.085, 0.014, 0.085)) - 0.01, 2); near(cube(c - vec3(0, 0.37, -0.105), vec3(0.075, 0.1, 0.006)) - 0.012, 2); near(limb(c, vec3(0, 0.03, 0), vec3(0, 0.2, 0), 0.011), 2); near(cube(c - vec3(0, 0.02, 0), vec3(0.1, 0.006, 0.012)) - 0.004, 2); near(cube(c - vec3(0, 0.02, 0), vec3(0.012, 0.006, 0.1)) - 0.004, 2);
   }
   if (sits >= 0.1) near(sits, 3);
   else {
@@ -54,6 +58,16 @@ float things(vec3 q) {
   return rBest;
 }
 vec3 cloth(float q) { return q < 1.0 ? vec3(0.75, 0.16, 0.2) : q < 2.0 ? vec3(0.12, 0.35, 0.7) : q < 3.0 ? vec3(0.9, 0.62, 0.16) : q < 4.0 ? vec3(0.2, 0.55, 0.42) : q < 5.0 ? vec3(0.55, 0.3, 0.75) : vec3(0.85, 0.85, 0.88); }
+uniform sampler2D uPicture; uniform float uShown; // the whole city, as soon as there is a picture of it, and how wide it is compared to its height
+vec3 cityOn(vec2 at) {
+  if (uShown > 0.0) { // it keeps its shape: what is narrower or wider than the screen leaves a dark edge
+    vec2 q = (at - 0.5) * vec2(max(1.0, 1.7778 / uShown), max(1.0, uShown / 1.7778)) + 0.5; return abs(q.x - 0.5) > 0.5 || abs(q.y - 0.5) > 0.5 ? vec3(0.01, 0.01, 0.02) : pow(texture(uPicture, vec2(q.x, 1.0 - q.y)).rgb, vec3(2.2)) * 1.1;
+  }
+  float up = 1.0 - at.y, hill = (at.x - 0.6) / 0.17, tall = 0.24 + 0.6 * exp(-hill * hill) * (0.4 + 0.6 * chance(int(floor(at.x * 70.0)), 3, 4)); bool gold = at.x > 0.52;
+  if (abs(at.x - 0.56) < 0.27 && up > 0.2 && up < tall) return (chance(int(floor(at.x * 210.0)), int(floor(at.y * 118.0)), 5) > 0.45 ? 1.0 : 0.12) * (gold ? vec3(1.1, 0.72, 0.3) : vec3(0.15, 0.8, 0.75));
+  if (length(vec2((at.x - 0.56) / 0.33, (up - 0.19) / 0.07)) < 1.0) return vec3(0.07, 0.1, 0.16); if (length(vec2((at.x - 0.76) * 1.78, up - 0.84)) < 0.33) return vec3(0.42, 0.3, 0.62);
+  return vec3(0.1, 0.07, 0.3) + vec3(0.1, 0.1, 0.2) * at.y;
+}
 // at: where on the glass, from 0 to 1. d: the way one looks, in heights of the window
 vec3 roomAt(int id, vec2 at, vec3 d, float wide, vec3 tint, float now) {
   enter(id, wide, now); d = normalize(d); d.z = max(d.z, 1e-3); vec3 o = vec3(at.x * wide, at.y, 0), e3 = vec3((d.x > 0.0 ? wide + ${f(SIDE)} - o.x : -${f(SIDE)} - o.x) / (abs(d.x) < 1e-6 ? 1e-6 : d.x), (d.y > 0.0 ? ${f(TOP)} - o.y : -o.y) / (abs(d.y) < 1e-6 ? 1e-6 : d.y), ${f(DEEP)} / d.z);
@@ -74,18 +88,29 @@ vec3 roomAt(int id, vec2 at, vec3 d, float wide, vec3 tint, float now) {
     else if (kind == 4) { c = vec3(0.92, 0.66, 0.52) - vec3(0.6, 0.46, 0.4) * tone; vec3 q = rWho == 1 ? vec3(p.x - wide * (rPlace < 0.5 ? 0.66 : 0.34), p.y - 0.73, 0.2 - p.z) : vec3(s.x, p.y - 0.575, s.y - 0.022); if (q.z > 0.02 && q.y > -0.05) { if (length(vec2(abs(q.x) - 0.018, q.y - 0.004)) < 0.0062) c = vec3(0.03); if (abs(q.y + 0.026 - q.x * q.x * 9.0) < 0.0024 && abs(q.x) < 0.016) c = vec3(0.45, 0.12, 0.12); } }
     else if (kind == 5) { float q = luck(17); c = q < 0.45 ? vec3(0.05, 0.035, 0.03) : q < 0.7 ? vec3(0.26, 0.14, 0.07) : q < 0.85 ? vec3(0.75, 0.52, 0.24) : q < 0.93 ? vec3(0.6, 0.2, 0.08) : vec3(0.55, 0.55, 0.6); }
     else if (kind == 8) c = vec3(0.1, 0.42, 0.2); else if (kind == 11) c = vec3(0.1 + 0.12 * pick, 0.13 + 0.1 * pick, 0.26); else if (kind == 10) { float q = luck(18), k = sin(p.y * 90.0 + p.x * 20.0) > 0.3 ? 0.55 : 1.0; c = q < 0.35 ? vec3(0.04, 0.04, 0.05) : q < 0.7 ? vec3(0.85, 0.45, 0.16) * k : vec3(0.8, 0.78, 0.74); if (0.1 - p.z > 0.04 && length(vec2(abs(p.x - wide * (0.25 + 0.5 * rPlace)) - 0.017, p.y - 0.2)) < 0.0075) { c = vec3(0.5, 1.6, 0.4); glow = 0.5; } }
-    else if (kind == 7) { c = vec3(1.0, 0.86, 0.64); glow = 3.2; } else if (kind == 9) c = pick < 0.5 ? vec3(0.85, 0.3, 0.25) : vec3(0.8, 0.8, 0.84);
-    else { c = vec3(0.05); if (s.y < 0.497 && abs(s.x) < 0.18 && abs(p.y - 0.495) < 0.103) {
+    else if (kind == 7) { c = vec3(1.0, 0.86, 0.64); glow = 3.2; } else if (kind == 15) { c = vec3(1.0, 0.78, 0.45); glow = 1.3; } else if (kind == 14) { c = s.x > 0.096 ? vec3(1.0, 0.32, 0.03) : vec3(1.0, 0.74, 0.08); if (length(vec2(s.x - 0.089, p.y - 0.651)) < 0.0028) c = vec3(0.02); } else if (kind == 13) c = s.x < -0.27 ? vec3(0.9, 0.25, 0.15) : vec3(0.1, 0.25, 0.85);
+    else if (kind == 12) { float k = fract(s.y * 75.0) < 0.22 && abs(s.x + 0.2) < 0.038 && chance(int(floor(s.x * 130.0)), int(floor(s.y * 75.0)), id) > 0.3 ? 0.35 : 0.9; c = vec3(k, k, min(0.9, k * 1.25)); } else if (kind == 16) c = (fract((s.x + 0.1) * 75.0) < 0.84 && fract((s.y - 0.3) * 72.0) < 0.84 ? 0.75 : 0.16) * vec3(1.0, 0.98, pick < 0.5 ? 0.9 : 1.05);
+    else if (kind == 9) c = pick < 0.5 ? vec3(0.85, 0.3, 0.25) : vec3(0.8, 0.8, 0.84);
+    else { c = vec3(0.05); if (s.y < 0.497 && abs(s.x) < ${f(WIDE)} && abs(p.y - 0.495) < ${f(HIGH)}) if (rWho > 0) { c = cityOn(vec2((s.x / ${f(WIDE)} + 1.0) * 0.5, (1.0 - (p.y - 0.495) / ${f(HIGH)}) * 0.5)); glow = 1.0; } else {
       float a = (s.x + 0.18) / 0.36, v = (0.598 - p.y) * 78.0; int row = int(floor(v)), roll = row + int(floor(now * 0.7)) + id * 3; float from = 0.05 + 0.06 * floor(3.0 * chance(roll, id, 5)), to = from + 0.15 + 0.6 * chance(roll, id, 6), w = chance(roll, int(floor(a * 11.0)), id); glow = 1.0;
       if (luck(19) < 0.2) { vec2 g = vec2(a * 17.0, (0.58 - p.y) / 0.02); ivec2 j = ivec2(floor(g)); c = vec3(0.03, 0.05, 0.08); if (j.y >= 0 && j.y < 7 && fract(g.x) < 0.78 && fract(g.y) < 0.78) { float l = chance(j.x, j.y, id); c = vec3(0.06 + 0.1 * l, 0.12 + 1.5 * l * l, 0.12 + 0.5 * l); } }
       else if (fract(v) < 0.55 && a > from && a < to && chance(int(floor(a * 42.0)), roll, id) > 0.16 && chance(roll, id, 8) > 0.14) c = w < 0.3 ? vec3(1.5, 0.5, 0.9) : w < 0.55 ? vec3(0.35, 1.2, 1.5) : w < 0.8 ? vec3(1.2, 1.25, 1.3) : vec3(0.5, 1.4, 0.6); else c = vec3(0.05, 0.09, 0.17);
     } }
   } else if (t == e3.z) {
-    c = wall * 0.62; float a = (p.x + ${f(SIDE)}) / (wide + ${f(2 * SIDE)}), q = luck(4);
+    c = wall * 0.62; float a = (p.x + ${f(SIDE)}) / (wide + ${f(2 * SIDE)}), q = luck(4), skin = luck(25);
+    if (skin < 0.35) { float v = p.y * 34.0; int row = int(floor(v)); float b = p.x * 13.0 + float(row & 1) * 0.5, k = 0.78 + 0.34 * chance(int(floor(b)), row, id); if (fract(v) < 0.13 || fract(b) < 0.05) c *= 1.12; else c *= k * vec3(1.0, 0.86, 0.76); }
+    else if (skin < 0.7) { float b = abs(fract(p.x * 9.0) - 0.5); c *= p.y < 0.3 ? (b > 0.46 ? 0.62 : 0.8) : abs(p.y - 0.31) < 0.01 ? 1.25 : b < 0.25 ? 0.93 : 1.0; }
     if (p.y < 0.035) c *= 0.5;
     else if (q < 0.5) { float v = p.y * 5.2, l = fract(v); int j = int(floor(v)); if (p.y > 0.19 && a > 0.06 && a < 0.94) { if (l < 0.09 || fract(a * 2.2) < 0.02) c = vec3(0.32, 0.2, 0.12); else { int i = int(floor(p.x * 42.0)); float tall = 0.5 + 0.4 * chance(i, j, id + 3); if (l < tall && chance(i, j, id) > 0.14) { c = 0.15 + vec3(0.75, 0.55, 0.6) * vec3(chance(i, j, id + 5), chance(i, j, id + 6), chance(i, j, id + 7)); if (l > tall * 0.7 && l < tall * 0.78) c += vec3(0.3, 0.28, 0.15); if (fract(p.x * 42.0) < 0.14) c *= 0.3; } else c *= 0.21; } } }
     else if (q < 0.86) { vec2 b = vec2(p.x - wide * (0.3 + 0.4 * luck(20)), p.y - 0.68); if (abs(b.x) < 0.2025 && abs(b.y) < 0.15) { if (abs(b.x) > 0.1905 || abs(b.y) > 0.1365) c = vec3(0.05); else if (q < 0.68) { c = vec3(0.08, 0.06, 0.2); if (length(b) < 0.062) c = vec3(0.95, 0.55, 0.6) * (0.7 + 0.3 * sin(b.y * 90.0)); if (abs(length(vec2(b.x * 0.55 + b.y * 0.25, b.y * 1.9 - b.x * 0.5)) - 0.085) < 0.008) c = vec3(0.95, 0.85, 0.7); } else { vec2 g = (b + vec2(0.2, 0.07)) * 52.0; ivec2 j = ivec2(floor(g)); c = vec3(0.9, 0.9, 0.88); if (j.y >= 0 && j.y < 7 && fract(g.x) < 0.75 && fract(g.y) < 0.75) { float l = chance(j.x, j.y, id); c = vec3(0.75 * (1.0 - l), 0.9 - 0.45 * l, 0.75 * (1.0 - l)); } } } }
     else { float b = abs(p.x - wide * 0.3); if (b < 0.17 && p.y < 0.86) { c = vec3(0.4, 0.25, 0.15); if (b > 0.155 || p.y > 0.845) c = vec3(0.75); else if (abs(b - 0.075) < 0.05 && (abs(p.y - 0.62) < 0.15 || abs(p.y - 0.24) < 0.16)) c *= 0.75; } }
+    if (rSt == 0.0 && q >= 0.5) {
+      float x1 = p.x - rSx, over = luck(26), b = x1 / 0.09 + 50.0, e = fract(b), side = abs(x1); int i = int(floor(b));
+      if (over < 0.4) { if (side < 0.34 && p.y > 0.735 && p.y < 0.88) { if (p.y < 0.75) c = vec3(0.42, 0.27, 0.15); else { float v = x1 * 48.0 + 50.0, k = (p.y - 0.75) / 0.13; i = int(floor(v)); if (chance(i, 3, id) > 0.2 && k < 0.5 + 0.5 * chance(i, 4, id)) c = (fract(v) < 0.14 ? 0.35 : k > 0.32 && k < 0.38 ? 1.35 : 1.0) * (vec3(0.12, 0.12, 0.14) + vec3(0.7, 0.5, 0.6) * vec3(chance(i, 5, id), chance(i, 6, id), chance(i, 7, id))); else c *= 0.72; } } }
+      else if (over < 0.75) { float v = (p.y - 0.66) / 0.115, l = fract(v); int j = int(floor(v)); if (side < 0.36 && j >= 0 && j < 3 && chance(i, j, id) > 0.22 && e > 0.1 && e < 0.9 && l > 0.08 && l < 0.94) { float k = chance(i, j, id + 1), hill = 0.45 + 0.14 * sin(e * 9.0 + k * 20.0); c = vec3(0.86, 0.86, 0.82); if (e > 0.17 && e < 0.83 && l > 0.27 && l < 0.87) c = length(vec2(e - 0.3 - 0.4 * k, (l - 0.72) * 1.2)) < 0.07 ? vec3(1.0, 0.85, 0.5) : l < hill ? vec3(0.1 + 0.3 * k, 0.3, 0.25 + 0.2 * k) : vec3(0.35 + 0.5 * k, 0.5, 0.8 - 0.4 * k); } }
+      else if (side < 0.5) { float line = 0.86 - 0.05 * abs(sin(x1 * 7.0)), v = x1 * 17.0 + 50.0; if (abs(p.y - line) < 0.0025) c = vec3(0.1); if (length(vec2(fract(v) - 0.5, (p.y - line + 0.016) * 17.0)) < 0.17) { int k = int(floor(v)) % 3; c = vec3(k == 1 ? 0.4 : 1.0, k == 2 ? 0.45 : 0.8, k == 1 ? 1.0 : 0.4); glow = 1.6; } }
+      if (side > 0.22 && side < 0.36 && p.y > 0.4 && p.y < 0.62) { vec2 g = vec2(side / 0.047, p.y / 0.055), l = fract(g); float k = chance(int(floor(g.x)), int(floor(g.y)) + (x1 < 0.0 ? 40 : 0), id); if (k > 0.45 && l.x > 0.1 && l.x < 0.9 && l.y > 0.1 && l.y < 0.9) c = (l.y > 0.25 && l.y < 0.75 && fract(l.y * 8.0) < 0.35 && l.x > 0.2 && l.x < 0.5 + k * 0.35 ? 0.4 : 1.0) * vec3(k < 0.8 ? 0.95 : 0.5, k < 0.62 ? 0.85 : k < 0.8 ? 0.5 : 0.85, k < 0.62 ? 0.3 : k < 0.8 ? 0.65 : 0.95); }
+    }
   } else if (t == e3.y) { if (d.y > 0.0) c = vec3(0.72); else { int plank = int(floor(p.x * 11.0)); c = vec3(0.42, 0.27, 0.17) * (0.75 + 0.35 * chance(plank, int(floor(p.z * 2.3 + chance(plank, 1, id) * 3.0)), id)); if (fract(p.x * 11.0) < 0.05) c *= 0.5; float q = length(vec2((p.x - wide * 0.5) / 0.48, (p.z - 0.6) / 0.4)); if (q < 1.0 && luck(21) < 0.6) c = tint * 0.5 * (q > 0.9 || (q > 0.55 && q < 0.62) ? 1.5 : 0.8) + 0.05; } }
   else { c = wall * (p.y < 0.035 ? 0.3 : 0.6); }
   vec3 light; if (glow > 0.9) light = c * glow; else {

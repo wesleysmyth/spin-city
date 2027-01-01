@@ -254,7 +254,7 @@ export function sceneOf({ login, days }, { dense = 20, details = true } = {}) {
     at(a, 12.4, { kind: KIND.light, z: CORE + 0.35, hx: 1.8, hy: 0.1, hz: 0.18, hue, power: 2.4 });
   }
 
-  if (details) detailsOf({ login, days, size, houses, angle, box, marks });
+  if (details) detailsOf({ login, days, total, size, houses, angle, box, marks });
 
   const months = strip(EDGE, 4, dense), names = strip(EDGE, 5, dense), one = total === 1;
   days.forEach(({ date }, i) => { if (date.endsWith("-01") && i > 6 && last - i > 9) months.put(MONTHS[+date.slice(5, 7) - 1], angle(i + 15), 0.4, 3.2); });

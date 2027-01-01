@@ -2,17 +2,17 @@
 import { KIND, TAU, STEP, IN, RING, OUT, EDGE, hueOf, yearAround } from "./scene.js";
 import { TOP, FOOT } from "./rays.js";
 import { roomsWith } from "./room.js";
-const { abs, floor, min, max, exp, atan2, hypot, PI, imul } = Math;
-const chance = (x, y, z) => { let h = (imul(x | 0, 374761393) + imul(y | 0, 668265263) + imul(z | 0, 1442695041)) | 0; h = imul(h ^ (h >>> 13), 1274126177); h = imul(h ^ (h >>> 16), 0x2c1b3c6d); return ((h ^ (h >>> 15)) >>> 0) / 4294967296; };
+const { abs, floor, min, max, exp, atan2, hypot, PI, SQRT2, imul } = Math;
+export const chance = (x, y, z) => { let h = (imul(x | 0, 374761393) + imul(y | 0, 668265263) + imul(z | 0, 1442695041)) | 0; h = imul(h ^ (h >>> 13), 1274126177); h = imul(h ^ (h >>> 16), 0x2c1b3c6d); return ((h ^ (h >>> 15)) >>> 0) / 4294967296; };
 
-export function surfaceOf({ columns, windows, marks, atlas, months, names, last, offset }) {
-  const { KINDS, SIDES, LEVEL, ROWS, POWER, HX, HY, HZ, Z, SIGN, HUE, FACES, COLS, FIRST } = columns, yearAt = yearAround(last);
+export function surfaceOf({ columns, windows, marks, atlas, months, names, last, offset }, { picture, now = 0 } = {}) {
+  const { KINDS, SIDES, CUT, LEVEL, ROWS, POWER, HX, HY, HZ, Z, SIGN, HUE, FACES, COLS, FIRST } = columns, yearAt = yearAround(last);
   // light given off (r, g, b), colour (all things are grey, a little towards blue), mirror: 0 to 1, rough: 0 for glass
-  const m = { r: 0, g: 0, b: 0, base: 0, mirror: 0, rough: 0 };
+  const m = { r: 0, g: 0, b: 0, base: 0, mirror: 0, rough: 0, id: -1, su: -1, sv: 0 }; // and which window it was, and where on a screen behind it
   const add = (k, r, g, b) => { m.r += r * k; m.g += g * k; m.b += b * k; };
   const letter = (s, a, z) => { const x = floor(((a < 0 ? a + TAU : a) / TAU) * s.wide) % s.wide, y = floor(z * s.dense); return y < 0 || y >= s.high ? 0 : s.pixels[y * s.wide + x] / 255; };
 
-  const room = roomsWith(chance);
+  const room = roomsWith(chance, picture);
   function tower(q, f, spot, fine, way, pixel) {
     const r = HUE[q * 3], g = HUE[q * 3 + 1], u = HUE[q * 3 + 2];
     if (f >= TOP) { // roofs: dark, with an edge of light
@@ -28,19 +28,24 @@ export function surfaceOf({ columns, windows, marks, atlas, months, names, last,
     const fx = x - i, fy = y - j;
     if (fx < 0.1 || fx > 0.9 || fy < 0.14 || fy > 0.88) { if (fy < 0.06) m.base = 0.014; else if (fx < 0.05 || fx > 0.95) m.base = 0.06; return; }
     const id = FIRST[FACES[q] + f] + j * n + i, w = windows[id];
-    if (!w) { m.base = 0.008; m.mirror = 0.2; m.rough = 0; add(0.01, r, g, u); return; }
+    if (!w) { // nobody there: dark glass, drawn curtains, or a blind
+      const k = chance(id, 1, 31), near = pixel < (2 * HZ[q]) / rows * 0.03, low = 0.14 + 0.74 * (1 - 0.35 - 0.65 * chance(id, 2, 31)); m.base = 0.008; m.mirror = 0.2; m.rough = 0; add(0.01, r, g, u);
+      if (k < 0.3) { m.base = near ? 0.045 + 0.035 * Math.sin(fx * 70 + 0.5 * Math.sin(fy * 4 + k * 40)) + (abs(fx - 0.5) < 0.012 ? -0.03 : 0) : 0.045; m.mirror = 0.07; } else if (k < 0.65 && fy > low) { m.base = near ? ((fy * 34) % 1 < 0.62 ? 0.075 : 0.012) : 0.05; m.mirror = 0.07; }
+      return;
+    }
     // somebody is at home: brighter below the ceiling, some with a blind half down, most in the colour of the season, some in white
-    const long = SIDES[q] === 4 || (SIDES[q] === 8 && !(f & 1)) ? 2 * ((SIDES[q] === 4 ? f & 1 : (f >> 1) & 1) ? HX[q] : HY[q]) * (SIDES[q] === 8 ? 0.72 : 1) * spot.w : 2 * PI * HX[q] * spot.w, cw = (long * 0.96) / n, ch = (2 * HZ[q] * 0.975) / rows;
-    if (pixel < cw * 0.28) { // near enough to look inside. Seen from outside, u runs from right to left
+    const long = SIDES[q] === 4 || (SIDES[q] === 8 && !(f & 1)) ? 2 * ((SIDES[q] === 4 ? f & 1 : (f >> 1) & 1) ? HX[q] : HY[q]) * (SIDES[q] === 8 ? CUT[q] * SQRT2 - 1 : 1) * spot.w : 2 * PI * HX[q] * spot.w, cw = (long * 0.96) / n, ch = (2 * HZ[q] * 0.975) / rows, inside = min(1, max(0, 2.4 - (pixel / cw) * 6));
+    if (inside > 0) { // near enough to look inside. Seen from outside, u runs from right to left
       const l = 1 / (hypot(spot.nx, spot.ny) || 1), gh = ch * 0.74;
-      room(id, 1 - (fx - 0.1) / 0.8, (fy - 0.14) / 0.74, (way[1] * spot.nx - way[0] * spot.ny) * l, way[2], -(way[0] * spot.nx + way[1] * spot.ny) * l, (cw * 0.8) / gh, r, g, u, m); m.r *= 1.25; m.g *= 1.25; m.b *= 1.25; m.mirror = 0.05; m.rough = 0; return;
+      room(id, 1 - (fx - 0.1) / 0.8, (fy - 0.14) / 0.74, (way[1] * spot.nx - way[0] * spot.ny) * l, way[2], -(way[0] * spot.nx + way[1] * spot.ny) * l, (cw * 0.8) / gh, r, g, u, m, now); m.id = id; const k = 1.25 * inside; m.r *= k; m.g *= k; m.b *= k; m.mirror = 0.05; m.rough = 0; if (inside === 1) return;
     }
     const white = w % 5 === 0 ? 0.62 : w % 5 === 1 ? 0.3 : 0.1, strong = (0.9 + ((w & 31) / 31) ** 2 * 2.1) * (0.55 + 0.6 * fy) * (w % 7 === 0 && fy > 0.55 ? 0.4 : 1) * (0.82 + 0.18 * (1 - abs(fx * 2 - 1)));
-    add(strong, r * (1 - white) + white, g * (1 - white) + 0.86 * white, u * (1 - white) + 0.74 * white); m.mirror = 0.04; m.rough = 0;
+    add(strong * (1 - inside), r * (1 - white) + white, g * (1 - white) + 0.86 * white, u * (1 - white) + 0.74 * white); m.mirror = 0.04; m.rough = 0;
   }
 
-  // the date on a tower: every letter has a square of its own, from top to bottom
+  // the date on a tower: every letter has a square of its own, from top to bottom. The names on the walls have a plate for each letter
   function sign(q, f, spot) {
+    if (LEVEL[q]) { m.base = 0.035; m.mirror = 0.05; if (f === 1) { const px = floor((marks[SIGN[q]] + min(0.99, (1 - spot.u) / 2)) * atlas.wide), py = floor(((1 + spot.v) / 2) * atlas.high * 0.999), ink = atlas.pixels[py * atlas.all + px] / 255; add(ink * 1.9, HUE[q * 3] * 0.6 + 0.4, HUE[q * 3 + 1] * 0.6 + 0.4, HUE[q * 3 + 2] * 0.6 + 0.4); } return; }
     const r = HUE[q * 3], g = HUE[q * 3 + 1], u = HUE[q * 3 + 2]; m.base = 0.03; if (f > 3 || f & 1) { add(0.8, r, g, u); return; }
     const y = ((1 - spot.v) / 2) * ROWS[q], j = min(ROWS[q] - 1, floor(y)), x = (1 - spot.u) / 2, c = marks[SIGN[q] + j], px = floor((c + x) * atlas.wide), py = floor((1 - (y - j)) * atlas.high * 0.999);
     const ink = atlas.pixels[py * atlas.all + min(atlas.all - 1, px)] / 255, edge = abs(spot.u) > 0.93 || abs(spot.v) > 1 - 0.05 / ROWS[q] * 2.5; add(ink * 2.6, r * 0.6 + 0.4, g * 0.6 + 0.4, u * 0.6 + 0.4); if (edge) add(1.1, r, g, u); else add(0.05, r, g, u);
@@ -107,7 +112,7 @@ export function surfaceOf({ columns, windows, marks, atlas, months, names, last,
 
   // way: where the eye looks, pixel: how wide a pixel is there
   return function surface(q, f, x, y, z, spot, fine, way, pixel) {
-    const kind = KINDS[q]; m.r = m.g = m.b = 0; m.base = 0.04; m.mirror = 0.1; m.rough = 0.15;
+    const kind = KINDS[q]; m.r = m.g = m.b = 0; m.id = m.su = -1; m.base = 0.04; m.mirror = 0.1; m.rough = 0.15;
     if (kind === KIND.tower) tower(q, f, spot, fine, way, pixel);
     else if (kind === KIND.light) { m.base = 0.08; m.mirror = 0.02; add(POWER[q], HUE[q * 3] * 0.85 + 0.15, HUE[q * 3 + 1] * 0.85 + 0.15, HUE[q * 3 + 2] * 0.85 + 0.15); }
     else if (kind === KIND.metal) {

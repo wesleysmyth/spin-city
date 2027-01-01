@@ -79,7 +79,10 @@ ${rooms ? `    float close = 1.0 - smoothstep(0.17, 0.28, w.x); if (close > 0.0)
       vec3 e = normalize(vWorld - uEye), out_ = normalize(vec3(vNormal.xy, 0)); float span = vForm.w < 1.0 ? TAU * 0.5 * vBox.x * vForm.z : vFace.z * vForm.z * length(vec2(vFace.y, vFace.x) * vBox.xy), tall = 2.0 * vBox.z * 0.975 / rows * 0.74, wide = 2.0 * span * 0.96 / n * 0.8;
       shown = mix(shown, 1.25 * roomAt(at, clamp(vec2(0.9 - q.x, q.y - 0.14) / vec2(0.8, 0.74), 0.0, 1.0), vec3(e.y * out_.x - e.x * out_.y, e.z, -dot(e, out_)), wide / tall, hue, uTime), close);
     }` : ""}
-  } else { shown = hue * 0.01; mirror = mix(0.1, 0.2, glass); rough = 0.0; }
+  } else { // nobody there: dark glass, drawn curtains, or a blind
+    shown = hue * 0.01; mirror = mix(0.1, 0.2, glass); rough = 0.0; float k = chance(at, 1, 31), low = 0.14 + 0.74 * (0.65 - 0.65 * chance(at, 2, 31)), sharp = 1.0 - smoothstep(0.01, 0.03, max(w.x, w.y));
+    if (k < 0.3) { inside = 0.045 + sharp * (0.035 * sin(q.x * 70.0 + 0.5 * sin(q.y * 4.0 + k * 40.0)) - (abs(q.x - 0.5) < 0.012 ? 0.03 : 0.0)); mirror = 0.07; } else if (k < 0.65 && q.y > low) { inside = mix(0.05, fract(q.y * 34.0) < 0.62 ? 0.075 : 0.012, sharp); mirror = 0.07; }
+  }
   light = mix(shown * glass, mean, far); base = mix(0.03, inside, glass); if (w.x < 0.3 && abs(q.x - 0.5) > 0.45) base = 0.06;
 }
 
@@ -114,10 +117,10 @@ void plates() { // on larger metal parts, seen from near
   float k = e < 0.03 || d < 0.045 ? 0.3 : 0.75 + 0.55 * chance(i, j, s); if (chance(i, j, s + 9) > 0.93 && e > 0.3 && e < 0.7 && d > 0.3 && d < 0.6) k *= 0.35; base *= mix(1.0, k, see);
 }
 
-void plaque(float u, float w) { // the date on a tower, from top to bottom
-  base = 0.03; if (vGrid.w > 0.5 || abs(vFace.y) > 0.5) { light = vHue.rgb * 0.8; return; }
+void plaque(float u, float w) { // the date on a tower, from top to bottom; or one letter of a name on a wall
+  bool name = vForm.y > 0.5; base = 0.03; if (vGrid.w > 0.5 || (abs(vFace.y) > 0.5) != name) { if (!name) light = vHue.rgb * 0.8; return; }
   float y = (1.0 - vHeight) * 0.5 * vGrid.x, j = min(vGrid.x - 1.0, floor(y)); int at = int(vSeed + j); float c = float(texelFetch(uMarks, ivec2(at & 2047, at >> 11), 0).r), lod = max(0.0, log2(max(1e-4, w * 60.0 * vGrid.x / (2.0 * vBox.z))));
-  float ink = textureLod(uAtlas, vec2((c + clamp((1.0 - u) * 0.5, 0.02, 0.98)) / ${f(SIGNS.length)}, 1.0 - (y - j)), min(lod, 5.0)).r, edge = max(step(0.93, abs(u)), step(1.0 - 0.125 / vGrid.x, abs(vHeight))); light = (vHue.rgb * 0.6 + 0.4) * ink * 2.6 + vHue.rgb * mix(0.05, 1.1, edge);
+  float ink = textureLod(uAtlas, vec2((c + clamp((1.0 - u) * 0.5, 0.02, 0.98)) / ${f(SIGNS.length)}, 1.0 - (y - j)), min(lod, 5.0)).r, edge = max(step(0.93, abs(u)), step(1.0 - 0.125 / vGrid.x, abs(vHeight))); light = (vHue.rgb * 0.6 + 0.4) * ink * (name ? 1.9 : 2.6) + (name ? 0.0 : mix(0.05, 1.1, edge)) * vHue.rgb;
 }
 
 void hull(float r, float a) {

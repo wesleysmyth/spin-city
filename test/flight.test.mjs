@@ -1,0 +1,29 @@
+// The film has no cut: it ends with the picture it begins with. That only holds if the camera does exactly what the sums say.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { sceneOf, KIND } from "../src/scene.js";
+import { columnsOf } from "../src/rays.js";
+import { cameraOf } from "../src/trace.js";
+import { windowFor, flightTo, inRoom, onScreen } from "../src/flight.js";
+import { roomsWith, WIDE, HIGH } from "../src/room.js";
+import { chance } from "../src/surface.js";
+import { year } from "./years.mjs";
+const scene = sceneOf({ login: "someone", days: year((i) => (i * 37) % 90) }), columns = columnsOf(scene.boxes), home = cameraOf(1600, 900), goal = windowFor(scene, columns, home), flight = flightTo(home, goal.pane, goal.screen), near = (a, b, far = 1e-6) => a.forEach((v, i) => assert.ok(Math.abs(v - b[i]) < far, `${a} is not ${b}`));
+const onGlass = (x, y) => { const { pane } = goal, k = pane.high; return flight.middle.map((v, i) => v + pane.right[i] * x * WIDE * k + (i === 2 ? y * HIGH * k : 0)); };
+
+test("it begins with the whole city, and at the end the screen fills the picture from corner to corner", () => {
+  const first = flight.moment(0), last = flight.moment(1); for (const key of ["eye", "back", "right", "over"]) near(first[key], home[key]);
+  near(last.see(onGlass(-1, 1)).slice(0, 2), [0, 0], 1e-3); near(last.see(onGlass(1, -1)).slice(0, 2), [1600, 900], 1e-3);
+});
+test("the place it flies to never moves in the picture, and lies on the screen where it lies in the city", () => {
+  for (let t = 0; t <= 1; t += 0.05) near(flight.moment(t).see(flight.aim).slice(0, 2), flight.at, 1e-4);
+  const d = flight.aim.map((v, i) => v - flight.middle[i]), k = goal.pane.high; near([d[0] * goal.pane.right[0] + d[1] * goal.pane.right[1], d[2]], [(2 * flight.at[0] / 1600 - 1) * WIDE * k, (1 - 2 * flight.at[1] / 900) * HIGH * k], 1e-6);
+});
+test("it goes through the glass of a lit window in which somebody waves, and not through a wall", () => {
+  const box = scene.boxes[goal.q], who = roomsWith(chance).guest(goal.id, goal.pane.like); assert.equal(box.kind, KIND.tower); assert.ok(scene.windows[goal.id] > 0); assert.ok(who.who === 1 && who.waves);
+  let before = null, through = 0; for (let t = 0; t <= 1; t += 1 / 2000) { const at = inRoom(goal.pane, flight.moment(t).eye); if (before && before[2] <= 0 && at[2] > 0) { through++; assert.ok(at[0] > 0 && at[0] < goal.pane.like && at[1] > 0 && at[1] < 1, at.join()); } before = at; } assert.equal(through, 1); assert.ok(before[2] < goal.screen[2]);
+});
+test("laid over the last picture, the first one is there again, pixel for pixel", () => {
+  const wide = 160, high = 90, small = cameraOf(wide, high), way = flightTo(small, goal.pane, goal.screen), rgb = Uint8Array.from({ length: wide * high * 3 }, (_, i) => (i * 7919) % 251), out = onScreen(new Uint8Array(rgb.length), new Float32Array(wide * high).fill(1), way.moment(1), goal.pane, way.middle, { rgb, wide, high });
+  let worst = 0; for (let i = 0; i < rgb.length; i++) worst = Math.max(worst, Math.abs(out[i] - rgb[i])); assert.ok(worst <= 1, `off by ${worst}`);
+});
