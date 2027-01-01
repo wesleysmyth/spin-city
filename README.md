@@ -12,16 +12,17 @@ That flight has no cut and no end. Nothing in it is a model, a texture or a phot
 
 ## Look closer
 
-<table>
-  <tr>
-    <td width="50%"><img alt="The whole city" src="docs/closer-1.jpg"><br>The whole year: 39,984 lit windows</td>
-    <td width="50%"><img alt="Towers with the dates of their days, drones, and the terrace of the Saturdays" src="docs/closer-2.jpg"><br>12 times closer</td>
-  </tr>
-  <tr>
-    <td><img alt="One tower, with a room behind each lit window" src="docs/closer-3.jpg"><br>60 times closer</td>
-    <td><img alt="One room with a desk, a rubber duck on the screen, and somebody who works" src="docs/closer-4.jpg"><br>250 times closer: one contribution</td>
-  </tr>
-</table>
+![The whole city above the clouds, with a ringed planet behind it](docs/closer-1.jpg)
+
+The whole year: 39,984 lit windows.
+
+![A tower with a room behind each lit window, the stream of light, and the towers of spring far behind](docs/closer-2.jpg)
+
+The same city, 20 times closer. This tower is November 30.
+
+![Somebody in a red shirt waves from their room. On the screen on their desk is the whole city. The neighbour below is at work, with a cat on the window sill](docs/closer-3.jpg)
+
+70 times closer. One window, one contribution.
 
 ## Put it on your profile
 
