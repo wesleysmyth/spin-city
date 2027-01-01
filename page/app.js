@@ -247,7 +247,7 @@ function plunge() {
   $("tip").hidden = true;
   Object.assign(want, HERO, { turn: want.turn });
   fall = { time: 0, ratio: 0, round: null, coming: [] };
-  if (!city.doors()) say("Opening the doors …");
+  if (!city.doors()) say(OPENING);
 }
 function stop() {
   const elsewhere = fall?.time > ROUND * 0.35 || fall?.round?.sky;
@@ -411,11 +411,13 @@ let city,
   dim = 0,
   aim = 1,
   next = null,
+  waits = false,
   scale = min(devicePixelRatio || 1, 2),
   pace = paceOf(),
   last = 0,
   clock = 0,
   view;
+const OPENING = "Opening the doors …";
 const say = (text, trouble = false) => {
   const s = $("say");
   s.textContent = text;
@@ -730,7 +732,6 @@ function turn(now) {
     return;
   }
   last = now;
-  clock += calm ? 0 : long;
   if (city.gl.isContextLost()) {
     if (away < 8 && (away += long) >= 8) flat("The graphics card doesn't come back, so here is the picture instead.");
     return;
@@ -755,6 +756,16 @@ function turn(now) {
       plunge();
     }
   }
+  if (fall || dive || flight >= 0 || (view && hypot(...view.eye) < 146)) city.rooms(); // on the way to a window, or near enough to look into one
+  if (city.busy()) {
+    // this browser can't draw while it makes the rooms. So nothing moves on, and a flight goes on later where it was
+    if (!waits) say(OPENING);
+    waits = true;
+    return;
+  }
+  if (waits) say("");
+  waits = false;
+  clock += calm ? 0 : long;
   dim += clamp(aim - dim, -long * 2.4, long * 1.1);
   if (!city.scene) return;
   if (fall) falling(long);

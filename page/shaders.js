@@ -80,13 +80,13 @@ void main() {
   if (uTiny > 0.0 && max(max(aSize.x, aSize.y), aPlace.w) < uTiny * distance(aPlace.xyz, uEye)) gl_Position = vec4(0, 0, -2, 1);
 }`;
 
-const cityWith = (rooms) =>
+const cityWith = (rooms, over = false) =>
   head +
   camera +
   `
 in vec3 vWorld, vNormal; in vec2 vLocal; in float vHeight;
 flat in vec4 vHue, vFace, vGrid, vForm; flat in vec3 vBox; flat in float vSeed, vPick;
-layout(location = 0) out vec4 oLight; layout(location = 1) out vec4 oWay;
+layout(location = 0) out vec4 oLight;${over ? "" : " layout(location = 1) out vec4 oWay;"}
 uniform usampler2D uWindows, uMarks;
 uniform sampler2D uMonths, uNames, uGlow, uAtlas;
 uniform highp sampler2DShadow uShade;
@@ -195,7 +195,7 @@ ${
   } else { // nobody there: dark glass, drawn curtains, or a blind
     shown = hue * 0.01;
     mirror = mix(0.1, 0.2, glass);
-    rough = 0.0;
+    if (max(w.x, w.y) > 0.014 || glass > 0.0) rough = 0.0; // not the frame, if one can see it
     float k = chance(at, 1, 31), low = 0.14 + 0.74 * (0.65 - 0.65 * chance(at, 2, 31)), sharp = 1.0 - smoothstep(0.01, 0.03, max(w.x, w.y));
     if (k < 0.3) {
       inside = 0.045 + sharp * (0.035 * sin(q.x * 70.0 + 0.5 * sin(q.y * 4.0 + k * 40.0)) - (abs(q.x - 0.5) < 0.012 ? 0.03 : 0.0));
@@ -405,11 +405,12 @@ void main() {
     float e = 1.0 - abs(dot(n, normalize(uEye - vWorld)));
     light += (vHue.rgb * 0.5 + 0.5) * (0.12 + 0.5 * e * e * e);
   }
-  oLight = vec4(min(light, vec3(12.0)), mirror); oWay = vec4(n * 0.5 + 0.5, rough);
+  oLight = vec4(min(light, vec3(12.0)), mirror);${over ? "" : " oWay = vec4(n * 0.5 + 0.5, rough);"}
 }`;
 
 export const cityPixel = cityWith(false),
-  roomPixel = cityWith(true); // the second one takes longer to get ready, so it comes later
+  roomPixel = cityWith(true), // the second one takes longer to get ready, so it comes later
+  overPixel = cityWith(true, true); // the same, only with the light: for what is drawn over the city, see page/live.js
 
 // when the eye has come through the glass there is only the room. uMiddle and uLens: from a place in the picture to a way to look
 export const indoorPixel =

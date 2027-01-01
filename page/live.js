@@ -154,21 +154,46 @@ export function cityOn(canvas) {
   // the program that can look into the rooms is made in the background, while the city is already there
   const later = gl.getExtension("KHR_parallel_shader_compile"),
     coming = new Map();
+  // Firefox has no background: whoever asks it for a program waits until the program is made, and the whole page with them, on Windows for many seconds.
+  // But it says at once whether it has come to a fence behind the program. Until then any other question has to wait, and so has every drawing. So there
+  // the rooms are made when somebody goes to them, and the city waits, see turn() in app.js
+  const there = (c) =>
+      later
+        ? gl.getProgramParameter(c.p, later.COMPLETION_STATUS_KHR)
+        : gl.getSyncParameter(c.fence, gl.SYNC_STATUS) === gl.SIGNALED || performance.now() - c.began > 60000,
+    busy = () => !later && [...coming].some(([name, c]) => draw[name] === undefined && !there(c));
   let frames = 0;
   const ready = (name, vertex, pixel) => {
     if (draw[name] !== undefined) return Boolean(draw[name]);
-    if (!coming.has(name)) coming.set(name, { ...program(vertex, pixel), began: performance.now() });
+    if (!coming.has(name)) {
+      const c = { ...program(vertex, pixel), began: performance.now() };
+      if (!later) {
+        c.fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+        gl.flush();
+      }
+      coming.set(name, c);
+    }
     const c = coming.get(name),
       { p } = c;
-    if (later ? !gl.getProgramParameter(p, later.COMPLETION_STATUS_KHR) : performance.now() - c.began < 1500)
-      return false;
+    if (!there(c)) return false;
     draw[name] = gl.getProgramParameter(p, gl.LINK_STATUS) ? c : null;
     if (!draw[name])
       console.warn(`${name}:`, gl.getProgramInfoLog(p), ...gl.getAttachedShaders(p).map((s) => gl.getShaderInfoLog(s)));
     return Boolean(draw[name]);
   };
-  const inside = () => ready("room", shaders.cityVertex, shaders.roomPixel),
-    indoorsToo = () => ready("indoor", shaders.screenVertex, shaders.indoorPixel) & inside();
+  // Direct3D wants to know at once how many pictures a program writes to. Browsers on Windows guess one, and if there are two they build it again
+  // at the first drawing, and everything stands still for as long as that takes: seconds. So there the rooms are drawn over the city, and write only light
+  const named = gl.getParameter(gl.RENDERER),
+    card = /ANGLE/.test(named) ? null : gl.getExtension("WEBGL_debug_renderer_info"), // Firefox says it at once, and warns whoever asks like this
+    over = /Direct3D/.test(card ? gl.getParameter(card.UNMASKED_RENDERER_WEBGL) : named);
+  const room = () => ready("room", shaders.cityVertex, over ? shaders.overPixel : shaders.roomPixel),
+    indoorsToo = () => ready("indoor", shaders.screenVertex, shaders.indoorPixel) & room(),
+    asked = () => later || coming.size > 0,
+    inside = () => asked() && room(),
+    // before anybody goes near a window, but not before the city can be seen
+    rooms = () => {
+      if (!later && frames > 2) indoorsToo();
+    };
   let current;
   const use = (name, values) => {
     current = draw[name];
@@ -735,18 +760,30 @@ export function cityOn(canvas) {
 
       frames++;
       const fine = frames > 2 && inside() && ((hypot(...view.eye) - 66) * 2) / (view.lens * high) < 0.3;
-      use(fine ? "room" : "city", {
-        ...seen,
-        ...city.maps,
-        uSun: air.sunSees,
-        uKey: air.key,
-        uLast: scene.last,
-        uOffset: scene.offset,
-        uPicked: picked,
-        uTime: time,
-        uShown: pictured,
-      });
-      towers(1.4 / (view.lens * high), view.eye, view.back);
+      const houses = (name) => {
+        use(name, {
+          ...seen,
+          ...city.maps,
+          uSun: air.sunSees,
+          uKey: air.key,
+          uLast: scene.last,
+          uOffset: scene.offset,
+          uPicked: picked,
+          uTime: time,
+          uShown: pictured,
+        });
+        towers(1.4 / (view.lens * high), view.eye, view.back);
+      };
+      houses(fine && !over ? "room" : "city");
+      if (fine && over) {
+        gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.NONE]);
+        gl.depthMask(false);
+        gl.enable(gl.POLYGON_OFFSET_FILL); // a hair nearer, or some cards would find the same wall behind itself
+        gl.polygonOffset(0, -2);
+        houses("room");
+        gl.disable(gl.POLYGON_OFFSET_FILL);
+        gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
+      }
       gl.disable(gl.CULL_FACE);
       if (s.sharp) {
         gl.bindFramebuffer(gl.READ_FRAMEBUFFER, s.sharp);
@@ -837,7 +874,7 @@ export function cityOn(canvas) {
   let warm = false;
   function doors() {
     if (draw.room === null || draw.indoor === null) return null;
-    if (!warm && indoorsToo() && sheets) {
+    if (!warm && asked() && indoorsToo() && sheets) {
       warm = true;
       gl.disable(gl.BLEND);
       gl.disable(gl.DEPTH_TEST);
@@ -942,6 +979,8 @@ export function cityOn(canvas) {
     rounds,
     picture,
     doors,
+    rooms,
+    busy,
     cut: () => {
       if (sheets) sheets.was = null;
     },
