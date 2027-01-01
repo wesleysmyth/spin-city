@@ -76,7 +76,7 @@ The city is built again every night, in your own repository. `city.svg` is the p
 - The page needs WebGL 2. Everything is worked out on your own computer.
 - GitHub switches scheduled workflows off when nothing has happened in a public repository for 60 days. If your city stands still, switch it on again on the *Actions* tab.
 - Inputs of the Action: `user` (without it, the owner of the repository), `year` (a calendar year such as `2025`; without it, the last 365 days), `branch` (without it, `spin-city`) and `width` (without it, 3840).
-- On the command line: `node draw.mjs YOU`, or `node draw.mjs YOU 2025`.
+- On the command line: `node draw.mjs YOU`, or `node draw.mjs YOU 2025`. And `node film.mjs YOU` draws the flight as a film. That needs ffmpeg and some hours.
 
 ## How it works
 
@@ -86,7 +86,7 @@ Plain JavaScript without any packages or build step. The page, the Action and th
 - `rays.js`, `trace.js` and `surface.js` are a ray tracer. It sends two rays through every pixel, looks for the pixels that differ from their neighbours, and sends ten more through those.
 - `room.js` is the room behind a window. Nothing about it is stored: who is at home, what hangs on the wall and what is on the screen follows from the number of the window. So there can be forty thousand of them.
 - `clouds.js` and `sky.js` make the weather and the planet, `finish.js` the traffic, the glow and the colours, and `jpeg.js` the file.
-- `flight.js` is the flight without an end. Somewhere in the picture is a window, behind it a screen, and on the screen the picture, with the window in it. There is exactly one point that lies at the same place in all of them. The camera flies to that point.
+- `flight.js` is the flight without an end. It picks the window, and whoever lives there gets up and waves. Somewhere in the picture is a window, behind it a screen, and on the screen the picture, with the window in it. There is exactly one point that lies at the same place in all of them. The camera flies to that point.
 - `page/` has the same city once more for graphics cards, in real time.
 
 `node --test` runs the tests. One of them counts the windows.
