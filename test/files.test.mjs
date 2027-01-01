@@ -8,31 +8,101 @@ import { smaller } from "../src/resize.js";
 import { lifeOf, nameOf, quiet } from "../src/years.js";
 import { yearOf } from "../src/github.js";
 import { year } from "./years.mjs";
-const answer = (contributions, status = 200) => async () => ({ status, ok: status < 400, json: async () => ({ contributions }) });
+const answer =
+  (contributions, status = 200) =>
+  async () => ({ status, ok: status < 400, json: async () => ({ contributions }) });
 
 test("the living picture is one file without scripts or addresses, holds still on request, and a name can't break out of it", async () => {
-  const made = await render({ login: "a<b&\"c", days: year((i) => i % 30) }, { wide: 320, rays: 1, threads: 2, cars: false }); assert.ok(made.rgb.some((v) => v > 200) && made.rgb.some((v) => v < 30));
+  const made = await render(
+    { login: 'a<b&"c', days: year((i) => i % 30) },
+    { wide: 320, rays: 1, threads: 2, cars: false },
+  );
+  assert.ok(made.rgb.some((v) => v > 200) && made.rgb.some((v) => v < 30));
   const svg = livingOf(made, jpegOf(made.rgb, 320, 180)).replace(/base64,[^"]*/, "base64,"); // the letters of the picture itself can spell anything assert.match(svg, /^<svg [^>]*viewBox="0 0 1600 900"/); assert.match(svg, /prefers-reduced-motion/); assert.ok(!/<script|a<b|onload|NaN|undefined|Infinity/.test(svg));
-  assert.deepEqual([...new Set(svg.match(/https?:\/\/[^"\s)]+/g))], ["http://www.w3.org/2000/svg"]); const open = []; for (const [, end, name, self] of svg.matchAll(/<(\/?)([a-zA-Z]+)(?:"[^"]*"|[^">])*?(\/?)>/g)) { if (end) assert.equal(open.pop(), name); else if (!self) open.push(name); } assert.deepEqual(open, []);
+  assert.deepEqual([...new Set(svg.match(/https?:\/\/[^"\s)]+/g))], ["http://www.w3.org/2000/svg"]);
+  const open = [];
+  for (const [, end, name, self] of svg.matchAll(/<(\/?)([a-zA-Z]+)(?:"[^"]*"|[^">])*?(\/?)>/g)) {
+    if (end) assert.equal(open.pop(), name);
+    else if (!self) open.push(name);
+  }
+  assert.deepEqual(open, []);
 });
 test("a JPEG says how large it is", () => {
-  const jpg = jpegOf(new Uint8Array(40 * 24 * 3).fill(90), 40, 24), at = jpg.findIndex((v, i) => v === 0xff && jpg[i + 1] === 0xc0); assert.deepEqual([...jpg.subarray(0, 2), ...jpg.subarray(-2)], [0xff, 0xd8, 0xff, 0xd9]); assert.deepEqual([...jpg.subarray(at + 5, at + 9)], [0, 24, 0, 40]);
+  const jpg = jpegOf(new Uint8Array(40 * 24 * 3).fill(90), 40, 24),
+    at = jpg.findIndex((v, i) => v === 0xff && jpg[i + 1] === 0xc0);
+  assert.deepEqual([...jpg.subarray(0, 2), ...jpg.subarray(-2)], [0xff, 0xd8, 0xff, 0xd9]);
+  assert.deepEqual([...jpg.subarray(at + 5, at + 9)], [0, 24, 0, 40]);
 });
 test("a smaller copy keeps the light", () => {
-  const big = { rgb: Uint8Array.from({ length: 90 * 60 * 3 }, (_, i) => (i * 37) % 256), wide: 90, high: 60 }, mean = (p) => p.reduce((a, v) => a + v, 0) / p.length, small = smaller(big, 40); assert.equal(small.high, 27); assert.ok(Math.abs(mean(small.rgb) - mean(big.rgb)) < 1); assert.equal(smaller(big, 200).rgb, big.rgb);
+  const big = { rgb: Uint8Array.from({ length: 90 * 60 * 3 }, (_, i) => (i * 37) % 256), wide: 90, high: 60 },
+    mean = (p) => p.reduce((a, v) => a + v, 0) / p.length,
+    small = smaller(big, 40);
+  assert.equal(small.high, 27);
+  assert.ok(Math.abs(mean(small.rgb) - mean(big.rgb)) < 1);
+  assert.equal(smaller(big, 200).rgb, big.rgb);
 });
 test("a year on the page: days in order, none from tomorrow, and nothing that isn't a number", async () => {
-  const days = [{ date: "2026-12-31", count: 2 }, { date: "2027-01-02", count: 9 }, { date: "2025-03-01", count: 1 }, { date: "2027-01-01", count: 3 }, { date: "<b>", count: 1 }, { date: "2026-05-05", count: "7" }, { date: "2026-05-06", count: -1 }], life = await lifeOf("ann", { get: answer(days), today: "2027-01-01" });
-  assert.deepEqual(life.of().days.map((d) => d.count), [1, 2, 3]); assert.deepEqual(life.years, [2027, 2026, 2025]); assert.deepEqual(life.of(2026).days, [{ date: "2026-12-31", count: 2 }]);
+  const days = [
+      { date: "2026-12-31", count: 2 },
+      { date: "2027-01-02", count: 9 },
+      { date: "2025-03-01", count: 1 },
+      { date: "2027-01-01", count: 3 },
+      { date: "<b>", count: 1 },
+      { date: "2026-05-05", count: "7" },
+      { date: "2026-05-06", count: -1 },
+    ],
+    life = await lifeOf("ann", { get: answer(days), today: "2027-01-01" });
+  assert.deepEqual(
+    life.of().days.map((d) => d.count),
+    [1, 2, 3],
+  );
+  assert.deepEqual(life.years, [2027, 2026, 2025]);
+  assert.deepEqual(life.of(2026).days, [{ date: "2026-12-31", count: 2 }]);
 });
-test("only a quiet year gets the word about private work", () => { // whoever works where nobody can look sees a city that is far too small, and the reason is a switch in the profile
-  const of = (...counts) => ({ days: counts.map((count) => ({ count })) }); assert.ok(quiet(of(0, 0, 0))); assert.ok(quiet(of(2, 0, 0))); assert.ok(!quiet(of(3, 0, 0))); assert.ok(!quiet(of(1, 1, 1)));
+test("only a quiet year gets the word about private work", () => {
+  // whoever works where nobody can look sees a city that is far too small, and the reason is a switch in the profile
+  const of = (...counts) => ({ days: counts.map((count) => ({ count })) });
+  assert.ok(quiet(of(0, 0, 0)));
+  assert.ok(quiet(of(2, 0, 0)));
+  assert.ok(!quiet(of(3, 0, 0)));
+  assert.ok(!quiet(of(1, 1, 1)));
 });
-test("the year that is still running ends today, although GitHub sends its days to come as well", async () => { // or they would all be parks, and the crane would stand on December 31
-  const weeks = [{ contributionDays: [{ date: "2027-01-01", contributionCount: 4 }, { date: "2027-01-02", contributionCount: 0 }, { date: "2027-01-03", contributionCount: 0 }] }, { contributionDays: [{ date: "2027-12-31", contributionCount: 0 }] }], get = async () => ({ status: 200, ok: true, json: async () => ({ data: { user: { login: "ann", contributionsCollection: { contributionCalendar: { weeks } } } } }) });
-  assert.deepEqual((await yearOf("ann", { token: "t", year: 2027, get, today: "2027-01-02" })).days, [{ date: "2027-01-01", count: 4 }, { date: "2027-01-02", count: 0 }]);
+test("the year that is still running ends today, although GitHub sends its days to come as well", async () => {
+  // or they would all be parks, and the crane would stand on December 31
+  const weeks = [
+      {
+        contributionDays: [
+          { date: "2027-01-01", contributionCount: 4 },
+          { date: "2027-01-02", contributionCount: 0 },
+          { date: "2027-01-03", contributionCount: 0 },
+        ],
+      },
+      { contributionDays: [{ date: "2027-12-31", contributionCount: 0 }] },
+    ],
+    get = async () => ({
+      status: 200,
+      ok: true,
+      json: async () => ({
+        data: { user: { login: "ann", contributionsCollection: { contributionCalendar: { weeks } } } },
+      }),
+    });
+  assert.deepEqual((await yearOf("ann", { token: "t", year: 2027, get, today: "2027-01-02" })).days, [
+    { date: "2027-01-01", count: 4 },
+    { date: "2027-01-02", count: 0 },
+  ]);
 });
 test("when something goes wrong the page says what", async () => {
-  await assert.rejects(lifeOf("not a name"), /only letters/); await assert.rejects(lifeOf("nobody-1", { get: answer([], 404) }), /knows nobody called nobody-1/); await assert.rejects(lifeOf("nobody-2", { get: answer([], 429) }), /in a minute/); await assert.rejects(lifeOf("nobody-3", { get: async () => { throw new TypeError("no net"); } }), /connection/); await assert.rejects(lifeOf("nobody-4", { get: answer([]) }), /no days/);
+  await assert.rejects(lifeOf("not a name"), /only letters/);
+  await assert.rejects(lifeOf("nobody-1", { get: answer([], 404) }), /knows nobody called nobody-1/);
+  await assert.rejects(lifeOf("nobody-2", { get: answer([], 429) }), /in a minute/);
+  await assert.rejects(
+    lifeOf("nobody-3", {
+      get: async () => {
+        throw new TypeError("no net");
+      },
+    }),
+    /connection/,
+  );
+  await assert.rejects(lifeOf("nobody-4", { get: answer([]) }), /no days/);
   assert.deepEqual([" @ann ", "https://github.com/ann/boat?x=1", "ann"].map(nameOf), ["ann", "ann", "ann"]);
 });
