@@ -31,7 +31,7 @@ export function finish(colour, depth, scene, camera, { words = true, cars = true
   if (words) {
     const ice = [0.55, 0.9, 1], white = [0.95, 0.98, 1], one = scene.total === 1, bar = (x, y, w, h, hue, strong) => { const [x0, y0] = to([x * unit, y * unit]), [x1, y1] = to([(x + w) * unit, (y + h) * unit]); lay(round(x0), round(y0), round(x1) - 1, round(y1) - 1, hue, strong, () => 1); }, { first, end } = scene.span;
     write(scene.login, 74, 112, 30, ice, 1.05, 560, 0.095); write(grouped(scene.total), 72, 226, 88, white, 1.7, 560, 0.07);
-    write(`contribution${one ? "" : "s"} in ${scene.days} days`, 74, 274, 17, ice, 0.9, 560, 0.1); if (scene.total) write("every lit window is one", 74, 304, 12, ice, 0.6, 560, 0.11);
+    write(`contribution${one ? "" : "s"} in ${scene.days} day${scene.days === 1 ? "" : "s"}`, 74, 274, 17, ice, 0.9, 560, 0.1); if (scene.total) write("every lit window is one", 74, 304, 12, ice, 0.6, 560, 0.11);
     bar(46, 80, 1.5, 226, ice, 0.8); bar(46, 80, 12, 1.5, ice, 0.8); bar(46, 304.5, 12, 1.5, ice, 0.8);
     for (let i = 0; i < 180; i++) bar(74 + i * 2, 1002, 1.2, i % 15 ? 4 : 10, hueOf(i / 179), 1.2);
     write(first, 74, 1032, 10.5, ice, 0.7, 560, 0.11); write(end, 434 - widthOf(end, 10.5), 1032, 10.5, ice, 0.7, 560, 0.11);

@@ -84,7 +84,7 @@ function zoom(f, x, y) {
 const canvas = $("city"); let city, life, year, picked = -1, dim = 0, aim = 1, next = null, scale = min(devicePixelRatio || 1, 2), slow = 0, seen = 0, last = 0, clock = 0, view;
 const say = (text, trouble = false) => { const s = $("say"); s.textContent = text; s.classList.toggle("trouble", trouble); s.hidden = !text; };
 function labels(scene) {
-  write($("who"), scene.login, 30, 0.095); write($("many"), grouped(scene.total), 88, 0.07); write($("days"), `contribution${scene.total === 1 ? "" : "s"} in ${scene.days} days`, 17, 0.1); write($("rule"), scene.total ? "every lit window is one" : "the lights are out this year", 12, 0.11); write($("from"), scene.span.first, 11, 0.11); write($("to"), scene.span.end, 11, 0.11);
+  write($("who"), scene.login, 30, 0.095); write($("many"), grouped(scene.total), 88, 0.07); write($("days"), `contribution${scene.total === 1 ? "" : "s"} in ${scene.days} day${scene.days === 1 ? "" : "s"}`, 17, 0.1); write($("rule"), scene.total ? "every lit window is one" : "the lights are out this year", 12, 0.11); write($("from"), scene.span.first, 11, 0.11); write($("to"), scene.span.end, 11, 0.11);
   canvas.setAttribute("aria-label", `The year of ${scene.login} on GitHub as a city above the clouds: ${grouped(scene.total)} contributions, every lit window is one`); document.title = `${scene.login}: ${grouped(scene.total)} lights · Spin City`;
 }
 function settle(now) { // the city goes dark, and the lights of another year come on
@@ -132,7 +132,7 @@ async function keep() {
   const { width, height } = canvas, ratio = 16 / 9, sheet = new OffscreenCanvas(3840, 2160), pen = sheet.getContext("2d"), scene = city.scene, most = city.gl.getParameter(city.gl.MAX_TEXTURE_SIZE), k = min(1, most / 3840); canvas.width = 3840 * k; canvas.height = 2160 * k;
   for (let i = 1; i <= 24; i++) city.show(viewOf(ratio), { time: clock, samples: 4, steps: 110, keep: 1 - 1 / i }); pen.drawImage(canvas, 0, 0, 3840, 2160); canvas.width = width; canvas.height = height;
   pen.lineCap = "round"; pen.lineJoin = "round"; const put = (text, x, y, high, thick, colour) => { const l = lettering(text, high, thick); pen.save(); pen.scale(2, 2); pen.translate(x, y - high); pen.strokeStyle = colour; pen.shadowColor = "#6fdcff"; pen.shadowBlur = 24; pen.lineWidth = l.thick; pen.stroke(new Path2D(l.d)); pen.restore(); };
-  put(scene.login, 74, 112, 30, 0.095, "#c9f4ff"); put(grouped(scene.total), 72, 226, 88, 0.07, "#fff"); put(`contribution${scene.total === 1 ? "" : "s"} in ${scene.days} days`, 74, 274, 17, 0.1, "#bfefff"); put(`${scene.span.first} - ${scene.span.end}`, 74, 1032, 11, 0.11, "#a9dcf0");
+  put(scene.login, 74, 112, 30, 0.095, "#c9f4ff"); put(grouped(scene.total), 72, 226, 88, 0.07, "#fff"); put(`contribution${scene.total === 1 ? "" : "s"} in ${scene.days} day${scene.days === 1 ? "" : "s"}`, 74, 274, 17, 0.1, "#bfefff"); put(`${scene.span.first} - ${scene.span.end}`, 74, 1032, 11, 0.11, "#a9dcf0");
   const url = URL.createObjectURL(await sheet.convertToBlob({ type: "image/png" })), a = document.createElement("a"); a.href = url; a.download = `spin-city-${scene.login}${year ? "-" + year : ""}.png`; a.click(); setTimeout(() => URL.revokeObjectURL(url), 30000);
 }
 

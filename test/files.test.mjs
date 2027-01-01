@@ -12,7 +12,7 @@ const answer = (contributions, status = 200) => async () => ({ status, ok: statu
 
 test("the living picture is one file without scripts or addresses, holds still on request, and a name can't break out of it", async () => {
   const made = await render({ login: "a<b&\"c", days: year((i) => i % 30) }, { wide: 320, rays: 1, threads: 2, cars: false }); assert.ok(made.rgb.some((v) => v > 200) && made.rgb.some((v) => v < 30));
-  const svg = livingOf(made, jpegOf(made.rgb, 320, 180)); assert.match(svg, /^<svg [^>]*viewBox="0 0 1600 900"/); assert.match(svg, /prefers-reduced-motion/); assert.ok(!/<script|a<b|onload|NaN|undefined|Infinity/.test(svg));
+  const svg = livingOf(made, jpegOf(made.rgb, 320, 180)).replace(/base64,[^"]*/, "base64,"); // the letters of the picture itself can spell anything assert.match(svg, /^<svg [^>]*viewBox="0 0 1600 900"/); assert.match(svg, /prefers-reduced-motion/); assert.ok(!/<script|a<b|onload|NaN|undefined|Infinity/.test(svg));
   assert.deepEqual([...new Set(svg.match(/https?:\/\/[^"\s)]+/g))], ["http://www.w3.org/2000/svg"]); const open = []; for (const [, end, name, self] of svg.matchAll(/<(\/?)([a-zA-Z]+)(?:"[^"]*"|[^">])*?(\/?)>/g)) { if (end) assert.equal(open.pop(), name); else if (!self) open.push(name); } assert.deepEqual(open, []);
 });
 test("a JPEG says how large it is", () => {

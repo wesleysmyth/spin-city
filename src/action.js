@@ -33,7 +33,7 @@ try {
 
   const city = await yearOf(user, { token, year: year && Number(year), api: api.replace(/\/v3$/, "") + "/graphql" }), began = Date.now();
   const { still, living, lit } = await picturesOf(city, { wide }), files = { "city.svg": Buffer.from(living), "city.jpg": still };
-  console.log(`Built ${city.days.length} days of ${city.login} with ${grouped(lit)} lit window${lit === 1 ? "" : "s"} in ${Math.round((Date.now() - began) / 1000)} seconds.`);
+  console.log(`Built ${city.days.length} day${city.days.length === 1 ? "" : "s"} of ${city.login} with ${grouped(lit)} lit window${lit === 1 ? "" : "s"} in ${Math.round((Date.now() - began) / 1000)} seconds.`);
 
   if (old && NAMES.every((name) => there.some((file) => file.path === name && file.sha === nameOf(files[name])))) console.log("Nothing has changed since the last time.");
   else {
