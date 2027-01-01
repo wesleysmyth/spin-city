@@ -170,6 +170,9 @@ ${
       e /= far_;
       vec3 out_ = normalize(vec3(vNormal.xy, 0));
       float tall = high * 0.74, wide = broad * 0.8;
+      float clear = smoothstep(0.05, 0.8, dot(uEye - vWorld, out_) / tall); // whoever stands right at the glass sees no light on it, so nothing changes when they are through
+      inside *= clear;
+      mirror *= clear;
       shown = mix(shown, 1.25 * roomAt(at, clamp(vec2(0.9 - q.x, q.y - 0.14) / vec2(0.8, 0.74), 0.0, 1.0), vec3(e.y * out_.x - e.x * out_.y, e.z, -dot(e, out_)), wide / tall, hue, uTime, 0.0, size / 0.74, size / 0.74 * tall / far_), close);
     }`
     : ""
