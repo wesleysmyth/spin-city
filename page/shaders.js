@@ -2,6 +2,7 @@
 import { KIND, TAU, STEP, IN, OUT, EDGE, CORE, CLOUDS, HUES } from "../src/scene.js";
 import { NEAR, HIGH, WIDE, BOTTOM } from "../src/clouds.js";
 import { SIGNS } from "../src/details.js";
+import { facade, beam } from "../src/facade.js";
 import { room } from "./room.js";
 const f = (v) => (Number.isInteger(v) ? v + ".0" : String(v));
 const head = `#version 300 es
@@ -60,7 +61,13 @@ float yearAt(float a) { float t = (a + TAU / 4.0 - 4.0 * STEP) / TAU; return 1.0
 float rect(vec2 p, vec2 lo, vec2 hi, vec2 w) { vec2 a = smoothstep(lo - w, lo + w, p) * (1.0 - smoothstep(hi - w, hi + w, p)); return a.x * a.y; }
 float line(float x, float half_, float w) { return 1.0 - smoothstep(half_ - w * 0.5, half_ + w * 0.5 + 1e-5, abs(x)); }
 
-${rooms ? room : ""}
+${rooms ? room + `
+float hypot(float a, float b) { return length(vec2(a, b)); }
+int cell(float v) { return int(floor(v)); }
+float digit(int n, float u, float v, float size) { return textureLod(uAtlas, vec2((float(27 + n % 10) + clamp(u, 0.02, 0.98)) / ${f(SIGNS.length)}, v), max(0.0, log2(size * 60.0))).r; }
+float spill, amber;
+void outside(float x, float y, float wide, int id, int shaft, int column, int storey, float lit, float size) { amber = 0.0; ${facade} }
+void strip(float e, float along, float wide, float tone, int id, float size) { ${beam} }` : ""}
 void tower(float u, float v, vec2 dd) {
   vec3 hue = vHue.rgb; float power = vHue.a;
   if (vGrid.w > 0.5) { float e = (vForm.w < 1.0 ? length(vLocal) : max(abs(vLocal.x), abs(vLocal.y))) / vForm.z; base = 0.05; mirror = 0.06; rough = 0.25; if (e > 0.95) light = hue * 0.55; else if (e > 0.9) base = 0.14; return; }
@@ -68,15 +75,21 @@ void tower(float u, float v, vec2 dd) {
   if (n < 0.5) { base = 0.1; mirror = 0.22; rough = 0.12; return; }
   vec2 cells = vec2(n, rows), p = (vec2(u / 0.96, v / 0.975) + 1.0) * 0.5 * cells, w = min(dd / vec2(0.96, 0.975) * 0.5 * cells, vec2(4.0)), q = fract(p); ivec2 c = ivec2(floor(p));
   bool wall = p.x < 0.0 || p.y < 0.0 || c.x >= int(n) || c.y >= int(rows);
-  float far = smoothstep(0.35, 1.1, max(w.x, w.y)); vec3 mean = (hue * 0.72 + vec3(0.28, 0.24, 0.2)) * power * 1.02;
+${rooms ? `  float span = vForm.w < 1.0 ? TAU * 0.5 * vBox.x * vForm.z : vFace.z * vForm.z * length(vec2(vFace.y, vFace.x) * vBox.xy), high = 2.0 * vBox.z * 0.975 / rows, broad = 2.0 * span * 0.96 / n, size = max(w.y, w.x * broad / high), near_ = clamp((0.014 - size) / 0.008, 0.0, 1.0); // as in src/surface.js
+  if (wall && near_ > 0.0) { bool post = p.x < 0.0 || c.x >= int(n); float side = post ? span * 0.04 / high : vBox.z * 0.025 / high; strip(post ? (abs(u) - 0.96) / 0.04 * side : (abs(v) - 0.975) / 0.025 * side, post ? p.y : p.x * broad / high, side, 0.085, int(vSeed), size); base = mix(0.085, base, near_); mirror = 0.14; return; }
+` : ""}  float far = smoothstep(0.35, 1.1, max(w.x, w.y)); vec3 mean = (hue * 0.72 + vec3(0.28, 0.24, 0.2)) * power * 1.02;
   if (wall) { base = 0.085; mirror = 0.14; light = mean * far * 0.5; return; }
   float glass = rect(q, vec2(0.1, 0.14), vec2(0.9, 0.88), max(w * 0.5, vec2(0.004))); int at = int(vGrid.z + 0.5) + c.y * int(n) + c.x; uint id = texelFetch(uWindows, ivec2(at & 2047, at >> 11), 0).r;
-  vec3 shown = vec3(0); float inside = 0.008;
+${rooms ? `  if (near_ > 0.0 && max(abs(q.x - 0.5) - 0.4, abs(q.y - 0.51) - 0.37) > 0.0) {
+    outside((1.0 - q.x) * broad / high, q.y, broad / high, at, at - c.y * int(n), int(n) - c.x, c.y + 1, id > 0u ? 1.0 : 0.0, size); base = mix(q.y < 0.06 ? 0.014 : abs(q.x - 0.5) > 0.45 ? 0.06 : 0.03, base, near_); mirror = mix(0.1, mirror, near_);
+    light = near_ * (spill * base * 3.0 * (hue * 0.5 + vec3(0.44, 0.43, 0.44)) + amber * 0.07 * vec3(1.0, 0.5, 0.06)); return;
+  }
+` : ""}  vec3 shown = vec3(0); float inside = 0.008;
   if (id > 0u) {
     float white = id % 5u == 0u ? 0.62 : id % 5u == 1u ? 0.3 : 0.1, k = float(id & 31u) / 31.0, strong = (0.9 + k * k * 2.1) * (0.55 + 0.6 * q.y) * (id % 7u == 0u && q.y > 0.55 ? 0.4 : 1.0) * (0.82 + 0.18 * (1.0 - abs(q.x * 2.0 - 1.0))); vec3 tint = mix(hue, vec3(1.0, 0.86, 0.74), white);
     shown = tint * strong; inside = 0.02;
 ${rooms ? `    float close = 1.0 - smoothstep(0.17, 0.28, w.x); if (close > 0.0) { // near enough to look inside. Seen from outside, u runs from right to left
-      vec3 e = normalize(vWorld - uEye), out_ = normalize(vec3(vNormal.xy, 0)); float span = vForm.w < 1.0 ? TAU * 0.5 * vBox.x * vForm.z : vFace.z * vForm.z * length(vec2(vFace.y, vFace.x) * vBox.xy), tall = 2.0 * vBox.z * 0.975 / rows * 0.74, wide = 2.0 * span * 0.96 / n * 0.8;
+      vec3 e = normalize(vWorld - uEye), out_ = normalize(vec3(vNormal.xy, 0)); float tall = high * 0.74, wide = broad * 0.8;
       shown = mix(shown, 1.25 * roomAt(at, clamp(vec2(0.9 - q.x, q.y - 0.14) / vec2(0.8, 0.74), 0.0, 1.0), vec3(e.y * out_.x - e.x * out_.y, e.z, -dot(e, out_)), wide / tall, hue, uTime, 0.0), close);
     }` : ""}
   } else { // nobody there: dark glass, drawn curtains, or a blind
@@ -115,7 +128,12 @@ vec2 onFace() { return vGrid.w > 0.5 ? vLocal * vBox.xy : vec2(vForm.w < 1.0 ? a
 
 void plates() { // on larger metal parts, seen from near
   vec2 p = onFace();
-  float w = length(fwidth(p)), see = 1.0 - smoothstep(0.02, 0.06, w); if (see <= 0.0 || min(vBox.x, min(vBox.y, vBox.z)) < 0.12) return; int s = int(vSeed), j = int(floor(p.y * 2.9)); float x = p.x * 1.7 + chance(j, s, 5), d = fract(p.y * 2.9), e = fract(x); int i = int(floor(x));
+  float w = length(fwidth(p)), see = 1.0 - smoothstep(0.02, 0.06, w); if (min(vBox.x, min(vBox.y, vBox.z)) < 0.12) {
+${rooms ? `    float half_ = vForm.w < 1.0 ? TAU * 0.5 * vBox.x : length(vec2(vFace.y, vFace.x) * vBox.xy), wide = 2.0 * min(vBox.z, half_), near_ = clamp((0.01 - w) / 0.005, 0.0, 1.0), was = base; if (vGrid.w > 0.5 || wide < 0.04 || near_ <= 0.0) return; // a beam, lying or standing
+    bool lies = vBox.z < half_; strip((lies ? p.y + vBox.z : p.x + half_) / 0.68, (lies ? p.x : p.y) / 0.68, wide / 0.68, was, int(vSeed), w / 0.68); base = mix(was, base, near_);
+` : ""}    return;
+  }
+  if (see <= 0.0) return; int s = int(vSeed), j = int(floor(p.y * 2.9)); float x = p.x * 1.7 + chance(j, s, 5), d = fract(p.y * 2.9), e = fract(x); int i = int(floor(x));
   float k = e < 0.03 || d < 0.045 ? 0.3 : 0.75 + 0.55 * chance(i, j, s); if (chance(i, j, s + 9) > 0.93 && e > 0.3 && e < 0.7 && d > 0.3 && d < 0.6) k *= 0.35; base *= mix(1.0, k, see);
 }
 

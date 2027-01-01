@@ -2,6 +2,7 @@
 import { KIND, TAU, STEP, IN, RING, OUT, EDGE, hueOf, yearAround } from "./scene.js";
 import { TOP, FOOT } from "./rays.js";
 import { roomsWith } from "./room.js";
+import { facadeWith, beamWith } from "./facade.js";
 const { abs, floor, min, max, exp, atan2, hypot, PI, SQRT2, imul } = Math;
 export const chance = (x, y, z) => { let h = (imul(x | 0, 374761393) + imul(y | 0, 668265263) + imul(z | 0, 1442695041)) | 0; h = imul(h ^ (h >>> 13), 1274126177); h = imul(h ^ (h >>> 16), 0x2c1b3c6d); return ((h ^ (h >>> 15)) >>> 0) / 4294967296; };
 
@@ -17,6 +18,7 @@ export function surfaceOf({ columns, windows, marks, atlas, months, names, last,
     const a = (f / SIDES[q]) * TAU, half = SIDES[q] === 4 ? 1 : f & 1 ? SQRT2 - CUT[q] : CUT[q] * SQRT2 - 1; return spot.u * half * hypot(Math.sin(a) * HX[q], Math.cos(a) * HY[q]);
   };
   const room = roomsWith(chance, picture, target);
+  const outside = facadeWith(chance, (n, u, v) => atlas.pixels[floor(v * atlas.high * 0.999) * atlas.all + floor((27 + (n % 10) + min(0.99, u)) * atlas.wide)] / 255), plain = {}, beam = beamWith(chance), METRE = 0.68; // a storey of most towers, in the measures of the city
   function tower(q, f, spot, fine, way, pixel) {
     const r = HUE[q * 3], g = HUE[q * 3 + 1], u = HUE[q * 3 + 2];
     if (f >= TOP) { // roofs: dark, with an edge of light
@@ -28,17 +30,25 @@ export function surfaceOf({ columns, windows, marks, atlas, months, names, last,
     if (!fine) { add(POWER[q] * 1.15 * (n ? 1 : 0.2), r * 0.62 + 0.38, g * 0.62 + 0.3, u * 0.62 + 0.26); return; }
     if (!n) { m.base = 0.1; m.mirror = 0.22; m.rough = 0.12; return; } // a bevelled edge that only catches the light
     const x = ((spot.u / 0.96 + 1) / 2) * n, y = ((spot.v / 0.975 + 1) / 2) * rows, i = floor(x), j = floor(y);
-    if (i < 0 || i >= n || j < 0 || j >= rows) { m.base = 0.085; m.mirror = 0.14; return; }
+    const long = SIDES[q] === 4 || (SIDES[q] === 8 && !(f & 1)) ? 2 * ((SIDES[q] === 4 ? f & 1 : (f >> 1) & 1) ? HX[q] : HY[q]) * (SIDES[q] === 8 ? CUT[q] * SQRT2 - 1 : 1) * spot.w : 2 * PI * HX[q] * spot.w, cw = (long * 0.96) / n, ch = (2 * HZ[q] * 0.975) / rows;
+    if (i < 0 || i >= n || j < 0 || j >= rows) { // the posts at the corners, and the beams at the top and the bottom
+      m.base = 0.085; m.mirror = 0.14; const size = pixel / ch, near = min(1, (0.014 - size) / 0.008); if (near <= 0) return; const post = i < 0 || i >= n, wide = post ? (long * 0.02) / ch : (HZ[q] * 0.025) / ch;
+      m.base += (beam(post ? ((abs(spot.u) - 0.96) / 0.04) * wide : ((abs(spot.v) - 0.975) / 0.025) * wide, post ? y : (x * cw) / ch, wide, 0.085, q, size) - m.base) * near; return;
+    }
     const fx = x - i, fy = y - j;
-    if (fx < 0.1 || fx > 0.9 || fy < 0.14 || fy > 0.88) { if (fy < 0.06) m.base = 0.014; else if (fx < 0.05 || fx > 0.95) m.base = 0.06; return; }
     const id = FIRST[FACES[q] + f] + j * n + i, w = windows[id];
+    if (fx < 0.1 || fx > 0.9 || fy < 0.14 || fy > 0.88) {
+      if (fy < 0.06) m.base = 0.014; else if (fx < 0.05 || fx > 0.95) m.base = 0.06; const size = pixel / ch, near = min(1, (0.014 - size) / 0.008); if (near <= 0) return;
+      outside(plain, (1 - fx) * (cw / ch), fy, cw / ch, id, id - j * n, n - i, j + 1, w ? 1 : 0, size); m.base += (plain.base - m.base) * near; m.mirror += (plain.mirror - m.mirror) * near; m.rough = plain.rough; // the light of the room on its frame, and paint
+      add(near * plain.spill * plain.base * 3, r * 0.5 + 0.44, g * 0.5 + 0.43, u * 0.5 + 0.44); add(near * plain.amber * 0.07, 1, 0.5, 0.06); return;
+    }
     if (!w) { // nobody there: dark glass, drawn curtains, or a blind
       const k = chance(id, 1, 31), near = pixel < (2 * HZ[q]) / rows * 0.03, low = 0.14 + 0.74 * (1 - 0.35 - 0.65 * chance(id, 2, 31)); m.base = 0.008; m.mirror = 0.2; m.rough = 0; add(0.01, r, g, u);
       if (k < 0.3) { m.base = near ? 0.045 + 0.035 * Math.sin(fx * 70 + 0.5 * Math.sin(fy * 4 + k * 40)) + (abs(fx - 0.5) < 0.012 ? -0.03 : 0) : 0.045; m.mirror = 0.07; } else if (k < 0.65 && fy > low) { m.base = near ? ((fy * 34) % 1 < 0.62 ? 0.075 : 0.012) : 0.05; m.mirror = 0.07; }
       return;
     }
     // somebody is at home: brighter below the ceiling, some with a blind half down, most in the colour of the season, some in white
-    const long = SIDES[q] === 4 || (SIDES[q] === 8 && !(f & 1)) ? 2 * ((SIDES[q] === 4 ? f & 1 : (f >> 1) & 1) ? HX[q] : HY[q]) * (SIDES[q] === 8 ? CUT[q] * SQRT2 - 1 : 1) * spot.w : 2 * PI * HX[q] * spot.w, cw = (long * 0.96) / n, ch = (2 * HZ[q] * 0.975) / rows, inside = min(1, max(0, 2.4 - (pixel / cw) * 6));
+    const inside = min(1, max(0, 2.4 - (pixel / cw) * 6));
     if (inside > 0) { // near enough to look inside. Seen from outside, u runs from right to left
       const l = 1 / (hypot(spot.nx, spot.ny) || 1), gh = ch * 0.74;
       room(id, 1 - (fx - 0.1) / 0.8, (fy - 0.14) / 0.74, (way[1] * spot.nx - way[0] * spot.ny) * l, way[2], -(way[0] * spot.nx + way[1] * spot.ny) * l, (cw * 0.8) / gh, r, g, u, m, now); m.id = id; const k = 1.25 * inside; m.r *= k; m.g *= k; m.b *= k; m.mirror = 0.05; m.rough = 0; if (inside === 1) return;
@@ -128,6 +138,9 @@ export function surfaceOf({ columns, windows, marks, atlas, months, names, last,
       if (pixel < 0.03 && min(HX[q], HY[q], HZ[q]) > 0.12) { // plates with seams between them
         const a = along(q, f, spot), b = f >= TOP ? spot.v * HY[q] : spot.v * HZ[q], j = floor(b * 2.9), i = floor(a * 1.7 + chance(j, q, 5)), e = a * 1.7 + chance(j, q, 5) - i, d = b * 2.9 - j;
         m.base *= e < 0.03 || d < 0.045 ? 0.3 : 0.75 + 0.55 * chance(i, j, q); if (chance(i, j, q + 9) > 0.93 && e > 0.3 && e < 0.7 && d > 0.3 && d < 0.6) m.base *= 0.35;
+      }
+      else if (pixel < 0.01 && f < TOP) { // a beam, lying or standing
+        spot.u += 1; const half = along(q, f, spot) - along(q, f, { u: spot.u - 1 }); spot.u -= 1; const lies = HZ[q] < half, e = lies ? spot.v * HZ[q] + HZ[q] : along(q, f, spot) + half, wide = 2 * min(HZ[q], half); if (wide > 0.04) { const near = min(1, (0.01 - pixel) / 0.005); m.base += (beam(e / METRE, (lies ? along(q, f, spot) : spot.v * HZ[q]) / METRE, wide / METRE, m.base, q, pixel / METRE) - m.base) * near; }
       }
     }
     else if (kind === KIND.leaf) { const c = chance(floor(x * 11), floor(y * 11), floor(z * 11)); m.base = 0.03 + 0.05 * c; m.mirror = 0; add((0.05 + 0.3 * c * c) * (f === FOOT ? 1.5 : 1), HUE[q * 3], HUE[q * 3 + 1], HUE[q * 3 + 2]); }
