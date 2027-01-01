@@ -4,9 +4,10 @@ import { paceOf } from "./pace.js";
 import { cameraFrom } from "../src/trace.js";
 import { lifeOf, nameOf, Trouble } from "../src/years.js";
 import { grouped, hueOf, TAU } from "../src/scene.js";
-import { strokes, widthOf, plain } from "../src/letters.js";
+import { strokes, widthOf } from "../src/letters.js";
+import * as panel from "./panel.js";
 
-const $ = (id) => document.getElementById(id), { cos, sin, min, max, PI, hypot, exp } = Math, HOME = "https://github.com/wesleysmyth/spin-city";
+const $ = (id) => document.getElementById(id), { cos, sin, min, max, PI, hypot, exp } = Math, PLACE = "wesleysmyth.github.io/spin-city";
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches, asked = new URLSearchParams(location.search), clamp = (v, a, b) => min(b, max(a, v)), ease = (t) => t * t * t * (t * (t * 6 - 15) + 10);
 
 // ---- the same letters as in the picture, drawn as lines ----
@@ -16,7 +17,7 @@ function lettering(text, high, thick) {
 }
 function write(box, text, high, thick) {
   const { d, wide, thick: w } = lettering(text, high, thick), pad = high * 0.25;
-  box.innerHTML = `<svg viewBox="${-pad} ${-pad} ${(wide + 2 * pad).toFixed(1)} ${high + 2 * pad}" style="height:${(high + 2 * pad) / 16}em;margin:${-pad / 16}em" aria-hidden="true"><path d="${d}" stroke-width="${w}"/></svg><span class="said"></span>`; box.lastChild.textContent = text;
+  box.innerHTML = `<svg viewBox="${-pad} ${-pad} ${(wide + 2 * pad).toFixed(1)} ${high + 2 * pad}" preserveAspectRatio="xMinYMid" style="height:${(high + 2 * pad) / 16}em;margin:${-pad / 16}em" aria-hidden="true"><path d="${d}" stroke-width="${w}"/></svg><span class="said"></span>`; box.lastChild.textContent = text;
 }
 
 // ---- the camera: a place on a globe around the city, and a flight back through the year ----
@@ -82,7 +83,7 @@ function zoom(f, x, y) {
 }
 
 // ---- the page ----
-const canvas = $("city"); let city, life, year, away = 0, losses = 0, picked = -1, dim = 0, aim = 1, next = null, scale = min(devicePixelRatio || 1, 2), pace = paceOf(), last = 0, clock = 0, view;
+const canvas = $("city"); let city, life, typed = "", year, away = 0, losses = 0, picked = -1, dim = 0, aim = 1, next = null, scale = min(devicePixelRatio || 1, 2), pace = paceOf(), last = 0, clock = 0, view;
 const say = (text, trouble = false) => { const s = $("say"); s.textContent = text; s.classList.toggle("trouble", trouble); s.hidden = !text; };
 function labels(scene) {
   write($("who"), scene.login, 30, 0.095); write($("many"), grouped(scene.total), 88, 0.07); write($("days"), `contribution${scene.total === 1 ? "" : "s"} in ${scene.days} day${scene.days === 1 ? "" : "s"}`, 17, 0.1); write($("rule"), scene.total ? "every lit window is one" : "the lights are out this year", 12, 0.11); write($("from"), scene.span.first, 11, 0.11); write($("to"), scene.span.end, 11, 0.11);
@@ -122,7 +123,7 @@ for (const end of ["pointerup", "pointercancel"]) canvas.addEventListener(end, (
 canvas.addEventListener("pointerleave", () => { if (!fingers.size) { picked = -1; $("tip").hidden = true; } });
 canvas.addEventListener("wheel", (e) => { e.preventDefault(); idle = 0; intro = 1; if (fall) { stop(); return; } if (flight >= 0) land(); if (dive) arrive(); $("tip").hidden = true; zoom(exp(clamp(e.deltaY * (e.deltaMode ? 30 : 1), -120, 120) * 0.0022), e.clientX, e.clientY); }, { passive: false });
 canvas.addEventListener("dblclick", (e) => { if (flight < 0 && !dive) zoom(0.35, e.clientX, e.clientY); });
-addEventListener("keydown", (e) => { if (e.key !== "Escape") return; if (fall) stop(); else if (flight >= 0) land(); else home(); });
+addEventListener("keydown", (e) => { if (e.key !== "Escape" || panel.open()) return; if (fall) stop(); else if (flight >= 0) land(); else home(); });
 canvas.addEventListener("keydown", (e) => { const step = { ArrowLeft: ["turn", -6], ArrowRight: ["turn", 6], ArrowUp: ["up", 4], ArrowDown: ["up", -4], "+": ["", 0.8], "=": ["", 0.8], "-": ["", 1.25] }[e.key]; if (!step) return; e.preventDefault(); idle = 0; intro = 1; if (fall) stop(); if (flight >= 0) land(); if (dive) arrive(); if (step[0]) { want[step[0]] += step[1]; want.up = clamp(want.up, -9, 84); } else zoom(step[1], innerWidth / 2, innerHeight / 2); });
 function land() { // from the flight back to the hand of the visitor, without a jump
   const [x, y, z] = view.eye; fly(-1); const far = max(62, hypot(x, y, z - 15)); Object.assign(eye, { turn: (Math.atan2(y, x) * 180) / PI + 90, up: clamp((Math.asin(clamp((z - 15) / far, -1, 1)) * 180) / PI, -9, 84), far, x: 0, y: 0, aim: 15 }); Object.assign(want, eye, { far: max(130, far) });
@@ -133,7 +134,7 @@ async function keep() {
   const { width, height } = canvas, ratio = 16 / 9, sheet = new OffscreenCanvas(3840, 2160), pen = sheet.getContext("2d"), scene = city.scene, most = city.gl.getParameter(city.gl.MAX_TEXTURE_SIZE), k = min(1, most / 3840); canvas.width = 3840 * k; canvas.height = 2160 * k;
   for (let i = 1; i <= 24; i++) city.show(viewOf(ratio), { time: clock, samples: 4, steps: 110, keep: 1 - 1 / i }); pen.drawImage(canvas, 0, 0, 3840, 2160); canvas.width = width; canvas.height = height;
   pen.lineCap = "round"; pen.lineJoin = "round"; const put = (text, x, y, high, thick, colour) => { const l = lettering(text, high, thick); pen.save(); pen.scale(2, 2); pen.translate(x, y - high); pen.strokeStyle = colour; pen.shadowColor = "#6fdcff"; pen.shadowBlur = 24; pen.lineWidth = l.thick; pen.stroke(new Path2D(l.d)); pen.restore(); };
-  put(scene.login, 74, 112, 30, 0.095, "#c9f4ff"); put(grouped(scene.total), 72, 226, 88, 0.07, "#fff"); put(`contribution${scene.total === 1 ? "" : "s"} in ${scene.days} day${scene.days === 1 ? "" : "s"}`, 74, 274, 17, 0.1, "#bfefff"); put(`${scene.span.first} - ${scene.span.end}`, 74, 1032, 11, 0.11, "#a9dcf0");
+  put(scene.login, 74, 112, 30, 0.095, "#c9f4ff"); put(grouped(scene.total), 72, 226, 88, 0.07, "#fff"); put(`contribution${scene.total === 1 ? "" : "s"} in ${scene.days} day${scene.days === 1 ? "" : "s"}`, 74, 274, 17, 0.1, "#bfefff"); put(`${scene.span.first} - ${scene.span.end}`, 74, 1032, 11, 0.11, "#a9dcf0"); put(PLACE, 1846 - widthOf(PLACE, 11), 1032, 11, 0.11, "#a9dcf0");
   const url = URL.createObjectURL(await sheet.convertToBlob({ type: "image/png" })), a = document.createElement("a"); a.href = url; a.download = `spin-city-${scene.login}${year ? "-" + year : ""}.png`; a.click(); setTimeout(() => URL.revokeObjectURL(url), 30000);
 }
 
@@ -161,7 +162,8 @@ canvas.addEventListener("webglcontextrestored", () => {
   try { city = cityOn(canvas); } catch (error) { console.error(error); city = { gl: city.gl }; flat("The city can't be drawn here, so here is the picture instead."); }
 });
 
-$("ask").addEventListener("submit", (e) => { e.preventDefault(); const name = nameOf($("name").value); if (name) { $("name").blur(); visit(name); } });
+$("ask").addEventListener("submit", (e) => { e.preventDefault(); const name = nameOf($("name").value); if (name) { typed = name; $("name").blur(); visit(name); } });
+$("readme").onclick = () => panel.show(typed);
 $("fly").onclick = () => { if (flight >= 0) land(); else fly(0); };
 $("dive").onclick = () => visitLight(); $("fall").onclick = plunge; $("fall").hidden = calm;
 $("keep").onclick = async () => { say("Drawing 3840 x 2160 …"); await new Promise((r) => setTimeout(r, 60)); try { await keep(); say(""); } catch (error) { console.error(error); say("This browser can't make the picture.", true); } };

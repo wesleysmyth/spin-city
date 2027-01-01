@@ -41,6 +41,8 @@ Every day off is a park. In a quiet year the windows are larger, so that one can
 
 ## Put it on your profile
 
+The page fills in these two steps for you: press *For your README* there. Or by hand:
+
 **1.** In the repository that has your own name (`YOU/YOU`), add the file `.github/workflows/city.yml`:
 
 ```yaml
@@ -89,7 +91,7 @@ The city is built again every night, in your own repository. `city.svg` is the p
 ## Good to know
 
 - GitHub shows private contributions as part of the number if you have allowed that in your profile. The city knows only that number, never what it was.
-- The page asks the open service [github-contributions-api.jogruber.de](https://github.com/grubersjoe/github-contributions-api) for the calendar, and so does the command line: the name you type goes there. The Action asks GitHub itself.
+- The page asks the open service [github-contributions-api.jogruber.de](https://github.com/grubersjoe/github-contributions-api) for the calendar, and so does the command line: the name you type goes there. The Action asks GitHub itself. *For your README* asks GitHub whether the repository `YOU/YOU` is there.
 - The page needs WebGL 2. Everything is worked out on your own computer.
 - GitHub switches scheduled workflows off when nothing has happened in a public repository for 60 days. If your city stands still, switch it on again on the *Actions* tab.
 - Inputs of the Action: `user` (without it, the owner of the repository), `year` (a calendar year such as `2025`; without it, the last 365 days), `branch` (without it, `spin-city`), `width` (640 to 7680; without it, 3840) and `token` (without it, the one that GitHub gives to every workflow).
