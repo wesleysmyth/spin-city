@@ -1,10 +1,12 @@
-# blender -b --factory-startup --python-exit-code 1 -P make.py -- PLANFOLDER SHOT WIDE SAMPLES OUTFOLDER
+# blender -b --factory-startup --python-exit-code 1 -P make.py -- PLANFOLDER SHOT WIDE SAMPLES OUTFOLDER [PART PARTS]
+# PART of PARTS: only this strip of the picture, counted from the top; join.py puts them together
 # Builds the city from plan.bin as real geometry, lights it with its own windows and lamps, and writes what each kind of light does into files of its own.
 import bpy, sys, json, time, math, os
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-folder, shot, wide, spp, out = sys.argv[sys.argv.index("--") + 1 :]
+folder, shot, wide, spp, out, *strip_ = sys.argv[sys.argv.index("--") + 1 :]
+PART, PARTS = map(int, strip_) if len(strip_) == 2 else (0, 1)
 wide, spp, high = int(wide), int(spp), int(wide) * 9 // 16
 os.makedirs(out, exist_ok=True)
 began = time.time()
@@ -963,8 +965,8 @@ for k_, (ra, rb) in enumerate(zip(edges_[:-1], edges_[1:])):
     last_ = rb > 99
     far_out = 1.0 if last_ else 0.42  # in the city it slides down close to the wall, at the rim it falls free
     veils(rb + 0.06, z_ + WET, deep, 1.06, 1.5 if last_ else 0.06, 9 if last_ else 6, 60 + k_, far_out); falls(rb + 0.08, z_ + WET, deep, 46000 if last_ else 7000, 1.05, 0.05, 1.7 if last_ else 0.12, 60 + k_, far_out)
-    for g_ in range(2 if last_ else 1):  # a slot of light in the wall behind it, so that the water glows and nobody sees a lamp
-        z2 = z_ - 0.42 - g_ * 2.1; p_ = flow(np.full(4, rb + 0.032), 0.93 * np.array([-1, 1, 1, -1]), z2 + np.array([-0.022, -0.022, 0.022, 0.022])); glow(p_[None], "lamps", (0.55, 0.90, 1.0), 64 if last_ else 40)
+    # a slot of light in the wall behind it, right under the lip: further down the water is too far from the wall to hide it
+    z2 = z_ - 0.42; p_ = flow(np.full(4, rb + 0.032), 0.93 * np.array([-1, 1, 1, -1]), z2 + np.array([-0.022, -0.022, 0.022, 0.022])); glow(p_[None], "lamps", (0.55, 0.90, 1.0), 110 if last_ else 40)
     if not last_:  # and one under the water where it lands
         p_ = flow(np.array([rb + 0.09, rb + 0.14, rb + 0.14, rb + 0.09]), 0.95 * np.array([-1, -1, 1, 1]), np.full(4, low_ + WET + 0.10)); glow(p_[None], "lamps", (0.55, 0.90, 1.0), 26)
     if not last_:  # foam where it lands
@@ -1341,14 +1343,17 @@ for g in GROUPS:
     keep(g, d.outputs["Image"])
 keep("position", layers.outputs["Position"]); keep("alpha", layers.outputs["Alpha"])
 r.filepath = f"{out}/all.png"
-say("drawing", wide, "x", high, "with", spp, "samples")
+ROW0, ROW1 = PART * high // PARTS, (PART + 1) * high // PARTS; TOP, END = max(0, ROW0 - 32), min(high, ROW1 + 32)  # the denoiser looks at its neighbours, so a strip is drawn a little higher than it is kept
+if PARTS > 1: r.use_border = r.use_crop_to_border = True; r.border_min_x, r.border_max_x, r.border_min_y, r.border_max_y = 0.0, 1.0, min(1.0, (high - END + 0.02) / high) if END < high else 0.0, min(1.0, (high - TOP + 0.02) / high)
+say("drawing", wide, "x", high, "rows", ROW0, "to", ROW1, "with", spp, "samples")
 bpy.ops.render.render(write_still=False)
 say("drawn")
 for name in GROUPS + ["position", "alpha"]:
     img = bpy.data.images.load(os.path.abspath(f"{out}/{name}{scene.frame_current:04d}.exr")); img.colorspace_settings.name = "Non-Color"
-    px = np.empty(wide * high * 4, np.float32); img.pixels.foreach_get(px)
-    px = px.reshape(high, wide, 4)[::-1]
+    assert tuple(img.size) == (wide, END - TOP), (tuple(img.size), wide, TOP, END)
+    px = np.empty(wide * (END - TOP) * 4, np.float32); img.pixels.foreach_get(px)
+    px = px.reshape(END - TOP, wide, 4)[::-1][ROW0 - TOP : ROW1 - TOP]
     px[..., : 1 if name == "alpha" else 3].astype(np.float32 if name == "position" else np.float16).tofile(f"{out}/{name}.raw")
     os.remove(f"{out}/{name}{scene.frame_current:04d}.exr")
-json.dump(dict(wide=wide, high=high, shot=shot, samples=spp, groups=GROUPS, seconds=time.time() - began, camera=c), open(f"{out}/shot.json", "w"))
+json.dump(dict(wide=wide, high=high, rows=[ROW0, ROW1], shot=shot, samples=spp, groups=GROUPS, seconds=time.time() - began, camera=c), open(f"{out}/shot.json", "w"))
 say("done")

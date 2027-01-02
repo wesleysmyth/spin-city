@@ -10,6 +10,7 @@ jobs:
     timeout-minutes: 10
     outputs:
       shots: ${{ steps.read.outputs.shots }}
+      joined: ${{ steps.read.outputs.joined }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -28,7 +29,9 @@ jobs:
           mkdir blender && tar -xJf blender.tar.xz -C blender --strip-components=1
           rm blender.tar.xz
       - id: read
-        run: echo "shots=$(jq -c . real/shots.json)" >> "$GITHUB_OUTPUT"
+        run: |
+          echo "shots=$(jq -c '[.[] | (.parts // 1) as $n | range($n) as $i | . + {parts: $n, part: $i}]' real/shots.json)" >> "$GITHUB_OUTPUT"
+          echo "joined=$(jq -c '[.[] | select((.parts // 1) > 1)]' real/shots.json)" >> "$GITHUB_OUTPUT"
   draw:
     needs: plan
     strategy:
@@ -51,12 +54,77 @@ jobs:
           SHOT: ${{ matrix.shot }}
           WIDE: ${{ matrix.wide }}
           SAMPLES: ${{ matrix.samples }}
+          PART: ${{ matrix.part }}
+          PARTS: ${{ matrix.parts }}
         shell: bash
         run: |
           cat real/plan.bin.gz | gunzip > real/plan.bin
           nproc; free -g | head -2
-          /usr/bin/time -v blender/blender -b --factory-startup --python-exit-code 1 -P real/make.py -- real "$SHOT" "$WIDE" "$SAMPLES" out 2>&1 | grep -v "^Fra:.*Sample [0-9]*[1-9]/" | tail -n 150
+          /usr/bin/time -v blender/blender -b --factory-startup --python-exit-code 1 -P real/make.py -- real "$SHOT" "$WIDE" "$SAMPLES" out "$PART" "$PARTS" 2>&1 | grep -v "^Fra:.*Sample [0-9]*[1-9]/" | tail -n 150
           ls -la out
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: matrix.parts == 1
+        with:
+          ref: 1ff57ce3ad6aefc4181aceb8bced120b4510f7b0
+          path: spin
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: matrix.parts == 1
+        with:
+          node-version: 24
+      - name: Darkroom
+        if: matrix.parts == 1
+        env:
+          SHOT: ${{ matrix.shot }}
+          MORE: ${{ matrix.more || '{}' }}
+          SPIN: ${{ github.workspace }}/spin
+        shell: bash
+        run: |
+          mkdir -p tools runs && ln -s "$(ls -d "$PWD"/blender/4.5/python/bin/python3.1?)" tools/python3 && export PATH="$PWD/tools:$PATH"
+          ln -s "$PWD/out" "runs/$SHOT"
+          THREADS=4 bash real/shoot.sh real runs "$SHOT" "$SHOT.jpg" 2 "$MORE"
+          mkdir -p picture && mv "$SHOT.jpg" picture/ && rm -f out/behind.raw out/front.raw out/depth.raw out/open.raw
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: matrix.parts == 1
+        with:
+          name: picture-${{ matrix.shot }}
+          path: picture
+          compression-level: 0
+          retention-days: 3
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: ${{ matrix.parts == 1 && matrix.shot || format('{0}-part{1}', matrix.shot, matrix.part) }}
+          path: out
+          compression-level: 1
+          retention-days: 3
+  join:
+    needs: [plan, draw]
+    if: ${{ !cancelled() && needs.plan.outputs.joined != '[]' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJson(needs.plan.outputs.joined) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: blender
+          key: blender-4.5.18-linux-x64
+          fail-on-cache-miss: true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: ${{ matrix.shot }}-part*
+          path: strips
+      - name: Put the strips together
+        env:
+          SHOT: ${{ matrix.shot }}
+          PARTS: ${{ matrix.parts }}
+        run: gunzip -c real/plan.bin.gz > real/plan.bin && python3 real/join.py strips "$SHOT" "$PARTS" out && rm -r strips
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: 1ff57ce3ad6aefc4181aceb8bced120b4510f7b0
@@ -83,7 +151,6 @@ jobs:
           compression-level: 0
           retention-days: 3
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
         with:
           name: ${{ matrix.shot }}
           path: out
