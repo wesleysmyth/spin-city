@@ -9,7 +9,7 @@ for ra, rb in zip(EDGES_[:-1], EDGES_[1:]):
     z_ = ground_at(ra + 0.01); flat_at("concrete", [ra, rb, rb, ra], [-CHANNEL, -CHANNEL, CHANNEL, CHANNEL], np.full(4, z_ + BED), (0.07, 0.072, 0.07))
     for r0, r1 in ([(ra, rb)] if rb < 99 else [(86.0, 86.52), (94.32, 100.0)]):
         for e in (-1, 1):
-            flat_at("stone", [r0, r1, r1, r0], np.full(4, CHANNEL * e), [z_ + BED, z_ + BED, z_ + 0.05, z_ + 0.05], (0.13, 0.13, 0.125)); flat_at("stone", [r0, r1, r1, r0], np.array([CHANNEL, CHANNEL, CHANNEL + 0.20, CHANNEL + 0.20]) * e, np.full(4, z_ + 0.05), (0.25, 0.245, 0.235))
+            flat_at("concrete", [r0, r1, r1, r0], np.full(4, CHANNEL * e), [z_ + BED + 0.20, z_ + BED + 0.20, z_ + 0.05, z_ + 0.05], (0.17, 0.168, 0.158)); flat_at("stone", [r0, r1, r1, r0], np.full(4, (CHANNEL - 0.002) * e), [z_ + BED, z_ + BED, z_ + BED + 0.20, z_ + BED + 0.20], (0.030, 0.038, 0.022)); flat_at("stone", [r0, r1, r1, r0], np.array([CHANNEL, CHANNEL, CHANNEL + 0.20, CHANNEL + 0.20]) * e, np.full(4, z_ + 0.05), (0.25, 0.245, 0.235))
             flat_at("stone", [r0, r1, r1, r0], np.full(4, (CHANNEL + 0.20) * e), [z_, z_, z_ + 0.05, z_ + 0.05], (0.22, 0.215, 0.205))
 flat_at("stone", np.full(4, 27.0), np.array([-1, 1, 1, -1]) * CHANNEL, [24 + BED, 24 + BED, 24.05, 24.05], (0.13, 0.13, 0.125))
 for e in (-1, 1): flat_at("stone", [86.52, 94.32, 94.32, 86.52], np.full(4, CHANNEL * e), [BED, BED, ROAD_Z - 0.02, ROAD_Z - 0.02], (0.09, 0.09, 0.09))
@@ -102,9 +102,16 @@ boxes_at("clad", a_, 95.15, 0.0, [(0, 0, 2.52, 2.3, 0.82, 0.045)], (0.06, 0.062,
 for x0_, x1_ in ((-2.0, -0.05), (0.05, 2.0)): add("pane", np.stack([place_of(a_, 95.15, 0.0, x_, 0.68, h_) for x_, h_ in ((x0_, 0.22), (x1_, 0.22), (x1_, 2.36), (x0_, 2.36))], 1), (0.5, 0.5, 0.5))
 add(light("lamps", KELVIN[2], 30), np.stack([place_of(a_, 95.15, 0.0, x_, y_, 2.47) for x_, y_ in ((-2.0, -0.03), (-2.0, 0.03), (2.0, 0.03), (2.0, -0.03))], 1))
 # tables under umbrellas, a small warm lamp in each
+def shut_umbrella(p, rgb, turn):
+    """folded for the night: eight deep folds around the pole, held by a strap"""
+    if not len(p): return
+    each, t = 48, np.array([0.0, 0.06, 0.25, 0.50, 0.66, 0.70, 0.74, 0.90, 1.0]); r = np.array([0.028, 0.050, 0.082, 0.098, 0.082, 0.068, 0.080, 0.112, 0.120]); deep = np.array([0.0, 0.10, 0.22, 0.28, 0.20, 0.12, 0.20, 0.34, 0.38]); a = np.arange(each) / each * TAU
+    k = r[:, None] * (1 + deep[:, None] * np.cos(8 * a + 0.5 * np.sin(3 * a))); z = np.broadcast_to((2.62 - 1.33 * t)[:, None] + 0.030 * (t[:, None] == 1.0) * np.cos(8 * a), k.shape); b = a[None, None] + turn[:, None, None]
+    skin_of("canvas", p[:, None] + np.stack([k[None] * np.cos(b), k[None] * np.sin(b), np.broadcast_to(z, (len(p), *z.shape))], -1).reshape(len(p), -1, 3) * M, grid(len(t), each), np.asarray(rgb) * 0.92); lathe("dark", p, [(0.076, 1.675), (0.080, 1.68), (0.080, 1.715), (0.076, 1.72)], (0.05, 0.05, 0.05), 20); lathe("dark", p, [(0.05, 2.615), (0.05, 2.64), (0.02, 2.68), (0.028, 2.71), (0.0, 2.74)], (0.06, 0.06, 0.06), 12)
 def umbrella(p, rgb, turn):
     """eight ribs and canvas between them: it hangs a little between two ribs, and its border is straight from tip to tip"""
-    each, rows_ = 7, 9; u = np.linspace(-1, 1, each); t = np.linspace(0.02, 1, rows_)[:, None]; R_ = 1.52; slack = 1 - u**2
+    if not len(p): return
+    each, rows_ = 7, 9; u = np.linspace(-1, 1, each); t = np.linspace(0.02, 1, rows_)[:, None]; R_ = 1.40; slack = 1 - u**2
     r = R_ * t * math.cos(math.pi / 8) / np.cos(math.pi / 8 * u) * (1 - 0.030 * slack * t); z = np.broadcast_to(2.60 - 0.47 * t**1.1 - 0.050 * slack * np.sin(math.pi * np.minimum(1, t * 0.97)), r.shape); last = r[-1:], z[-1:]
     wave = 0.012 * np.sin(u * 9.0) * (1 - u**2); hem = (np.concatenate([last[0], last[0] + 0.003 + wave * 0.5, last[0] - 0.006 + wave]), np.concatenate([last[1], last[1] - 0.075, last[1] - 0.150 + 0.030 * slack]))
     for k in range(8):  # every panel has corners of its own: cloth is sewn there and hangs over a rib, so the light breaks at the seam; the border hangs straight down from the last rib
@@ -143,7 +150,7 @@ for number, c_ in enumerate(GATE + np.array([0.27, 0.5, 0.95, 1.5, 2.05, 2.9, 3.
     if not n_: continue
     p_ = at_ring(rr, a_, 0.0); rgb_ = CLOTHS[(1, 3, 0, 4, 1, 2, 3, 0, 1, 4)[number]]
     lathe("dark", p_, [(0.0, 0.0), (0.27, 0.0), (0.27, 0.05), (0.03, 0.07), (0.024, 2.62), (0.0, 2.66)], (0.10, 0.10, 0.10), 12); lathe("wood", p_, [(0.024, 0.715), (0.40, 0.715), (0.41, 0.73), (0.40, 0.745), (0.024, 0.745)], (0.26, 0.17, 0.10), 32)
-    umbrella(p_, rgb_, street_.random(n_) * 0.8); lathe(light("lamps", KELVIN[0], 90), p_, [(0.03, 2.10), (0.075, 2.06), (0.03, 2.02)], n=10)
+    turn_ = street_.random(n_) * 0.8; open_ = np.random.default_rng(5200 + number).random(n_) > 0.17; umbrella(p_[open_], rgb_, turn_[open_]); shut_umbrella(p_[~open_], rgb_, turn_[~open_]); lathe(light("lamps", KELVIN[0], 70), p_[open_], [(0.03, 2.10), (0.075, 2.06), (0.03, 2.02)], n=10)
     brown = street_.random() < 0.55
     for k_ in range(3):
         t_ = street_.random(n_) * 0.7 + k_ * TAU / 3; cx_, cy_ = 0.72 * np.cos(t_)[:, None], 0.72 * np.sin(t_)[:, None]; seat = place_of(a_, rr, 0.0, cx_, cy_); STOOLS.append((seat, p_ - seat)); chair(seat, p_ - seat, brown); served(p_, unit_(seat - p_), street_)

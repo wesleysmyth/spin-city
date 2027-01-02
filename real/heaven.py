@@ -28,7 +28,7 @@ lines.append("sun " + " ".join(map(str, low))); lines.append("planet " + " ".joi
 # more rose in the belt makes the whole picture look painted: with the sun this low the sky is nearly blue all the way down
 look = dict(zenith=(0.0050, 0.0132, 0.037), air=(0.0135, 0.030, 0.060), belt=(0.024, 0.0125, 0.0135), shade=(0.006, 0.010, 0.022), dusk=(0.155, 0.083, 0.046))
 if os.environ.get("LOOK"): look.update(json.loads(os.environ["LOOK"]))
-fog = look.pop("fog", 1 / 2600)
+fog = look.pop("fog", 1 / 1050)
 for k, v in look.items(): lines.append(k + " " + " ".join(map(str, v)))
 lines.append(f"fog {fog}")
 power = look.get("city", 1.0) if isinstance(look.get("city"), float) else 1.0

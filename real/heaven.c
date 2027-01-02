@@ -133,7 +133,7 @@ static void belts(float lat, float lon, float *g, float *warm) {
 
 // everything behind the clouds: air, stars, rings, planet. The planet hangs behind the air, so its dark side can never be darker than the sky next to it
 static V beyond(V d, int star) {
-  if (d.z < 0) { V low = mul(add(mul(zenith_, .30f), mul(air_, .22f)), 1); return mix(mul(air(d), .8f), low, step_(0, .10f, -d.z)); }
+  if (d.z < 0) { V low = mul(add(mul(zenith_, .30f), mul(air_, .22f)), 1); return mix(air(d), low, step_(0, .10f, -d.z)); }
   V c = air(d); float e = clamp(d.z, 0, 1), clear = .80f * (1 - expf(-e * 9)) , c0 = dot(d, home), open = 1; V far = v3(0, 0, 0);
   float q = c0 * c0 - 1 + R * R, t = c0 > 0 && q > 0 ? c0 - sqrtf(q) : 9, n = dot(d, pole), s = dot(home, pole) / (fabsf(n) > 1e-9f ? n : 1e-9f), sp = dot(sun, pole);
   if (s > 0 && s < 4) {
@@ -170,7 +170,8 @@ static V march(V o, V d, float t1, float luck, float *left) {
   if (d.z > 1e-5f) t1 = fminf(t1, (top - o.z) / d.z); if (d.z < -1e-5f) t1 = fminf(t1, (FLOOR_ - o.z) / d.z);
   t1 = fminf(t1, 7000); if (t0 >= t1) return sum;
   float ph[5], g = .78f; float cs = dot(d, sun); for (int i = 0; i < 5; i++, g *= .55f) ph[i] = .5f * hg(cs, g) + .5f * hg(cs, -.25f * g);
-  V above = air(v3(0, 0, 1)), low_ = air(unit(v3(d.x, d.y, .06f))); float t = t0; int empty = 9; t += (1.2f + t * .004f) * luck;
+  // veil_: far away a cloud takes the colour of the sky right above the horizon, so there is no line between them
+  V above = air(v3(0, 0, 1)), low_ = air(unit(v3(d.x, d.y, .06f))), veil_ = air(unit(v3(d.x, d.y, .002f))); float t = t0; int empty = 9; t += (1.2f + t * .004f) * luck;
   for (int n = 0; n < 900 && t < t1 && *left > .012f; n++) {
     float st = .85f + t * .0042f; V p = add(o, mul(d, t)); int fine = t < 420 ? 2 : t < 1500 ? 1 : 0;
     if (empty > 4) { if (cloud(p, 0) <= 0) { t += st * 3; continue; } t -= st * 2; if (t < t0) t = t0 + .01f; empty = 0; p = add(o, mul(d, t)); }
@@ -189,7 +190,7 @@ static V march(V o, V d, float t1, float luck, float *left) {
       light = add(light, mul(c, pass));
     }
     float through = expf(-den * THICK * st), fade = expf(-t * foggy), w = *left * (1 - through);
-    sum = add(sum, mul(add(mul(light, fade), mul(low_, 1 - fade)), w)); *left *= through; t += st;
+    sum = add(sum, mul(add(mul(light, fade), mul(veil_, 1 - fade)), w)); *left *= through; t += st;
   }
   if (*left < .013f) *left = 0;
   return sum;

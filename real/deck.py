@@ -13,7 +13,7 @@ def deck_():
     d = np.random.default_rng(9071); turn = lambda n, o=0.5: (np.arange(n) + o) / n * TAU; flat3 = np.zeros
     add("plates", strip_of(R1, DECK + 0.004, 94.0, DECK + 0.004, 0, TAU, 1440)[0], (0.15, 0.148, 0.142)); add("welded", strip_of(R1 + 0.02, DECK - 0.05, R1 + 0.02, DECK + 0.05, 0, TAU, 1440)[0], STEEL_); add("welded", strip_of(R1 + 0.02, DECK + 0.05, R1 - 0.03, DECK + 0.05, 0, TAU, 1440)[0], STEEL_)
     # its back wall: bare concrete above, painted as high as a hand reaches, a line between them, a dark kerb against wheels; numbers, doors with a small lamp, pipes that come down
-    dado = DECK + 1.30 * UNIT; add("concrete", strip_of(R0, dado, R0, -5.0, 0, TAU, 1440)[0], (0.125, 0.122, 0.115)); add("stencil", strip_of(R0 + 0.003, DECK, R0 + 0.003, dado, 0, TAU, 1440)[0], (0.040, 0.062, 0.064)); add("stencil", strip_of(R0 + 0.005, dado, R0 + 0.005, dado + 0.07 * UNIT, 0, TAU, 1440)[0], (0.42, 0.28, 0.03))
+    dado = DECK + 1.30 * UNIT; add("ringwall", strip_of(R0, dado, R0, -5.0, 0, TAU, 1440)[0], (0.105, 0.102, 0.096)); add("stencil", strip_of(R0 + 0.003, DECK, R0 + 0.003, dado, 0, TAU, 1440)[0], (0.040, 0.062, 0.064)); add("stencil", strip_of(R0 + 0.005, dado, R0 + 0.005, dado + 0.07 * UNIT, 0, TAU, 1440)[0], (0.42, 0.28, 0.03))
     add("stone", strip_of(R0 + 0.06, DECK, R0 + 0.06, DECK + 0.05, 0, TAU, 1440)[0], (0.05, 0.05, 0.052)); add("stone", strip_of(R0 + 0.06, DECK + 0.05, R0, DECK + 0.05, 0, TAU, 1440)[0], (0.06, 0.06, 0.062))
     for i, a in enumerate(turn(72, 0.5)): word = lambda x, v, a=a: at_ring(np.full(len(x), R0 + 0.007), a + x * UNIT / R0, DECK + (1.62 + v) * UNIT); PAINTED.append((f"B{i + 1:02d}", 0.62, (0.42, 0.42, 0.40), word, 0))  # words are painted when these places are gone again, so they count for themselves
     b = places(turn(72, 0.0), R0, DECK); f = A["Z"][b]
@@ -112,7 +112,7 @@ def pylons_(b):
         rods("steel", spot_(b, -1.9, y + 0.3, z, foot), spot_(b, 1.9, y + 0.3, z, foot), 0.06 * UNIT, rgb=STEEL_, n=8)
         for x in np.linspace(-1.6, 1.6, 4):
             tilt = 0.62; fy, fz = -math.cos(tilt), -math.sin(tilt); q = lambda u, v, o: (x + u, y + fy * o + fz * v * -1.0, z + fz * o + fy * v * -1.0); k = [(-1, -1), (1, -1), (1, 1), (-1, 1)]; back, lip = [q(0.22 * i, 0.16 * j, -0.05) for i, j in k], [q(0.30 * i, 0.24 * j, 0.16) for i, j in k]
-            sheet_("dark", b, [back] + [[back[i], back[(i + 1) % 4], lip[(i + 1) % 4], lip[i]] for i in range(4)], DARK_, foot); w = d.random(n) < 0.94; sheet_(light("lamps", KELVIN[4], 900), b[w], [[q(0.24 * i, 0.18 * j, 0.08) for i, j in k]], (1, 1, 1), foot[w])
+            sheet_("dark", b, [back] + [[back[i], back[(i + 1) % 4], lip[(i + 1) % 4], lip[i]] for i in range(4)], DARK_, foot); w = d.random(n) < 0.94; sheet_(light("lamps", KELVIN[4], 420), b[w], [[q(0.24 * i, 0.18 * j, 0.08) for i, j in k]], (1, 1, 1), foot[w])
     for x in (-1.9, 1.9): rods("steel", spot_(b, x, y + 0.3, H - 0.8, foot), spot_(b, x, y + 0.3, H + 1.9, foot), 0.07 * UNIT, rgb=STEEL_, n=8)
     rods("steel", spot_(b, 0, 0, H, foot), spot_(b, 0, 0, H + 4.5, foot), 0.06 * UNIT, 0.02 * UNIT, rgb=(0.4, 0.4, 0.4), n=8); turned_(light("lamps", (1.0, 0.05, 0.03), 60), spot_(b, 0, 0, H + 4.5, foot), [(0.09, 0.0), (0.09, 0.14), (0.04, 0.20), (0.0, 0.21)], n=12)
     for i, q0 in enumerate(b):  # twelve of them, like the hours

@@ -150,8 +150,9 @@ def freight_(b_, lx, ly, z0, z1, hx, hy, rgb):
         for e in (-1, 1): block("welded", b_, lx + e * 0.965 * hx, ly + s_ * 0.965 * hy, z0, z1, 0.035 * hx, 0.045 * hy, rgb * 0.85); [block("steel", b_, lx + e * 0.965 * hx, ly + s_ * 0.965 * hy, z0 + (z1 - z0) * z - 0.03 * hy, z0 + (z1 - z0) * z + 0.03 * hy, 0.042 * hx, 0.06 * hy, (0.15, 0.145, 0.14)) for z in (0.03, 0.97)]
         for z in (0.03, 0.975): block("welded", b_, lx, ly + s_ * 0.97 * hy, z0 + (z1 - z0) * (z - 0.025), z0 + (z1 - z0) * (z + 0.025), 0.95 * hx, 0.03 * hy, rgb * 0.85)
     for z in (0.05, 0.955): add("welded", np.stack([put(-0.96, -0.96, z), put(0.96, -0.96, z), put(0.96, 0.96, z), put(-0.96, 0.96, z)], 1), rgb * 0.8)
-def build_ships(b_, k_, ship_at, LIVERY, base_=None):
-    """b_: which; k_: how large; ship_at: where a point of a ship is in the world, x to its nose; LIVERY: its colours"""
+def build_ships(b_, k_, ship_at, LIVERY, base_=None, stands=None):
+    """b_: which; k_: how large; ship_at: where a point of a ship is in the world, x to its nose; LIVERY: its colours; stands: which of them have their legs out (without it all)"""
+    down_ = np.ones(len(b_), bool) if stands is None else stands
     def hull_(stations, n=24, square=0.82, side=0.0, parts=None, rgb=None, mat="carpaint"):
         """a round skin through stations (x, half width, middle, half height); parts: which faces get another material"""
         rgb = LIVERY if rgb is None else rgb; x_, w_, m_, h_ = np.array(stations, float).T; a_ = np.arange(n) / n * TAU; f_ = lambda c_: np.sign(c_) * np.abs(c_) ** square
@@ -171,7 +172,7 @@ def build_ships(b_, k_, ship_at, LIVERY, base_=None):
             hull_([(-0.15, 0.40, 1.06, 0.40), (-0.55, 0.39, 1.06, 0.39), (-0.56, 0.10, 1.06, 0.10), (-0.30, 0.02, 1.06, 0.02)], 28, 1.0, 2.2 * e, rgb=(0.02, 0.02, 0.022), mat="dark")
             for j in range(11): a_ = j / 11 * TAU; c_, s_ = math.cos(a_), math.sin(a_); add("steel", ship_at([-0.42, -0.50, -0.46, -0.40], [2.2 * e + 0.10 * c_, 2.2 * e + 0.10 * c_ - 0.05 * s_, 2.2 * e + 0.385 * c_ - 0.07 * s_, 2.2 * e + 0.385 * c_], [1.06 + 0.10 * s_, 1.06 + 0.10 * s_ + 0.05 * c_, 1.06 + 0.385 * s_ + 0.07 * c_, 1.06 + 0.385 * s_]), (0.10, 0.10, 0.11))
             ring_ = np.arange(20) / 20 * TAU; add(light("neon", (0.45, 0.80, 1.0), 2.6), ship_at(np.full(20, -2.3), 2.2 * e + 0.27 * np.cos(ring_), 1.06 + 0.27 * np.sin(ring_)))
-            for x_ in (1.2, -1.5): rods("steel", ship_at([x_], [0.5 * e], [0.62])[:, 0], ship_at([x_], [0.72 * e], [0.02])[:, 0], 0.035 * k_[:, 0], rgb=(0.14, 0.14, 0.15), n=8); rods("dark", ship_at([x_ - 0.13], [0.72 * e], [0.03])[:, 0], ship_at([x_ + 0.13], [0.72 * e], [0.03])[:, 0], 0.05 * k_[:, 0], rgb=(0.03, 0.03, 0.03), n=8)
+            for x_ in (1.2, -1.5): rods("steel", ship_at([x_], [0.5 * e], [0.62])[down_, 0], ship_at([x_], [0.72 * e], [0.02])[down_, 0], 0.035 * k_[down_, 0], rgb=(0.14, 0.14, 0.15), n=8); rods("dark", ship_at([x_ - 0.13], [0.72 * e], [0.03])[down_, 0], ship_at([x_ + 0.13], [0.72 * e], [0.03])[down_, 0], 0.05 * k_[down_, 0], rgb=(0.03, 0.03, 0.03), n=8)
             lathe(light("lamps", (1.0, 0.03, 0.02) if e < 0 else (0.05, 1.0, 0.25), 16), ship_at([-0.5], [2.72 * e], [1.06])[:, 0], [(0.0, 0.05), (0.05, 0.0), (0.0, -0.05)], n=8)  # red on the left, green on the right
             add(light("lamps", (0.95, 0.97, 1.0), 26), ship_at(np.full(4, 3.30), [0.20 * e, 0.28 * e, 0.28 * e, 0.20 * e], [0.60, 0.60, 0.65, 0.65]))
         lathe(light("lamps", (1.0, 1.0, 1.0), 16), ship_at([-3.45], [0.0], [1.09])[:, 0], [(0.0, 0.05), (0.05, 0.0), (0.0, -0.05)], n=8); rods("steel", ship_at([0.2], [0.0], [1.66])[:, 0], ship_at([-0.15], [0.0], [2.15])[:, 0], 0.012 * k_[:, 0], rgb=(0.2, 0.2, 0.2), n=6)
@@ -186,7 +187,7 @@ def build_ships(b_, k_, ship_at, LIVERY, base_=None):
             for y_ in (-0.80, 0.0, 0.80): block("steel", v_, 0 * kk, y_ * kk, low_ + 0.50 * kk, low_ + 0.55 * kk, 2.04 * kk, 0.030 * kk, grey_)
 LIVERY = np.array([(0.50, 0.50, 0.49), (0.16, 0.17, 0.18), (0.035, 0.04, 0.05), (0.32, 0.30, 0.27), (0.42, 0.13, 0.03), (0.05, 0.10, 0.17)])[own.choice(6, n_, p=[0.34, 0.22, 0.16, 0.14, 0.07, 0.07])] if n_ else np.zeros((0, 3))
 ship_at = lambda x_, y_, z_: world(b_[:, None], np.asarray(x_, float).ravel()[None] * k_, np.asarray(y_, float).ravel()[None] * k_, base_ + np.asarray(z_, float).ravel()[None] * k_)
-build_ships(b_, k_, ship_at, LIVERY, base_)
+build_ships(b_, k_, ship_at, LIVERY, base_, (np.hypot(A["X"][b_], A["Y"][b_]) < 109) & (np.abs(base_[:, 0] + 1.6) < 0.05))  # those on the landing places stand, all others fly
 # ---- hedges along the foot of the walls, with gaps where one can walk up to the stone ----
 for k_, (r_, z0_, _) in enumerate(LEVELS):
     n_ = int(TAU * r_ * 46); a_ = own.random(n_) * TAU; there = np.sin(a_ * (9 + k_) + k_) + 0.5 * np.sin(a_ * 31 + 2 * k_) > -0.25; a_ = a_[there & dry(r_, a_, 1.7)]; n_ = len(a_)

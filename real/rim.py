@@ -157,12 +157,12 @@ def containers_(b):
     """steel boxes with walls in folds, posts with castings at the corners, a number, and rust where they were hit"""
     rim_ = np.random.default_rng(9016); hx, hy, hz = A["HX"][b[0]] / UNIT, A["HY"][b[0]] / UNIT, A["HZ"][b[0]] / UNIT; f = A["Z"][b]; n = len(b)
     paint = np.array([(0.22, 0.035, 0.022), (0.022, 0.075, 0.17), (0.40, 0.11, 0.018), (0.30, 0.30, 0.29), (0.035, 0.13, 0.085), (0.50, 0.49, 0.46), (0.10, 0.045, 0.10), (0.42, 0.28, 0.03)])[rim_.choice(8, n, p=[0.22, 0.20, 0.13, 0.13, 0.11, 0.12, 0.03, 0.06])] * (0.62 + 0.38 * rim_.random(n))[:, None]; paint = paint + (paint.mean(1, keepdims=True) * 1.15 + 0.012 - paint) * (0.12 + 0.45 * rim_.random(n))[:, None]  # the sun took some of the colour
-    slab_("welded", b, 0, -0.03, 0.01, hx - 0.03, hy - 0.05, hz - 0.03, paint * 0.92, f)
+    slab_("crate", b, 0, -0.03, 0.01, hx - 0.03, hy - 0.05, hz - 0.03, paint * 0.92, f)
     x0, pitch = -hx + 0.13, 0.208; many = int((2 * hx - 0.26) / pitch); pitch = (2 * hx - 0.26) / many; line = [(x0 + (i + t) * pitch, d) for i in range(many) for t, d in ((0.0, 0.0), (0.34, 0.0), (0.50, -0.036), (0.84, -0.036))] + [(hx - 0.13, 0.0)]
-    sheet_("welded", b, [[(xa, hy - 0.012 + da, -hz + 0.13), (xb, hy - 0.012 + db, -hz + 0.13), (xb, hy - 0.012 + db, hz - 0.09), (xa, hy - 0.012 + da, hz - 0.09)] for (xa, da), (xb, db) in zip(line[:-1], line[1:])], paint, f)
-    slab_("welded", b, 0, hy - 0.04, -hz + 0.065, hx, 0.04, 0.065, paint * 0.95, f); slab_("welded", b, 0, hy - 0.035, hz - 0.045, hx, 0.035, 0.045, paint * 0.95, f)
+    sheet_("crate", b, [[(xa, hy - 0.012 + da, -hz + 0.13), (xb, hy - 0.012 + db, -hz + 0.13), (xb, hy - 0.012 + db, hz - 0.09), (xa, hy - 0.012 + da, hz - 0.09)] for (xa, da), (xb, db) in zip(line[:-1], line[1:])], paint, f)
+    slab_("crate", b, 0, hy - 0.04, -hz + 0.065, hx, 0.04, 0.065, paint * 0.95, f); slab_("crate", b, 0, hy - 0.035, hz - 0.045, hx, 0.035, 0.045, paint * 0.95, f)
     for e in (-1, 1):
-        slab_("welded", b, e * (hx - 0.065), hy - 0.05, 0, 0.065, 0.05, hz - 0.02, paint * 0.95, f)
+        slab_("crate", b, e * (hx - 0.065), hy - 0.05, 0, 0.065, 0.05, hz - 0.02, paint * 0.95, f)
         for z in (-hz + 0.06, hz - 0.06): slab_("steel", b, e * (hx - 0.085), hy - 0.075, z, 0.09, 0.085, 0.062, (0.16, 0.15, 0.145), f); sheet_("dark", b, [[(e * (hx - 0.085) - 0.035, hy + 0.0115, z - 0.028), (e * (hx - 0.085) + 0.035, hy + 0.0115, z - 0.028), (e * (hx - 0.085) + 0.035, hy + 0.0115, z + 0.028), (e * (hx - 0.085) - 0.035, hy + 0.0115, z + 0.028)]], (0.004, 0.004, 0.004), f)
     for i, q in enumerate(b):
         pale = (0.60, 0.60, 0.58) if paint[i].max() < 0.42 else (0.05, 0.05, 0.05); flat_ = lambda x_, z_, q=q, f_=f[i]: lambda x, y: spot_(np.full(len(x), q), x_ + x, hy - 0.006, z_ + y, f_)
@@ -173,6 +173,7 @@ def racks_(p):
     f = np.full(len(p), -5 + 0.72); m = 2.15 / UNIT
     for j in range(5): [slab_("steel", p, m, y, j * 0.6 / UNIT - 0.02, 2.13 / UNIT, 0.05, 0.06, (0.36, 0.13, 0.02), f) for y in (-0.95, 0.72)]
     for x in (0, m * 2 / 3, m * 4 / 3, 2 * m): [slab_("steel", p, x, y, 4.6, 0.05, 0.05, 4.75, (0.035, 0.07, 0.13), f) for y in (0.84,)]
+    for x in (m / 3, m * 5 / 3): slab_("steel", p, x, 1.43, 9.08, 0.03, 0.60, 0.03, GALVA, f); flood_(p, x, 1.95, 8.93, f, 120, KELVIN[1], (0.24, 0.10))  # somebody has to read the numbers at night
 
 def docks_(d):
     """a dock: a gate of steel behind, posts with warning stripes, lamps under the beam that look down, a floor with its marks, and the ship"""
