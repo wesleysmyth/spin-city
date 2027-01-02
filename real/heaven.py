@@ -25,7 +25,8 @@ lines = [f"size {wide} {high} {rays}"]
 s = wide / cam["wide"]; lines.append(f"lens {cam['k'] * s} {cam['cx'] * s} {cam['cy'] * s}")
 for k in ("eye", "back", "right", "over"): lines.append(k + " " + " ".join(map(str, cam[k])))
 lines.append("sun " + " ".join(map(str, low))); lines.append("planet " + " ".join(map(str, [*planet, *pole, math.sin(0.25)])))
-look = dict(zenith=(0.0105, 0.0175, 0.050), air=(0.030, 0.043, 0.088), belt=(0.046, 0.019, 0.032), shade=(0.006, 0.010, 0.022), dusk=(0.26, 0.105, 0.050))
+# more rose in the belt makes the whole picture look painted: with the sun this low the sky is nearly blue all the way down
+look = dict(zenith=(0.0050, 0.0132, 0.037), air=(0.0135, 0.030, 0.060), belt=(0.024, 0.0125, 0.0135), shade=(0.006, 0.010, 0.022), dusk=(0.155, 0.083, 0.046))
 if os.environ.get("LOOK"): look.update(json.loads(os.environ["LOOK"]))
 fog = look.pop("fog", 1 / 2600)
 for k, v in look.items(): lines.append(k + " " + " ".join(map(str, v)))

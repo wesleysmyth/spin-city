@@ -335,7 +335,7 @@ lump(q, px_ + phx * 0.3, py_, z0 + ph, 0.5 * M, 0.5 * M, 0.6 * M, "paint", (0.4,
 # a lamp over its door
 lamp_at = world(q, px_ - turned_[0] * (phx + 0.07 * M), py_, z0 + 2.2 * M)
 side_ = world(q, px_ - turned_[0] * (phx + 1.0 * M), py_, z0 + 2.2 * M) - lamp_at; side_ /= np.linalg.norm(side_, axis=1)[:, None]; across_ = np.cross(up, side_)
-glow(np.stack([lamp_at - across_ * 0.11 * M - up * 0.05 * M, lamp_at + across_ * 0.11 * M - up * 0.05 * M, lamp_at + across_ * 0.11 * M + up * 0.05 * M, lamp_at - across_ * 0.11 * M + up * 0.05 * M], 1)[rnd[:, 6] < 0.7], "lamps", (1.0, 0.72, 0.42), 26)
+glow(np.stack([lamp_at - across_ * 0.11 * M - up * 0.05 * M, lamp_at + across_ * 0.11 * M - up * 0.05 * M, lamp_at + across_ * 0.11 * M + up * 0.05 * M, lamp_at - across_ * 0.11 * M + up * 0.05 * M], 1)[rnd[:, 6] < 0.7], "lamps", (1.0, 0.72, 0.42), 11)
 # machines that cool: boxes with a fan on top
 for k_ in range(3):
     ux, uy = -turned_[0] * ex * 0.5 + (k_ - 1) * 1.5 * M, turned_[1] * ey * 0.55
@@ -438,7 +438,7 @@ if red_at:
     for f in [[(-1, -1), (1, -1), (1, 1), (-1, 1)]]:
         for ax_ in range(3):
             for s_ in (-1, 1):
-                o_ = np.insert(np.array(f, float), ax_, s_, axis=1) * e_; glow(r_[:, None] + o_[None], "lamps", (1.0, 0.06, 0.03), 30)
+                o_ = np.insert(np.array(f, float), ax_, s_, axis=1) * e_; glow(r_[:, None] + o_[None], "lamps", (1.0, 0.06, 0.03), 8)
 say(len(spires), "masts")
 
 # ---- who owns the corners: two windows meet there, but only one room has space. Lit beats dark, then a coin for every corner and floor ----
@@ -883,7 +883,7 @@ flat_ = (A["HZ"][q] < 0.16) & (A["HX"][q] > 0.5)
 small = size[q] < 0.35
 power = np.where(kind[q] == HULL, 0.6, A["POWER"][q])
 colour = np.where((kind[q] == HULL)[:, None], (0.12, 0.6, 1.0), HUE[q]) * 0.8 + 0.2
-for w, group, sz, gain in [(flat_ & ~small, "neon", (1, 1, 0.28), 2.6), (~flat_ & ~small, "neon", (0.5, 0.5, 1), 2.2), (small, "lamps", (1, 1, 1), 5.0)]:
+for w, group, sz, gain in [(flat_ & ~small, "neon", (1, 1, 0.28), 2.6), (~flat_ & ~small, "neon", (0.5, 0.5, 1), 2.2), (small, "lamps", (1, 1, 1), 1.8)]:
     keep = bags; bags = {}
     for c in np.unique(np.round(np.column_stack([colour[w] * 5, np.log2(power[w] * gain) * 2])), axis=0):
         v = w & (np.round(np.column_stack([colour * 5, np.log2(np.maximum(power, 1e-6) * gain) * 2])) == c).all(1)
@@ -917,7 +917,11 @@ mid = np.stack([A["X"][e] + np.cos(a) * rad * A["HX"][e], A["Y"][e] + np.sin(a) 
 v1 = dice.standard_normal((m, 3)); v1 /= np.linalg.norm(v1, axis=1)[:, None]
 v2 = np.cross(v1, dice.standard_normal((m, 3))); v2 /= np.linalg.norm(v2, axis=1)[:, None]
 g = (0.16 + 0.12 * dice.random(m))[:, None] * M
-add("leaf", np.stack([mid - v1 * g, mid + v2 * g * 0.6, mid + v1 * g, mid - v2 * g * 0.6], 1), np.array([(0.035, 0.085, 0.022)]) * (0.7 + 0.7 * dice.random(len(q))[t])[:, None], dice.random(m))
+LARGE = detail(np.stack([A["X"][q], A["Y"][q], A["Z"][q]], -1), 4.0); shade_q = np.array([(0.035, 0.085, 0.022)]) * (0.7 + 0.7 * dice.random(len(q)))[:, None]; far_leaf = LARGE[t] <= 18
+add("leaf", np.stack([mid - v1 * g, mid + v2 * g * 0.6, mid + v1 * g, mid - v2 * g * 0.6], 1)[far_leaf], shade_q[t][far_leaf], dice.random(m)[far_leaf])
+for i_ in np.flatnonzero(LARGE > 18):  # close to the eye: many small leaves instead of few large ones
+    leaf_ = np.random.default_rng([8117, 77, int(q[i_])]); m_ = int(min(9000, many[i_] * (40 if LARGE[i_] > 40 else 14))); h_ = leaf_.random(m_); a_ = leaf_.random(m_) * TAU; e_ = q[i_]; lump_ = 1 + 0.16 * np.sin(a_ * 5 + h_ * 9 + i_) + 0.10 * np.sin(a_ * 11 - h_ * 17); rad_ = (0.15 + 0.85 * leaf_.random(m_)) ** 0.45 * (1 - np.clip(A["TAPER"][e_], -1, 1) * h_) * lump_
+    folded(np.stack([A["X"][e_] + np.cos(a_) * rad_ * A["HX"][e_], A["Y"][e_] + np.sin(a_) * rad_ * A["HY"][e_], A["Z"][e_] - A["HZ"][e_] + 2 * A["HZ"][e_] * h_], -1), np.stack([np.cos(a_), np.sin(a_), 0.1 - 0.7 * leaf_.random(m_)], -1) + leaf_.standard_normal((m_, 3)) * 0.45, (0.034 + 0.024 * leaf_.random(m_)) * (1.0 if LARGE[i_] > 40 else 1.7), shade_q[i_] * (0.6 + 0.8 * leaf_.random(m_))[:, None], leaf_)
 # ---- the stream, where one year ends and the other begins: water that runs over the terraces and falls over the edge, with lamps behind it ----
 GATE = -math.pi / 2 - 3 * TAU / 54 / 7
 along_, across2 = np.array([math.cos(GATE), math.sin(GATE), 0.0]), np.array([-math.sin(GATE), math.cos(GATE), 0.0])
@@ -966,9 +970,9 @@ for k_, (ra, rb) in enumerate(zip(edges_[:-1], edges_[1:])):
     far_out = 1.0 if last_ else 0.42  # in the city it slides down close to the wall, at the rim it falls free
     veils(rb + 0.06, z_ + WET, deep, 1.06, 1.5 if last_ else 0.06, 9 if last_ else 6, 60 + k_, far_out); falls(rb + 0.08, z_ + WET, deep, 46000 if last_ else 7000, 1.05, 0.05, 1.7 if last_ else 0.12, 60 + k_, far_out)
     # a slot of light in the wall behind it, right under the lip: further down the water is too far from the wall to hide it
-    z2 = z_ - 0.42; p_ = flow(np.full(4, rb + 0.032), 0.93 * np.array([-1, 1, 1, -1]), z2 + np.array([-0.022, -0.022, 0.022, 0.022])); glow(p_[None], "lamps", (0.55, 0.90, 1.0), 110 if last_ else 40)
+    z2 = z_ - 0.42; p_ = flow(np.full(4, rb + 0.032), 0.93 * np.array([-1, 1, 1, -1]), z2 + np.array([-0.022, -0.022, 0.022, 0.022])); glow(p_[None], "lamps", (0.55, 0.90, 1.0), 36 if last_ else 13)
     if not last_:  # and one under the water where it lands
-        p_ = flow(np.array([rb + 0.09, rb + 0.14, rb + 0.14, rb + 0.09]), 0.95 * np.array([-1, -1, 1, 1]), np.full(4, low_ + WET + 0.10)); glow(p_[None], "lamps", (0.55, 0.90, 1.0), 26)
+        p_ = flow(np.array([rb + 0.09, rb + 0.14, rb + 0.14, rb + 0.09]), 0.95 * np.array([-1, -1, 1, 1]), np.full(4, low_ + WET + 0.10)); glow(p_[None], "lamps", (0.55, 0.90, 1.0), 9)
     if not last_:  # foam where it lands
         own_ = np.random.default_rng(130 + k_); m_ = 9000; d_ = own_.random(m_); a_ = flow(rb + 0.36 + 0.13 * np.clip(own_.standard_normal(m_), -2, 2), (own_.random(m_) * 2 - 1) * 1.07, low_ + WET + 0.02 + 0.30 * own_.random(m_) ** 2.5); rods("drops", a_, a_ + own_.standard_normal((m_, 3)) * 0.06 + up * 0.03, 0.0025 + 0.008 * d_, 0.002, rgb=(0.86, 0.90, 0.92), n=5)
 say("the stream")
@@ -1133,12 +1137,13 @@ def paving(node, math_, mat):
     inside, rnd = seams(node, math_, u_, math_("DIVIDE", r_, 0.75), 1.25, 0.75, 0.006)
     wide1 = node("TexNoise", in_Vector=where, in_Scale=0.11, in_Detail=7.0, in_Roughness=0.6).outputs["Fac"]; fine1 = node("TexNoise", in_Vector=where, in_Scale=38.0, in_Detail=5.0, in_Roughness=0.7).outputs["Fac"]
     spots = node("TexVoronoi", in_Vector=where, in_Scale=1.5); gum = smooth_step(node, spots.outputs["Distance"], 0.018, 0.034, 0.55, 1.0)
-    k_ = math_("MULTIPLY", math_("MULTIPLY", math_("ADD", 0.74, math_("MULTIPLY", rnd, 0.50)), math_("ADD", 0.45, math_("MULTIPLY", wide1, 1.1))), math_("MULTIPLY", math_("ADD", 0.72, math_("MULTIPLY", fine1, 0.56)), math_("MULTIPLY", gum, math_("ADD", 0.35, math_("MULTIPLY", inside, 0.65)))))
+    speck = node("SeparateColor", in_Color=node("TexVoronoi", in_Vector=where, in_Scale=130.0).outputs["Color"]).outputs[0]; blot = smooth_step(node, node("TexNoise", in_Vector=where, in_Scale=1.7, in_Detail=8.0, in_Roughness=0.68, in_Distortion=0.4).outputs["Fac"], 0.36, 0.64, 0.66, 1.16); edge_ = seams(node, math_, u_, math_("DIVIDE", r_, 0.75), 1.25, 0.75, 0.055)[0]
+    k_ = math_("MULTIPLY", math_("MULTIPLY", math_("ADD", 0.66, math_("MULTIPLY", rnd, 0.62)), math_("ADD", 0.45, math_("MULTIPLY", wide1, 1.1))), math_("MULTIPLY", math_("MULTIPLY", math_("MULTIPLY", blot, math_("ADD", 0.80, math_("MULTIPLY", edge_, 0.20))), math_("ADD", 0.62, math_("ADD", math_("MULTIPLY", fine1, 0.36), math_("MULTIPLY", speck, 0.42)))), math_("MULTIPLY", gum, math_("ADD", 0.35, math_("MULTIPLY", inside, 0.65)))))
     col = node("VectorMath", operation="SCALE", in_0=attr(node, "rgb"), in_Scale=k_).outputs[0]
     step_ = math_("MAXIMUM", math_("CEIL", math_("DIVIDE", math_("SUBTRACT", 86.0 / M, r_), 8.0 / M)), 0.0); mean_ = math_("SUBTRACT", 97.0 / M, math_("MULTIPLY", step_, 8.6 / M)); rays_ = math_("ROUND", math_("DIVIDE", math_("MULTIPLY", mean_, TAU), 6.4))
     beam_ = math_("LESS_THAN", math_("ABSOLUTE", math_("SUBTRACT", math_("FRACT", math_("MULTIPLY", turn_, rays_)), 0.5)), 0.045); rim_ = math_("FRACT", math_("DIVIDE", math_("SUBTRACT", 86.0 / M, r_), 8.0 / M)); rim_ = math_("MAXIMUM", math_("GREATER_THAN", r_, 99.55 / M), math_("MAXIMUM", math_("MULTIPLY", math_("LESS_THAN", r_, 94.72 / M), math_("GREATER_THAN", r_, 94.2 / M)), math_("MULTIPLY", math_("LESS_THAN", r_, 86.0 / M), math_("LESS_THAN", rim_, 0.055))))
     col = node("VectorMath", operation="MULTIPLY", in_0=col, in_1=node("MixRGB", in_0=math_("MAXIMUM", beam_, rim_), in_1=(1, 1, 1, 1), in_2=(0.36, 0.37, 0.40, 1)).outputs[0]).outputs[0]
-    damp = smooth_step(node, wide1, 0.50, 0.70); r2 = math_("SUBTRACT", math_("ADD", 0.50, math_("MULTIPLY", rnd, 0.12)), math_("MULTIPLY", damp, 0.30))
+    damp = smooth_step(node, wide1, 0.50, 0.70); r2 = math_("SUBTRACT", math_("ADD", math_("ADD", 0.34, math_("MULTIPLY", blot, 0.20)), math_("MULTIPLY", rnd, 0.12)), math_("MULTIPLY", damp, 0.30))
     b__ = node("Bump", in_Strength=0.5, in_Distance=0.004 * M, in_Height=math_("ADD", inside, math_("MULTIPLY", fine1, 0.25))).outputs[0]
     return node("BsdfPrincipled", in_Base_Color=col, in_Roughness=r2, in_Specular_IOR_Level=0.45, in_Normal=b__).outputs[0]
 def ringwall(node, math_, mat):

@@ -27,7 +27,7 @@ if (!isMainThread) {
   const n = wide * high, scaled = (c) => { const q = wide / c.wide; return { ...c, wide, high, k: c.k * q, cx: c.cx * q, cy: c.cy * q }; }, camera = cameraFrom(scaled(plan.cameras[shot])), home = cameraOf(wide, high), plain = ({ see, ...c }) => c;
   const load = (name, Kind) => { const b = readFileSync(`${folder}/${name}.raw`); return new Kind(b.buffer, b.byteOffset, b.byteLength / Kind.BYTES_PER_ELEMENT); }, shared = (k) => new Float32Array(new SharedArrayBuffer(n * k * 4));
   const alpha = load("alpha", Float16Array), place = load("position", Float32Array), rgb = new Float32Array(n * 3), far = shared(1), behind = shared(3), before = shared(4), noise = new Float32Array(new SharedArrayBuffer(64 ** 3 * 8)); noise.set(bake());
-  for (const g of groups) { const a = load(g, Float16Array), w = look[g === "sky" ? "sky_light" : g]; if (w) for (let i = 0; i < n * 3; i++) rgb[i] += a[i] * w; }
+  for (const g of groups) { const a = load(g, Float16Array), w = look[g === "sky" ? "sky_light" : g], tint = look.tint?.[g] ?? [1, 1, 1]; if (w) for (let i = 0; i < n * 3; i++) rgb[i] += a[i] * w * tint[i % 3]; }
   const [ox, oy, oz] = camera.eye;
   for (let p = 0; p < n; p++) far[p] = alpha[p] > 0.02 ? hypot(place[p * 3] - ox, place[p * 3 + 1] - oy, place[p * 3 + 2] - oz) : 1e9;
   const dusk = existsSync(`${folder}/behind.raw`) && !look.old; // the sky of heaven.c, if it is there
@@ -46,7 +46,7 @@ if (!isMainThread) {
     if (look.beam && near > 0 && near < far[p] && up > CORE) { const d2 = (ox + dx * near) ** 2 + (oy + dy * near) ** 2, b = look.beam * exp(-(up - CORE) / 110) * (2.4 * exp(-d2 / 0.35) + 0.42 * exp(-d2 / 7) + 0.035 * exp(-d2 / 240)); rgb[p * 3] += b * 0.4; rgb[p * 3 + 1] += b * 0.84; rgb[p * 3 + 2] += b; }
   }
   const user = JSON.parse(readFileSync(new URL("../data/wesleysmyth.json", import.meta.url), "utf8")).data.user, days = user.contributionsCollection.contributionCalendar.weeks.flatMap((w) => w.contributionDays).map((d) => ({ date: d.date, count: d.contributionCount })).slice(-365);
-  if (look.traffic || look.words) { const { overlay } = await import("./overlay.mjs"), only = new Float32Array(n * 3); overlay(only, far, sceneOf({ login: user.login, days }, { details: false }), camera, { words: false, cars: true, lanes: look.lanes ?? 0, motes: look.motes, stream: look.stream ?? true }); for (let i = 0; i < n * 3; i++) rgb[i] += only[i] * 0.8; }
+  if (look.traffic || look.words) { const { overlay } = await import("./overlay.mjs"), only = new Float32Array(n * 3); overlay(only, far, sceneOf({ login: user.login, days }, { details: false }), camera, { words: false, cars: true, lanes: look.lanes ?? 0, still: look.still ?? true, motes: look.motes, stream: look.stream ?? true }); for (let i = 0; i < n * 3; i++) rgb[i] += only[i] * 0.8; }
   // ---- the lens: a little of all light goes astray, near and far, and none is added ----
   let levels = [{ d: rgb, w: wide, h: high }];
   for (let l = 0; l < 8 && min(levels[l].w, levels[l].h) > 12; l++) {

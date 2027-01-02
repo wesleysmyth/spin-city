@@ -35,7 +35,16 @@ def streets_with_people():
     far_ = np.stack([np.cos(a_), np.sin(a_), 0 * a_], -1); along = np.stack([-np.sin(a_), np.cos(a_), 0 * a_], -1)
     edge = np.min([np.abs(r_ - q_) for q_ in [86.0 - 8 * k_ for k_ in range(7)] + [30.0, 100.0]], 0) < 0.42; lean = edge & ~wet_ & (crowd.random(len(b_)) < 0.6); walk = ~lean & ((crowd.random(len(b_)) < 0.6) | wet_); way_ = np.where(crowd.random(len(b_)) < 0.5, -1.0, 1.0)[:, None]; t_ = crowd.random(len(b_)) * TAU
     some_way = far_ * np.cos(t_)[:, None] + along * np.sin(t_)[:, None]
-    someone(["stand_looking_out", "stand_arms_crossed", "stand_cup"], p_[lean], far_[lean]); someone(["walking"], p_[walk], (along * way_)[walk]); rest = ~lean & ~walk; someone(["stand_phone_ear", "stand_arms_crossed", "stand_cup", "stand_looking_out"], p_[rest], some_way[rest])
+    walkers = [x for x in ("walking", "walk_man", "walk_woman", "walk_office", "walk_old") if x in NAMED]; talkers = [x for x in ("stand_talking", "stand_talking_2", "stand_arms_crossed", "stand_cup", "stand_behind") if x in NAMED]
+    someone([x for x in ("stand_looking_out", "stand_arms_crossed", "stand_cup", "stand_behind") if x in NAMED], p_[lean], far_[lean]); someone(walkers, p_[walk], (along * way_)[walk]); rest = ~lean & ~walk; someone(["stand_phone_ear", "stand_cup", "stand_looking_out", *talkers], p_[rest], some_way[rest])
+    # few people are out alone: some who walk have somebody next to them, some who stand talk to somebody
+    beside, facing = walk & ~wet_ & (crowd.random(len(b_)) < 0.34), rest & (crowd.random(len(b_)) < 0.5)
+    someone(walkers, (p_ + far_ * np.where(r_ > 95, -1, 1)[:, None] * 0.66 * M + along * (crowd.random(len(b_)) - 0.5)[:, None] * 0.3 * M)[beside], (along * way_)[beside]); someone(talkers, (p_ + some_way * 0.95 * M)[facing], -some_way[facing])
+    # and some sit: on the benches they look out over the clouds, under the umbrellas they look at each other
+    for side in (-0.45, 0.42):
+        a2 = BENCHES[crowd.random(len(BENCHES)) < 0.34]; someone(["sofa_relaxed", "sofa_phone"], place_of(a2, 99.3, 0.0, np.full(len(a2), side), -0.06, 0.055), np.stack([np.cos(a2), np.sin(a2), 0 * a2], -1))
+    for where_, to_ in STOOLS:
+        t2 = crowd.random(len(where_)) < 0.5; d_ = to_ * np.array([1, 1, 0]); someone(["desk_chin", "desk_leaning_back", "desk_writing", "sofa_phone"], (where_ + up * 0.005 * M)[t2], (d_ / np.linalg.norm(d_, axis=1)[:, None])[t2])
 def person_(node, math_, mat):
     """skin, hair, cloth, shoes: which one it is stands in `tone`; the cloth takes the colour of its wearer"""
     what_ = attr(node, "tone", "Fac"); is_ = lambda k_: math_("COMPARE", what_, float(k_), 0.25); own_colour = node("ObjectInfo").outputs["Color"]; where = node("TexCoord").outputs["Object"]

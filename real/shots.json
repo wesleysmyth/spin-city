@@ -1,1 +1,1 @@
-[{"shot":"walk","wide":1920,"samples":192},{"shot":"street","wide":1920,"samples":192},{"shot":"heli","wide":1920,"samples":128},{"shot":"tower","wide":1920,"samples":128},{"shot":"city","wide":1920,"samples":128},{"shot":"fall","wide":3840,"samples":128,"parts":4}]
+[{"shot":"walk","wide":1920,"samples":192},{"shot":"cafe","wide":1920,"samples":192},{"shot":"near","wide":1920,"samples":192},{"shot":"fall","wide":1280,"samples":96}]

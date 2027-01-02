@@ -6,7 +6,7 @@ const { grouped, hueOf, dice, LANES, laneAt, flow, TAU, OUT, EDGE, CORE, RISE } 
 const { min, max, floor, ceil, hypot, exp, cos, sin, PI, round, abs } = Math;
 
 // now: seconds, for a film. air: false in a room. lift: the words come nearer with the city: { at, scale, strong }
-export function overlay(colour, depth, scene, camera, { words = true, cars = true, now = 0, air = true, motes = 1, stream = true, lanes = 1, lift } = {}) {
+export function overlay(colour, depth, scene, camera, { words = true, cars = true, now = 0, air = true, motes = 1, stream = true, lanes = 1, still = false, lift } = {}) {
   const { wide, high } = camera,
     unit = high / 1080,
     roll = dice(scene.login + " air");
@@ -67,6 +67,20 @@ export function overlay(colour, depth, scene, camera, { words = true, cars = tru
         for (let i = 0; cars && i < lane.many; i++) {
           const a = roll() * TAU + (way * now * 11) / lane.r,
             long = ((2 + roll() * 5) / lane.r) * way;
+          if (still) {
+            // a short exposure: no streaks, only the lamps that an aircraft shows, and the red one blinks
+            const lamp = (p, hue, strong) => {
+              const [x, y, far, seen] = camera.see(p);
+              if (seen < 1) return;
+              for (let q = -1; q <= 1; q++) for (let w = -1; w <= 1; w++) dot(x + w * unit * 0.6, y + q * unit * 0.6, ...hue.map((c) => c * strong * exp(-(w * w + q * q))), far - 0.6);
+            };
+            const size = (0.3 + roll() * 0.35) / lane.r, blink = roll() < 0.4;
+            lamp(at(a), [1, 0.96, 0.9], 0.9 + roll() * 1.4);
+            lamp(at(a + size), [1, 0.1, 0.05], 0.5);
+            lamp(at(a - size), [0.1, 1, 0.45], 0.35);
+            if (blink) lamp(at(a, 0.12), [1, 0.08, 0.04], 2.2);
+            continue;
+          }
           for (let k = 0; k < 4; k++)
             streak(
               at(a - long * (1 - k / 4)),
