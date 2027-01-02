@@ -202,21 +202,57 @@ for s in np.unique(A["SIDES"][flat_top]):
         add("clad", np.stack([lo[:, nx], lo, hi, hi[:, nx]], 2).reshape(-1, 4, 3), np.repeat(skin(q), n, 0))
 say("towers")
 
+# ---- who owns the corners: two windows meet there, but only one room has space. Lit beats dark, then a coin for every corner and floor ----
+S_, CUT_ = A["SIDES"][b], A["CUT"][b]
+boxy = (S_ == 4) | ((S_ == 8) & (CUT_ > 1.15) & (face % 2 == 0))
+g4 = np.where(S_ == 8, face // 2, face)
+middle_v = (V(cj) + V(cj + 1)) / 2
+shrink = 1 - A["TAPER"][b] * (middle_v + 1) / 2
+part_of = np.where(S_ == 8, CUT_ * math.sqrt(2) - 1, 1.0)  # how much of a side is flat
+half_in, half_to = np.where(g4 % 2 == 0, A["HX"][b], A["HY"][b]) * shrink, np.where(g4 % 2 == 0, A["HY"][b], A["HX"][b]) * shrink
+def beside(turn_):
+    f2 = np.where(S_ == 8, ((g4 + turn_) % 4) * 2, (g4 + turn_) % 4)
+    at_ = A["FACES"][b] + np.where(boxy, f2, 0)
+    m = np.where(boxy, A["COLS"][at_], 0)
+    first_ = A["FIRST"][at_] + cj * m + np.where(turn_ > 0, 0, m - 1)
+    return m, np.where(m > 0, first_, 0)
+coin = dice.random((N, 4))
+rank = lambda i_, w_: w_ * 2 + 10 * (i_ == plan["goal"]["id"])
+mine = rank(ident, lit)
+loses = np.zeros(K, bool)
+deepest = np.full(K, 9.0)
+for turn_, touch, corner in [(1, ci == cn - 1, g4 % 4), (-1, ci == 0, (g4 - 1) % 4)]:
+    m, other_ = beside(turn_)
+    theirs = rank(other_, A["windows"][other_] > 0)
+    heads = (coin[b, corner] * 97 + cj * 0.618) % 1 < 0.5
+    wins = (mine > theirs) | ((mine == theirs) & (heads == (turn_ > 0)))
+    loses |= boxy & touch & (m > 0) & ~wins
+    wide_ = 2 * half_in * part_of * 0.96 / np.maximum(1, m)  # of a window around the corner
+    room_for = (half_in * (1 - part_of * 0.96) + 1.1 * wide_) / M - 0.35
+    deepest = np.where(boxy & (m > 0), np.minimum(deepest, np.maximum(room_for, 0.5)), deepest)
+inner = np.where(boxy, half_in, np.where(S_ == 0, A["HX"][b], np.where(face % 2 == 1, CUT_, 1.0) * np.minimum(A["HX"][b], A["HY"][b])) * shrink) / M  # from the glass to the middle of the tower
+deepest = np.minimum(deepest, np.where(boxy, 0.85, 0.6) * inner)
+gap_side = (half_to - half_to * part_of * 0.96) / M + 0.1 * WIDE / M - 0.36
+say("corners:", int((loses & lit).sum()), "lit windows behind curtains")
+
 # ---- rooms. Measured in metres from the lower left corner of the glass: across, up, inwards ----
-L = np.flatnonzero(lit)
+L = np.flatnonzero(lit & ~loses)
 n = len(L)
 right = (PB - PA)[L] / WIDE[L][:, None]
 inward = np.cross(up, right)  # level, even where the wall leans
 inward *= np.sign(-(inward * norm[L]).sum(1))[:, None]
 origin = Q([(G0, H0, DEEP + 0.02 * M)], L)[:, 0]
 rw, rh = WIDE[L] * (G1 - G0) / M, HIGH[L] * (H1 - H0) / M  # of the glass
-side, rd = 0.25, np.minimum(4.2, 1.35 * rh)
+side, rd = np.clip(np.where(boxy[L] & ((ci[L] == 0) | (ci[L] == cn[L] - 1)), gap_side[L], 0.25), 0.02, 0.25), np.minimum(np.minimum(4.2, 1.35 * rh), deepest[L])
+wedge = ~boxy[L]  # rooms in round towers become narrower towards the middle
+axis = np.where(S_[L] == 0, rw / 2, rw / 2 + ((ci[L] + 0.5) / cn[L] - 0.5) * cn[L] * WIDE[L] / M)
 low, ceil_ = -0.12, rh + 0.1
 def R(points, w=slice(None)):
     got = []
     for x, y, z in points:
-        x, y, z = (np.broadcast_to(np.asarray(v, float), n)[w][:, None] * M for v in (x, y, z))
-        got.append(origin[w] + right[w] * x + up * y + inward[w] * z)
+        x, y, z = (np.broadcast_to(np.asarray(v, float), n)[w] for v in (x, y, z))
+        x = np.where(wedge[w], x + (axis[w] - x) * np.clip(z / inner[L][w], 0, 0.95), x)
+        got.append(origin[w] + right[w] * (x * M)[:, None] + up * (y * M)[:, None] + inward[w] * (z * M)[:, None])
     return np.stack(got, 1)
 def box(mat, x, y, z, hx, hy, hz, w=slice(None), rgb=None, turn=0.0, under=False, tone=None):
     """a box in the room: middle and half sizes, turned around the upright"""
@@ -259,8 +295,8 @@ box("dark", sx, low + 0.72, rd - 0.5, 0.012, 0.72, 0.012, what == 2)
 lamp(what == 3, lx, ceil_ - 0.03, lz, 0.14, 0.015, 0.14, 0.5); lamp(what == 3, sx, low + 1.0, rd - 0.6, 0.09, 0.11, 0.09, 0.5)
 box("wood", sx, low + 0.42, rd - 0.6, 0.25, 0.42, 0.22, what == 3, (0.30, 0.18, 0.09))
 # a desk with a screen, a chair
-desk = dice.random(n) < 0.8
-dx, dz = x0 + 0.95 + dice.random(n) * np.maximum(0.05, x1 - x0 - 1.9), 0.9 + dice.random(n) * (rd - 2.0)
+desk = (dice.random(n) < 0.8) & (rd > 1.7)
+dx, dz = x0 + 0.95 + dice.random(n) * np.maximum(0.05, x1 - x0 - 1.9), np.minimum(0.9, rd * 0.45) + dice.random(n) * np.maximum(0, rd - 2.0)
 turn = np.array([0, math.pi, math.pi / 2, -math.pi / 2])[dice.choice(4, n, p=[0.3, 0.2, 0.25, 0.25])] + (dice.random(n) - 0.5) * 0.06
 ca, sa = np.cos(turn), np.sin(turn)
 at = lambda u, t: (dx + ca * u - sa * t, dz + sa * u + ca * t)
@@ -299,7 +335,7 @@ box("dark", ax, low + 1.62, rd - 0.015, aw + 0.02, ah + 0.02, 0.014, art)
 add("paint", R([(ax - aw, low + 1.62 - ah, rd - 0.031), (ax + aw, low + 1.62 - ah, rd - 0.031), (ax + aw, low + 1.62 + ah, rd - 0.031), (ax - aw, low + 1.62 + ah, rd - 0.031)], art), (0.15 + 0.6 * dice.random((n, 3)) ** 1.5)[art])
 # plants: a pot and leaves that hang
 green = np.flatnonzero(dice.random(n) < 0.22)
-gx, gz = np.where(dice.random(n) < 0.5, x0 + 0.35, x1 - 0.35), 0.5 + dice.random(n) * (rd - 1.1)
+gx, gz = np.where(dice.random(n) < 0.5, x0 + 0.35, x1 - 0.35), np.minimum(0.5, rd * 0.4) + dice.random(n) * np.maximum(0, rd - 1.1)
 box("paint", gx, low + 0.17, gz, 0.15, 0.17, 0.15, green, (0.5, 0.42, 0.36))
 for k in range(46):
     t, e, l = dice.random(n) * TAU, 0.3 + 0.7 * dice.random(n), 0.16 + 0.18 * dice.random(n)
@@ -323,12 +359,28 @@ tint = np.array([(0.62, 0.58, 0.50), (0.60, 0.60, 0.60), (0.45, 0.30, 0.24), (0.
 full, part = (r >= 0.3) & (r < 0.4), (r >= 0.4) & (r < 0.62)
 drape((np.full(n, -0.1), rw + 0.1), 0.14, full, tint[full])
 drape((np.full(n, -0.15), rw * (0.10 + 0.16 * dice.random(n))), 0.14, part, tint[part]); drape((rw * (0.9 - 0.16 * dice.random(n)), rw + 0.15), 0.14, part, tint[part])
+# the corner windows without a room of their own: a drawn curtain with the lamp behind it
+C = np.flatnonzero(lit & loses)
+if len(C):
+    nc, day_c = len(C), np.maximum(day[b[C]], 0)
+    warm_c = np.where(dice.random(nc) < 0.68, warm_house[day_c], dice.choice(6, nc, p=[0.36, 0.26, 0.16, 0.10, 0.07, 0.05]))
+    glow_c = np.clip(0.9 * np.exp(0.5 * dice.standard_normal(nc)), 0.3, 2.5)[:, None] * KELVIN[warm_c] * np.array([(0.95, 0.90, 0.80), (0.95, 0.95, 0.95), (0.95, 0.72, 0.58), (0.72, 0.85, 0.95)])[dice.choice(4, nc, p=[0.4, 0.3, 0.15, 0.15])]
+    near_lamp = 0.25 + 0.5 * dice.random(nc)
+    k = 18
+    for i in range(k):
+        f = lambda i: DEEP + (0.055 + 0.018 * math.sin(i * 2.1) + 0.01 * math.sin(i * 0.9)) * M
+        xa, xb = G0 + (G1 - G0) * i / k, G0 + (G1 - G0) * (i + 1) / k
+        fold = 0.82 + 0.18 * math.sin(i * 2.1 + 0.8)
+        add("glowcloth", Q([(xa, H0, f(i)), (xb, H0, f(i + 1)), (xb, H1, f(i + 1)), (xa, H1, f(i))], C), glow_c * fold, near_lamp, np.stack([np.stack([np.full(nc, (i + e) / k), np.full(nc, v_)], -1) for e, v_ in [(0, 0), (1, 0), (1, 1), (0, 1)]], 1))
 # what is not lit: a dark room, sometimes with a blind
-D = np.flatnonzero(~lit)
-add("dusk", flat(G0 - 0.02, H0 - 0.02, G1 + 0.02, H1 + 0.02, DEEP + 1.4 * M, D), (0.16, 0.15, 0.14))
-for pts in ([(G0, H0, DEEP), (G1, H0, DEEP), (G1, H0, DEEP + 1.4 * M), (G0, H0, DEEP + 1.4 * M)], [(G0, H0, DEEP), (G0, H0, DEEP + 1.4 * M), (G0, H1, DEEP + 1.4 * M), (G0, H1, DEEP)], [(G1, H0, DEEP + 1.4 * M), (G1, H0, DEEP), (G1, H1, DEEP), (G1, H1, DEEP + 1.4 * M)]):
+D = np.flatnonzero(~lit & loses)
+add("dusk", flat(G0, H0, G1, H1, DEEP + 0.06 * M, D), (0.05, 0.05, 0.052))
+D = np.flatnonzero(~lit & ~loses)
+back_ = np.minimum(1.4, deepest - 0.25) * M
+add("dusk", flat(G0, H0, G1, H1, DEEP + back_, D), (0.16, 0.15, 0.14))
+for pts in ([(G0, H0, DEEP), (G1, H0, DEEP), (G1, H0, DEEP + back_), (G0, H0, DEEP + back_)], [(G0, H0, DEEP), (G0, H0, DEEP + back_), (G0, H1, DEEP + back_), (G0, H1, DEEP)], [(G1, H0, DEEP + back_), (G1, H0, DEEP), (G1, H1, DEEP), (G1, H1, DEEP + back_)]):
     add("dusk", Q(pts, D), (0.16, 0.15, 0.14))
-q = ~lit & (dice.random(K) < 0.45)
+q = ~lit & ~loses & (dice.random(K) < 0.45)
 add("blind", flat(G0, H1 - (H1 - H0) * (0.15 + 0.85 * dice.random(K)), G1, H1, DEEP + 0.07 * M, q), (0.45, 0.44, 0.42))
 say("rooms")
 
@@ -462,6 +514,13 @@ def blind(node, math_, mat):
     z = node("SeparateXYZ", in_Vector=node("NewGeometry").outputs["Position"]).outputs[2]
     gap = math_("GREATER_THAN", math_("FRACT", math_("DIVIDE", z, 0.05 * M)), 0.86)
     return node("MixShader", in_0=gap, in_1=cloth(0.3)(node, math_, mat), in_2=node("BsdfTransparent").outputs[0]).outputs[0]
+def glowcloth(node, math_, mat):
+    uv_ = node("SeparateXYZ", in_Vector=node("UVMap").outputs[0])
+    dx_, dy_ = math_("SUBTRACT", uv_.outputs[0], attr(node, "tone", "Fac")), math_("SUBTRACT", uv_.outputs[1], 0.72)
+    far_ = math_("ADD", math_("MULTIPLY", dx_, math_("MULTIPLY", dx_, 2.0)), math_("MULTIPLY", dy_, math_("MULTIPLY", dy_, 1.6)))
+    mat.cycles.emission_sampling = "NONE"
+    shine = node("Emission", in_Color=attr(node, "rgb"), in_Strength=math_("ADD", 0.45, math_("DIVIDE", 0.9, math_("ADD", 1.0, math_("MULTIPLY", far_, 9.0))))).outputs[0]
+    return node("AddShader", in_0=shine, in_1=node("BsdfDiffuse", in_Color=(0.4, 0.38, 0.35, 1)).outputs[0]).outputs[0]
 def books(node, math_, mat):
     xyz = node("SeparateXYZ", in_Vector=node("UVMap").outputs[0])
     u, v_ = xyz.outputs[0], math_("MULTIPLY", xyz.outputs[1], 1 / 0.353)
@@ -489,7 +548,7 @@ made = {
     "clad": solid(0.45, grain=2.2, dirt=0.55, bump=0.06), "trim": solid(0.35, 0.6, grain=3.0, dirt=0.4), "steel": solid(0.4, 0.7, dirt=0.5), "hull": solid(0.55, grain=0.8, dirt=0.8, bump=0.1),
     "street": solid(0.55, grain=0.6, dirt=0.6, bump=0.05, wet=True), "paint": solid(0.85, grain=4.0, dirt=0.12), "floor": solid(0.4, grain=5.0, dirt=0.4), "wood": solid(0.4, grain=6.0, dirt=0.4), "dark": solid(0.4, grain=5.0, dirt=0.3),
     "cloth": solid(0.9, dirt=0.3, sheen=0.2), "grass": solid(0.9, grain=9.0, dirt=1.2, bump=0.5), "water": solid(0.04, dirt=0.1), "line": solid(0.7, grain=5.0, dirt=1.2), "dusk": solid(0.9, dirt=0.3),
-    "glass": glass, "leaf": leaf, "curtain": cloth(0.45), "blind": blind, "books": books,
+    "glass": glass, "glowcloth": glowcloth, "leaf": leaf, "curtain": cloth(0.45), "blind": blind, "books": books,
     "letters": picture("atlas", plan["atlas"]["all"], plan["atlas"]["high"], 3.0), "names": picture("names", plan["strips"]["names"]["wide"], plan["strips"]["names"]["high"], 3.5), "months": picture("months", plan["strips"]["months"]["wide"], plan["strips"]["months"]["high"], 2.5),
 }
 scene = bpy.context.scene
@@ -507,7 +566,7 @@ for name, bag in bags.items():
     rgb = np.ones((len(many), 4), np.float32); rgb[:, :3] = np.concatenate([x for _, x, _, _ in bag])
     mesh.attributes.new("rgb", "FLOAT_COLOR", "FACE").data.foreach_set("color", rgb.ravel())
     mesh.attributes.new("tone", "FLOAT", "FACE").data.foreach_set("value", np.concatenate([x for _, _, x, _ in bag]).astype(np.float32))
-    if name in ("books", "letters", "names", "months"): mesh.uv_layers.new(name="UVMap").data.foreach_set("uv", np.concatenate([x.reshape(-1, 2) for *_, x in bag]).ravel())
+    if name in ("books", "letters", "names", "months", "glowcloth"): mesh.uv_layers.new(name="UVMap").data.foreach_set("uv", np.concatenate([x.reshape(-1, 2) for *_, x in bag]).ravel())
     mesh.update(calc_edges=True)
     if isinstance(name, tuple):
         g, r_, g_, b_, s_ = name
@@ -515,7 +574,7 @@ for name, bag in bags.items():
     else: mat = material(name, made[name])
     mesh.materials.append(mat)
     o = bpy.data.objects.new(str(name), mesh); scene.collection.objects.link(o)
-    o.lightgroup = name[0] if isinstance(name, tuple) else "signs"
+    o.lightgroup = name[0] if isinstance(name, tuple) else "rooms" if name == "glowcloth" else "signs"
     faces += len(many)
 bags.clear()
 say(faces, "polygons,", len(bpy.data.objects), "objects")

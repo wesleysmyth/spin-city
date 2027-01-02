@@ -7,13 +7,26 @@ permissions:
 jobs:
   plan:
     runs-on: ubuntu-latest
-    timeout-minutes: 3
+    timeout-minutes: 10
     outputs:
       shots: ${{ steps.read.outputs.shots }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - id: blender
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: blender
+          key: blender-4.5.18-linux-x64
+      - name: Fetch Blender once
+        if: steps.blender.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          curl -sSfL --retry 4 --retry-all-errors --retry-delay 20 -o blender.tar.xz https://download.blender.org/release/Blender4.5/blender-4.5.18-linux-x64.tar.xz
+          echo "1109ac2261edee8d1074283ddefc6f150a7590e1d6c73ac00144ce64cc81ffad  blender.tar.xz" | sha256sum -c
+          mkdir blender && tar -xJf blender.tar.xz -C blender --strip-components=1
+          rm blender.tar.xz
       - id: read
         run: echo "shots=$(jq -c . real/shots.json)" >> "$GITHUB_OUTPUT"
   draw:
@@ -28,14 +41,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Fetch Blender
-        shell: bash
-        run: |
-          curl -sSfL --retry 3 -o blender.tar.xz https://download.blender.org/release/Blender4.5/blender-4.5.18-linux-x64.tar.xz
-          echo "1109ac2261edee8d1074283ddefc6f150a7590e1d6c73ac00144ce64cc81ffad  blender.tar.xz" | sha256sum -c
-          mkdir blender && tar -xJf blender.tar.xz -C blender --strip-components=1
-          rm blender.tar.xz
-          sudo apt-get install -y -qq libxi6 libxxf86vm1 libxfixes3 libxrender1 libgl1 libegl1 libsm6 libxkbcommon0 > /dev/null 2>&1 || true
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: blender
+          key: blender-4.5.18-linux-x64
+          fail-on-cache-miss: true
       - name: Draw
         env:
           SHOT: ${{ matrix.shot }}
