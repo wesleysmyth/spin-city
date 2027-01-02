@@ -5,6 +5,7 @@ html, body { height: 100%; overflow: hidden; background: #0b0820; color: var(--i
 #city:active { cursor: grabbing; }
 #city:focus-visible { box-shadow: inset 0 0 0 2px var(--ice); }
 .flat #city { display: none; }
+.lost #city { opacity: 0; } /* Chrome paints a canvas white while its card is away, and nobody can read the words on that */
 .flat { background: #0b0820 url(../docs/city.jpg) center / cover; }
 .said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 header, footer, #code { position: fixed; pointer-events: none; opacity: 0; transition: opacity 1.2s 0.6s; }

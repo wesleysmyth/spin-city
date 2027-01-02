@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title>Spin City: a year on GitHub as a city above the clouds</title>
 <meta name="description" content="Type a GitHub name and fly through that year: a city above the clouds in which every lit window is one contribution.">
 <meta name="theme-color" content="#0b0820">
@@ -33,7 +33,7 @@
     <p id="say" role="status" hidden></p>
     <form id="ask">
       <label for="name" class="said">GitHub name</label>
-      <input id="name" name="user" placeholder="any GitHub name" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="80" enterkeyhint="go">
+      <input id="name" name="user" placeholder="any GitHub name" inputmode="url" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="80" enterkeyhint="go">
       <button id="go" class="main">Build the city</button>
     </form>
     <nav id="years" aria-label="Years"></nav>
@@ -54,7 +54,7 @@
   <p>It is drawn again every night, in your own repository. No server, no token, nothing to install.</p>
   <form id="whose">
     <label for="mine" class="said">Your GitHub name</label>
-    <input id="mine" placeholder="your GitHub name" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="80" enterkeyhint="go">
+    <input id="mine" placeholder="your GitHub name" inputmode="url" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="80" enterkeyhint="go">
     <button class="main">Show the steps</button>
   </form>
   <p id="hint" role="status"></p>

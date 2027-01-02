@@ -684,7 +684,7 @@ function land() {
 async function pictureOf(wide, high, times, type, quality) {
   const { width, height } = canvas,
     sheet = Object.assign(document.createElement("canvas"), { width: wide, height: high }),
-    pen = sheet.getContext("2d"),
+    pen = sheet.getContext("2d", { willReadFrequently: true }), // drawn by the processor, which needs every dot back anyway. In an Android emulator the card forgot the city while it drew the letters
     scene = city.scene,
     tall = high > wide, // seen small, in a chat: the small print is larger there and has two lines
     unit = wide / (tall ? 1080 : 1920),
@@ -868,13 +868,14 @@ const flat = (text) => {
 canvas.addEventListener("webglcontextlost", (e) => {
   away = 0;
   if (++losses < 4) e.preventDefault();
+  document.body.classList.add("lost");
   say("The picture is gone. One moment …");
 }); // without preventDefault it never comes back: three times are enough
 canvas.addEventListener("webglcontextrestored", () => {
   next ??= city.year;
   falls ||= Boolean(fall) && losses < 3;
   dim = 0;
-  document.body.classList.remove("flat");
+  document.body.classList.remove("flat", "lost");
   say("");
   try {
     city = cityOn(canvas);
