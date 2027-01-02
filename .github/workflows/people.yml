@@ -1,0 +1,67 @@
+name: people
+on:
+  push:
+    branches: [try-people]
+permissions:
+  contents: read
+env:
+  MPFB_COMMIT: 3527e72fdb70c4f2669ba8456e906bcc01eea982
+jobs:
+  people:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: blender
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: blender
+          key: blender-4.5.18-linux-x64
+      - name: Fetch Blender once
+        if: steps.blender.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          curl -sSfL --retry 4 --retry-all-errors --retry-delay 20 -o blender.tar.xz https://download.blender.org/release/Blender4.5/blender-4.5.18-linux-x64.tar.xz
+          echo "1109ac2261edee8d1074283ddefc6f150a7590e1d6c73ac00144ce64cc81ffad  blender.tar.xz" | sha256sum -c
+          mkdir blender && tar -xJf blender.tar.xz -C blender --strip-components=1
+          rm blender.tar.xz
+      - id: packs
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: zips
+          key: mh-cc0-packs-1
+      - name: Fetch the CC0 asset packs
+        shell: bash
+        run: |
+          mkdir -p zips
+          for p in makehuman_system_assets shirts01 pants01 shoes01 suits01 hair01 glasses01; do
+            test -f zips/$p.zip || curl -sSfL --retry 4 --retry-all-errors --retry-delay 20 -o zips/$p.zip https://files.makehumancommunity.org/asset_packs/$p/${p}_cc0.zip
+          done
+          (cd zips && sha256sum -c ../people/packs.sha256)
+          mkdir assets && for z in zips/*.zip; do unzip -q -o "$z" -d assets; done
+      - name: Install MPFB2
+        shell: bash
+        run: |
+          git init -q mpfb2 && cd mpfb2
+          git fetch -q --depth 1 https://github.com/makehumancommunity/mpfb2.git "$MPFB_COMMIT"
+          git checkout -q FETCH_HEAD
+          cd src/mpfb && zip -q -r "$GITHUB_WORKSPACE/mpfb.zip" . && cd "$GITHUB_WORKSPACE"
+          blender/blender -b --python-exit-code 1 --command extension install-file -r user_default -e mpfb.zip
+      - name: Make the people
+        shell: bash
+        run: |
+          mkdir -p out/raw
+          blender/blender -b --python-exit-code 1 -P people/build.py -- assets out/raw > out/build.log 2>&1 || { tail -n 60 out/build.log; exit 1; }
+          grep -E " verts |TEXTURE" out/build.log || true
+          cp out/raw/SOURCES.md out/
+          blender/blender -b --factory-startup --python-exit-code 1 -P people/pose.py -- out/raw out/people.npz
+          blender/blender -b --factory-startup --python-exit-code 1 -P people/sheet.py -- out/people.npz out/sheet.jpg | tail -n 5
+          ls -la out out/raw
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: people
+          path: out
+          retention-days: 3
