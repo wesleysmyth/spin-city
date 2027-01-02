@@ -3,6 +3,7 @@
 import bpy, sys, json, time, math, os
 import numpy as np
 
+HERE = os.path.dirname(os.path.abspath(__file__))
 folder, shot, wide, spp, out = sys.argv[sys.argv.index("--") + 1 :]
 wide, spp, high = int(wide), int(spp), int(wide) * 9 // 16
 os.makedirs(out, exist_ok=True)
@@ -781,12 +782,19 @@ half = r < 0.3
 y = np.maximum(rh * (1 - 0.2 - 0.5 * dice.random(n)), 0.2)
 add("blind", R([(-0.02, y, 0.07), (rw + 0.02, y, 0.07), (rw + 0.02, rh + 0.03, 0.07), (-0.02, rh + 0.03, 0.07)], half), (0.62, 0.60, 0.55))
 def drape(a, z, w, rgb):
-    """cloth in folds from a[0] to a[1], as many strips as it takes"""
+    """cloth in folds from a[0] to a[1]: flat strips far away, and near the camera one soft sheet whose folds open towards the floor"""
     k = 40; wave = dice.random((3, n)) * TAU  # no two curtains fall the same way
-    for i in range(k):
+    w = np.broadcast_to(w, n); far_, i_ = w & ~fine_, np.flatnonzero(w & fine_); rgb = np.broadcast_to(rgb, (int(w.sum()), 3)); which = np.cumsum(w) - 1
+    for i in range(k) if far_.any() else []:
         f = lambda i: (a[0] + (a[1] - a[0]) * i / k, 0.045 * np.sin(i * 1.55 + 1.3 * np.sin(i * 0.31 + wave[0]) + wave[1]) + 0.02 * np.sin(i * 0.47 + wave[2]))
         (xa, za), (xb, zb) = f(i), f(i + 1)
-        add("curtain", R([(xa, low + 0.03, z + za), (xb, low + 0.03, z + zb), (xb, rh + 0.05, z + zb), (xa, rh + 0.05, z + za)], w), rgb)
+        add("curtain", R([(xa, low + 0.03, z + za), (xb, low + 0.03, z + zb), (xb, rh + 0.05, z + zb), (xa, rh + 0.05, z + za)], far_), rgb[which[far_]])
+    for group in np.array_split(i_, max(1, len(i_) // 64 + 1)) if len(i_) else []:
+        rows_, cols_ = 12, 200; t_, s_ = (v_.ravel()[None] for v_ in np.meshgrid(np.linspace(0, 1, rows_), np.linspace(0, 1, cols_), indexing="ij")); w0, w1, w2 = (wave[e][group][:, None] for e in range(3))
+        open_, turn_ = 0.55 + 0.6 * t_, s_ * k * 1.25 + 1.3 * np.sin(s_ * k * 0.31 + w0) + w1 + 0.55 * t_ * np.sin(s_ * 9 + w2)  # t: 0 at the rail, 1 at the floor
+        wide_ = of(a[1], group) - of(a[0], group); x_ = of(a[0], group) + wide_ * s_ + 0.012 * open_ * np.sin(2 * turn_)
+        y_ = of(rh, group) + 0.05 - t_ * (of(rh, group) + 0.02 - of(low, group)); z_ = z + open_ * (0.042 * np.sin(turn_) + 0.010 * np.sin(2.7 * turn_ + w2)) + 0.018 * np.sin(s_ * k * 0.47 + w2)
+        skin_of("curtain", in_room(group, x_, y_, z_), grid(rows_, cols_, closed=False), rgb[which[group]], dice.random(len(group)))
 tint = np.array([(0.62, 0.58, 0.50), (0.60, 0.60, 0.60), (0.45, 0.30, 0.24), (0.30, 0.36, 0.40), (0.55, 0.48, 0.36)])[dice.choice(5, n)]
 full, part = (r >= 0.3) & (r < 0.4), (r >= 0.4) & (r < 0.62)
 drape((np.full(n, -0.1), rw + 0.1), 0.14, full, tint[full])
@@ -798,13 +806,17 @@ if len(C):
     warm_c = np.where(dice.random(nc) < 0.68, warm_house[day_c], dice.choice(6, nc, p=[0.36, 0.30, 0.18, 0.10, 0.045, 0.015]))
     glow_c = np.clip(0.9 * np.exp(0.5 * dice.standard_normal(nc)), 0.3, 2.5)[:, None] * KELVIN[warm_c] * np.array([(0.95, 0.90, 0.80), (0.95, 0.95, 0.95), (0.95, 0.72, 0.58), (0.72, 0.85, 0.95)])[dice.choice(4, nc, p=[0.4, 0.3, 0.15, 0.15])]
     near_lamp = 0.25 + 0.5 * dice.random(nc); wave = dice.random((3, nc)) * TAU; of_k = np.zeros((3, K)); of_k[:, C] = wave
-    k = 44
-    for i in range(k):
-        phase = lambda i, w_: i * 1.25 + 1.5 * np.sin(i * 0.23 + w_[0]) + w_[1]
-        f = lambda i: DEEP + (0.075 + 0.03 * np.sin(phase(i, of_k)) + 0.015 * np.sin(i * 0.41 + of_k[2])) * M
-        xa, xb = G0 + (G1 - G0) * i / k, G0 + (G1 - G0) * (i + 1) / k
-        fold = ((0.66 + 0.27 * np.sin(phase(i + 0.5, wave) + 0.9) + 0.07 * np.sin(i * 2.9 + wave[2])) * np.where(abs(i - k / 2 + 0.5) < 1, 0.72, 1.0))[:, None]  # two halves that meet in the middle
-        add("glowcloth", Q([(xa, H0, f(i)), (xb, H0, f(i + 1)), (xb, H1, f(i + 1)), (xa, H1, f(i))], C), glow_c * fold, near_lamp, np.stack([np.stack([np.full(nc, (i + e) / k), np.full(nc, v_)], -1) for e, v_ in [(0, 0), (1, 0), (1, 1), (0, 1)]], 1))
+    close_ = np.where(FACING, FINE, 0.0)[C] > 9; tint_c = glow_c
+    for who, k in [(~close_, 44), (close_, 264)]:
+        if not who.any(): continue
+        Cw = C[who]; phase = lambda i, w_: i * 1.25 + 1.5 * np.sin(i * 0.23 + w_[0]) + w_[1]
+        deep = lambda i, w_: 0.075 + 0.03 * np.sin(phase(i, w_)) + 0.015 * np.sin(i * 0.41 + w_[2])
+        for j in range(k):
+            i0, i1 = j * 44 / k, (j + 1) * 44 / k; xa, xb = G0 + (G1 - G0) * j / k, G0 + (G1 - G0) * (j + 1) / k; f = lambda i: DEEP + deep(i, of_k) * M
+            wave_w = wave[:, who]; lean = (deep(i1, wave_w) - deep(i0, wave_w)) / (2.4 / k); edge_on = np.exp(-1.9 * (np.sqrt(1 + lean**2) - 1))  # the way through the cloth gets longer
+            middle = 1 - 0.3 * np.exp(-(((i0 + i1) / 2 - 22) / 0.45) ** 2)  # two halves that meet in the middle
+            fold = ((0.30 + 0.70 * edge_on) * (1 + 0.16 * np.tanh(lean * 1.5)) * middle * (0.97 + 0.03 * np.sin(i0 * 7.1 + wave_w[2])))[:, None]
+            add("glowcloth", Q([(xa, H0, f(i0)), (xb, H0, f(i1)), (xb, H1, f(i1)), (xa, H1, f(i0))], Cw), tint_c[who] * fold, near_lamp[who], np.stack([np.stack([np.full(len(Cw), (j + e) / k), np.full(len(Cw), v_)], -1) for e, v_ in [(0, 0), (1, 0), (1, 1), (0, 1)]], 1))
 # what is not lit: a dark room, sometimes with a blind
 D = np.flatnonzero(~lit & loses)
 add("dusk", flat(G0, H0, G1, H1, DEEP + 0.06 * M, D), (0.05, 0.05, 0.052))
@@ -818,20 +830,21 @@ add("blind", flat(G0, H1 - (H1 - H0) * (0.15 + 0.85 * dice.random(K)), G1, H1, D
 say("rooms")
 
 # ---- everything else that stands in the city ----
+exec(compile(open(f"{HERE}/ground.py").read(), "ground.py", "exec"))
 size = np.maximum(np.maximum(A["HX"], A["HY"]), A["HZ"])
-q = np.flatnonzero((kind == METAL) & ~SLIM)
+q = np.flatnonzero((kind == METAL) & ~SLIM & ~OURS)
 tone = dice.random(len(q))
 grey = np.array([(0.07, 0.072, 0.08), (0.16, 0.16, 0.165), (0.30, 0.29, 0.275), (0.11, 0.085, 0.07)])[dice.choice(4, len(q), p=[0.4, 0.3, 0.2, 0.1])]
 thin = np.minimum(np.minimum(A["HX"], A["HY"]), A["HZ"])[q] < 0.05
 on_tower = (day[q] >= 0) & (size[q] > 0.5)
 grey[on_tower] = skin(q[on_tower]) * 1.1
 prisms(q[thin], "steel", grey[thin], tone[thin]); prisms(q[~thin], "clad", grey[~thin], tone[~thin])
-for k, name, rgb in [(TERRACE, "street", (0.055, 0.056, 0.06)), (PLATEAU, "street", (0.05, 0.05, 0.055)), (ROAD, "street", (0.05, 0.05, 0.053)), (PAD, "clad", (0.13, 0.13, 0.135)), (LAWN, "grass", (0.03, 0.06, 0.02)), (WATER, "water", (0.01, 0.015, 0.018))]:
+for k, name, rgb in [(PAD, "clad", (0.13, 0.13, 0.135)), (LAWN, "grass", (0.03, 0.06, 0.02)), (WATER, "water", (0.01, 0.015, 0.018))]:
     prisms(np.flatnonzero(kind == k), name, rgb)
 q = np.flatnonzero((kind == HULL) & (A["LEVEL"] > 0)); prisms(q, "hull", (0.10, 0.10, 0.105))
 q = np.flatnonzero(kind == FOLK); prisms(q, "cloth", np.clip(HUE[q] * 0.45 + 0.03, 0.02, 0.5))
 # strips of light are thinner than in the drawing and brighter for it
-q = np.flatnonzero((kind == LIGHT) | ((kind == HULL) & (A["LEVEL"] == 0)))
+q = np.flatnonzero((kind == LIGHT) & ~OURS | ((kind == HULL) & (A["LEVEL"] == 0)))
 flat_ = (A["HZ"][q] < 0.16) & (A["HX"][q] > 0.5)
 small = size[q] < 0.35
 power = np.where(kind[q] == HULL, 0.6, A["POWER"][q])
@@ -860,10 +873,6 @@ for r0, r1, s in [(27.5, 27.7, 5), (16.3, 16.5, 5), (0.01, 2.2, 7)]: glow(strip_
 for q in np.flatnonzero(kind == PAD):
     for r0, r1, c, s in [(5.05, 5.2, (1, 0.66, 0.3), 3), (2.95, 3.05, (0.9, 0.95, 1), 2.5)]:
         g, _ = strip_of(r1, 0.01, r0, 0.01, 0, TAU, 72); glow(g + np.array([A["X"][q], A["Y"][q], A["Z"][q] + A["HZ"][q]]), "neon", c, s)
-# painted lanes on the ring road
-for k in range(7):
-    c, a = strip_of(86.66 + 1.25 * k, 0.012, 86.6 + 1.25 * k, 0.012, 0, TAU, 900)
-    add("line", c if k in (0, 6) else c[::2], (0.55, 0.55, 0.52))
 # trees: every cone of the drawing becomes a cloud of leaves
 q = np.flatnonzero(kind == LEAF)
 many = np.clip((A["HX"][q] * A["HZ"][q] * 900).astype(int), 20, 150)
@@ -924,19 +933,20 @@ say("the stream")
 at_, all_ = plan["atlas"], plan["atlas"]["all"]
 q = np.flatnonzero((kind == SIGN) & (A["LEVEL"] == 1))
 one = lambda b_, f, u, v, off: world(b_, *((lambda a: ((np.cos(a) - np.sin(a) * u) * (A["HX"][b_] + off * abs(math.cos(f * math.pi / 2))), (np.sin(a) + np.cos(a) * u) * (A["HY"][b_] + off * abs(math.sin(f * math.pi / 2)))))(f * math.pi / 2)), A["Z"][b_] + v * A["HZ"][b_])
-prisms(np.flatnonzero(kind == SIGN), "dark", (0.03, 0.03, 0.035))
+prisms(np.flatnonzero((kind == SIGN) & (A["LEVEL"] == 0)), "dark", (0.03, 0.03, 0.035))
+LETTERS = []  # which one, its field in the world, its colour, where outside is
 def letters(b_, f, row, count):
     c = A["marks"][A["SIGN"][b_] + row].astype(float)
     v1_, v0_ = 1 - 2 * row / count, 1 - 2 * (row + 1) / count
-    U0, U1 = c * at_["wide"] / all_, (c + 1) * at_["wide"] / all_
-    add("letters", np.stack([one(b_, f, 1, v0_, 0.006), one(b_, f, -1, v0_, 0.006), one(b_, f, -1, v1_, 0.006), one(b_, f, 1, v1_, 0.006)], 1), HUE[b_] * 0.6 + 0.4, uv=np.stack([np.stack([U0, 0 * c], -1), np.stack([U1, 0 * c], -1), np.stack([U1, 0 * c + 1], -1), np.stack([U0, 0 * c + 1], -1)], 1))
+    field = np.stack([one(b_, f, 1, v0_, 0.006), one(b_, f, -1, v0_, 0.006), one(b_, f, -1, v1_, 0.006), one(b_, f, 1, v1_, 0.006)], 1); far = field.mean(1) - np.stack([A["X"][b_], A["Y"][b_], A["Z"][b_]], -1)
+    side_ = np.cross(field[:, 1] - field[:, 0], field[:, 3] - field[:, 0]); side_ *= np.sign((side_ * far).sum(1))[:, None]
+    LETTERS.append((c.astype(int), field, HUE[b_] * 0.6 + 0.4, side_ / np.maximum(np.linalg.norm(side_, axis=1), 1e-9)[:, None]))
 letters(q, 1, np.zeros(len(q), int), 1)
 q = np.flatnonzero((kind == SIGN) & (A["LEVEL"] == 0))
 for q_, n_ in [(x, A["ROWS"][x]) for x in q]:
     r_ = np.arange(n_)
     for f in (0, 2): letters(np.full(n_, q_), f, r_, n_)
 ring = lambda c, a, v0, v1: (c, np.stack([np.stack([a0 / TAU, np.full_like(a0, v)], -1) for a0, v in [(a - TAU / 1440, v0), (a + TAU / 1440, v0), (a + TAU / 1440, v1), (a - TAU / 1440, v1)]], 1))
-c, a = strip_of(100.05, -4.9, 100.05, 0.1 - 0.3, 0, TAU); c, uv = ring(c, a, 0.0, 4.7 / 5); add("names", c, (0.8, 0.95, 1), uv=uv)
 c, a = strip_of(99.2, 0.015, 95.2, 0.015, 0, TAU); c, uv = ring(c, a, 0.0, 1.0); add("months", c, turnover[(a / TAU * 720).astype(int) % 720, :3] * 0.5 + 0.5, uv=uv)
 say("city,", len(lamps), "kinds of light")
 
@@ -1056,6 +1066,60 @@ def rapid(node, math_, mat):
     b__ = node("Bump", in_Strength=0.6, in_Distance=0.04, in_Height=f1).outputs[0]
     water_ = node("BsdfPrincipled", in_Base_Color=(0.01, 0.022, 0.026, 1), in_Roughness=0.06, in_Normal=b__).outputs[0]
     return node("MixShader", in_0=foam, in_1=water_, in_2=node("BsdfDiffuse", in_Color=(0.78, 0.82, 0.84, 1), in_Normal=b__).outputs[0]).outputs[0]
+def smooth_step(node, v_, a_, b_, lo=0.0, hi=1.0): return node("MapRange", interpolation_type="SMOOTHSTEP", in_Value=v_, in_From_Min=a_, in_From_Max=b_, in_To_Min=lo, in_To_Max=hi).outputs[0]
+def round_place(node, math_):
+    """where on the disc: metres outwards, the angle as a part of the whole turn, metres up"""
+    xyz = node("SeparateXYZ", in_Vector=node("NewGeometry").outputs["Position"]); x_, y_, z_ = xyz.outputs
+    return math_("DIVIDE", math_("SQRT", math_("ADD", math_("MULTIPLY", x_, x_), math_("MULTIPLY", y_, y_))), M), math_("DIVIDE", math_("ARCTAN2", y_, x_), TAU), math_("DIVIDE", z_, M)
+def seams(node, math_, u_, v_, wide_, high_, gap_):
+    """how far inside its slab a place is (0 in the seam), and a number for the slab"""
+    a_, b_ = math_("FRACT", u_), math_("FRACT", v_); e_ = math_("MINIMUM", math_("MULTIPLY", math_("MINIMUM", a_, math_("SUBTRACT", 1.0, a_)), wide_), math_("MULTIPLY", math_("MINIMUM", b_, math_("SUBTRACT", 1.0, b_)), high_))
+    return smooth_step(node, e_, gap_ * 0.6, gap_ * 1.6), node("TexWhiteNoise", in_Vector=node("CombineXYZ", in_0=math_("FLOOR", u_), in_1=math_("FLOOR", v_), in_2=3.0).outputs[0]).outputs["Value"]
+def paving(node, math_, mat):
+    """slabs of granite in rings, each a little different, worn and stained where people walk"""
+    r_, turn_, _ = round_place(node, math_); where = node("VectorMath", operation="SCALE", in_0=node("NewGeometry").outputs["Position"], in_Scale=1 / M).outputs[0]
+    row = math_("FLOOR", math_("DIVIDE", r_, 0.6)); many_ = math_("ROUND", math_("MULTIPLY", math_("ADD", row, 0.5), 0.6 * TAU / 0.9)); u_ = math_("ADD", math_("MULTIPLY", turn_, many_), math_("FRACT", math_("MULTIPLY", row, 0.3819)))
+    inside, rnd = seams(node, math_, u_, math_("DIVIDE", r_, 0.6), 0.9, 0.6, 0.004)
+    wide1 = node("TexNoise", in_Vector=where, in_Scale=0.11, in_Detail=7.0, in_Roughness=0.6).outputs["Fac"]; fine1 = node("TexNoise", in_Vector=where, in_Scale=38.0, in_Detail=5.0, in_Roughness=0.7).outputs["Fac"]
+    spots = node("TexVoronoi", in_Vector=where, in_Scale=1.5); gum = smooth_step(node, spots.outputs["Distance"], 0.018, 0.034, 0.55, 1.0)
+    k_ = math_("MULTIPLY", math_("MULTIPLY", math_("ADD", 0.74, math_("MULTIPLY", rnd, 0.50)), math_("ADD", 0.45, math_("MULTIPLY", wide1, 1.1))), math_("MULTIPLY", math_("ADD", 0.72, math_("MULTIPLY", fine1, 0.56)), math_("MULTIPLY", gum, math_("ADD", 0.35, math_("MULTIPLY", inside, 0.65)))))
+    col = node("VectorMath", operation="SCALE", in_0=attr(node, "rgb"), in_Scale=k_).outputs[0]
+    damp = smooth_step(node, wide1, 0.50, 0.70); r2 = math_("SUBTRACT", math_("ADD", 0.50, math_("MULTIPLY", rnd, 0.12)), math_("MULTIPLY", damp, 0.30))
+    b__ = node("Bump", in_Strength=0.5, in_Distance=0.004 * M, in_Height=math_("ADD", inside, math_("MULTIPLY", fine1, 0.25))).outputs[0]
+    return node("BsdfPrincipled", in_Base_Color=col, in_Roughness=r2, in_Specular_IOR_Level=0.45, in_Normal=b__).outputs[0]
+def ringwall(node, math_, mat):
+    """a round wall of large plates, with the traces that rain leaves below every seam"""
+    r_, turn_, z_ = round_place(node, math_); along = math_("MULTIPLY", turn_, math_("ROUND", math_("MULTIPLY", r_, TAU / 1.8)))
+    inside, rnd = seams(node, math_, along, math_("DIVIDE", z_, 1.08), 1.8, 1.08, 0.006); metre_ = math_("MULTIPLY", turn_, math_("MULTIPLY", r_, TAU))
+    run = node("TexNoise", in_Vector=node("CombineXYZ", in_0=math_("MULTIPLY", metre_, 3.2), in_1=math_("MULTIPLY", z_, 0.16)).outputs[0], in_Scale=1.0, in_Detail=6.0, in_Roughness=0.65).outputs["Fac"]
+    fine1 = node("TexNoise", in_Vector=node("CombineXYZ", in_0=metre_, in_1=z_).outputs[0], in_Scale=22.0, in_Detail=5.0).outputs["Fac"]
+    k_ = math_("MULTIPLY", math_("ADD", 0.78, math_("MULTIPLY", rnd, 0.40)), math_("MULTIPLY", math_("ADD", 0.25, math_("MULTIPLY", run, 1.5)), math_("MULTIPLY", math_("ADD", 0.8, math_("MULTIPLY", fine1, 0.4)), math_("ADD", 0.25, math_("MULTIPLY", inside, 0.75)))))
+    return node("BsdfPrincipled", in_Base_Color=node("VectorMath", operation="SCALE", in_0=attr(node, "rgb"), in_Scale=k_).outputs[0], in_Roughness=math_("ADD", 0.42, math_("MULTIPLY", run, 0.3)), in_Normal=node("Bump", in_Strength=0.6, in_Distance=0.008 * M, in_Height=inside).outputs[0]).outputs[0]
+def asphalt(node, math_, mat):
+    """stones in tar: smooth where the wheels run, oil in the middle of each lane, patches, and cracks that were filled"""
+    r_, turn_, _ = round_place(node, math_); where = node("VectorMath", operation="SCALE", in_0=node("NewGeometry").outputs["Position"], in_Scale=1 / M).outputs[0]
+    lane = math_("FRACT", math_("DIVIDE", math_("SUBTRACT", r_, 86.68 / M), 1.243 / M)); off = math_("ABSOLUTE", math_("SUBTRACT", lane, 0.5))
+    wheel = smooth_step(node, math_("ABSOLUTE", math_("SUBTRACT", off, 0.22)), 0.03, 0.12, 1.0, 0.0); oil = smooth_step(node, off, 0.02, 0.10, 1.0, 0.0)
+    stone_ = node("TexVoronoi", in_Vector=where, in_Scale=95.0).outputs["Color"]; wide1 = node("TexNoise", in_Vector=where, in_Scale=0.16, in_Detail=8.0, in_Roughness=0.62).outputs["Fac"]
+    long_ = node("TexNoise", in_Vector=node("CombineXYZ", in_0=math_("MULTIPLY", r_, 2.2), in_1=math_("MULTIPLY", turn_, 340.0)).outputs[0], in_Scale=1.0, in_Detail=5.0).outputs["Fac"]
+    patch = node("TexWhiteNoise", in_Vector=node("CombineXYZ", in_0=math_("FLOOR", math_("MULTIPLY", turn_, 260.0)), in_1=math_("FLOOR", math_("DIVIDE", math_("SUBTRACT", r_, 86.68 / M), 1.243 / M))).outputs[0]).outputs["Value"]
+    crack = node("TexVoronoi", feature="DISTANCE_TO_EDGE", in_Vector=node("VectorMath", operation="ADD", in_0=where, in_1=node("VectorMath", operation="SCALE", in_0=node("TexNoise", in_Vector=where, in_Scale=0.9, in_Detail=4.0).outputs["Color"], in_Scale=1.3).outputs[0]).outputs[0], in_Scale=0.13).outputs["Distance"]
+    filled = smooth_step(node, crack, 0.004, 0.007, 0.35, 1.0)
+    k_ = math_("MULTIPLY", math_("MULTIPLY", math_("ADD", 0.5, math_("MULTIPLY", node("SeparateColor", in_Color=stone_).outputs[0], 0.95)), math_("ADD", 0.5, math_("MULTIPLY", wide1, 1.0))), math_("MULTIPLY", math_("SUBTRACT", math_("SUBTRACT", 1.06, math_("MULTIPLY", wheel, 0.14)), math_("MULTIPLY", math_("MULTIPLY", oil, long_), 0.5)), math_("MULTIPLY", filled, smooth_step(node, patch, 0.90, 0.901, 1.0, 0.62))))
+    r2 = math_("SUBTRACT", math_("SUBTRACT", 0.66, math_("MULTIPLY", wheel, 0.16)), math_("MULTIPLY", smooth_step(node, wide1, 0.50, 0.66), 0.34))
+    b__ = node("Bump", in_Strength=0.45, in_Distance=0.004 * M, in_Height=node("TexVoronoi", in_Vector=where, in_Scale=95.0).outputs["Distance"]).outputs[0]
+    return node("BsdfPrincipled", in_Base_Color=node("VectorMath", operation="SCALE", in_0=attr(node, "rgb"), in_Scale=k_).outputs[0], in_Roughness=r2, in_Normal=b__).outputs[0]
+def pane(node, math_, mat):
+    """the glass of a railing: two faces, green at the edge, nothing else"""
+    return node("MixShader", in_0=math_("MINIMUM", math_("MULTIPLY", node("Fresnel", in_IOR=1.5).outputs[0], 1.8), 0.9), in_1=node("BsdfTransparent", in_Color=(0.88, 0.93, 0.91, 1)).outputs[0], in_2=node("BsdfGlossy", in_Roughness=0.02).outputs[0]).outputs[0]
+def carpaint(node, math_, mat):
+    dust = node("TexNoise", in_Vector=node("NewGeometry").outputs["Position"], in_Scale=6.0, in_Detail=6.0).outputs["Fac"]
+    return node("BsdfPrincipled", in_Base_Color=attr(node, "rgb"), in_Metallic=0.25, in_Roughness=0.38, in_Coat_Weight=1.0, in_Coat_Roughness=math_("ADD", 0.02, math_("MULTIPLY", dust, 0.10))).outputs[0]
+def lit_letter(share):
+    """letters of milky plastic with lamps inside: bright at the front, a shimmer at the sides"""
+    def build(node, math_, mat):
+        return node("AddShader", in_0=node("Emission", in_Color=attr(node, "rgb"), in_Strength=3.0 * share).outputs[0], in_1=node("BsdfDiffuse", in_Color=(0.12, 0.12, 0.12, 1)).outputs[0]).outputs[0]
+    return build
 def timber(node, math_, mat):
     where = node("VectorMath", operation="SCALE", in_0=node("NewGeometry").outputs["Position"], in_Scale=1 / M).outputs[0]
     ring_ = node("TexNoise", in_Vector=node("Mapping", in_Vector=where, in_Scale=(2.0, 2.0, 26.0)).outputs[0], in_Scale=2.0, in_Detail=7.0, in_Roughness=0.65, in_Distortion=0.6).outputs["Fac"]
@@ -1099,18 +1163,45 @@ def picture(name, wide_, high_, strength):
         ink = node("TexImage", image=img, in_Vector=node("UVMap").outputs[0]).outputs["Color"]
         bw = node("SeparateColor", in_Color=ink).outputs[0]
         back = node("BsdfPrincipled", in_Base_Color=(0.03, 0.03, 0.035, 1), in_Roughness=0.3).outputs[0]
-        if name == "months" or name == "names": back = node("BsdfTransparent").outputs[0]
+        if name == "months":  # paint on the stone, worn by wheels and feet
+            worn = node("TexNoise", in_Vector=node("NewGeometry").outputs["Position"], in_Scale=5.0, in_Detail=8.0, in_Roughness=0.7).outputs["Fac"]
+            paint_ = node("AddShader", in_0=node("BsdfPrincipled", in_Base_Color=(0.74, 0.73, 0.70, 1), in_Roughness=0.55).outputs[0], in_1=node("Emission", in_Color=attr(node, "rgb"), in_Strength=strength).outputs[0]).outputs[0]
+            return node("MixShader", in_0=math_("MULTIPLY", bw, smooth_step(node, worn, 0.34, 0.46, 0.35, 0.97)), in_1=node("BsdfTransparent").outputs[0], in_2=paint_).outputs[0]
         return node("MixShader", in_0=bw, in_1=back, in_2=node("Emission", in_Color=attr(node, "rgb"), in_Strength=strength).outputs[0]).outputs[0]
     return build
 made = {
     "clad": joints(0.42, 1.25, 0.85, 0.006, "plate", dirt=0.5, metal=0.35), "brick": joints(0.9, 0.25, 0.075, 0.007, "brick", dirt=0.7), "concrete": joints(0.85, 2.4, 1.2, 0.008, "board", dirt=0.95), "gloss": solid(0.07, grain=0.8, dirt=0.25), "cover": round_edge(0.5, dirt=0.35, edge=0.002), "screen": screen_, "print": print_, "drops": drops, "rapid": rapid, "trim": solid(0.35, 0.6, grain=3.0, dirt=0.4), "steel": solid(0.4, 0.7, dirt=0.5), "hull": solid(0.55, grain=0.8, dirt=0.8, bump=0.1),
     "street": solid(0.55, grain=0.6, dirt=0.6, bump=0.05, wet=True), "paint": round_edge(0.7, grain=4.0, dirt=0.14), "floor": boards, "wood": timber, "dark": round_edge(0.4, grain=5.0, dirt=0.3, edge=0.004),
     "cloth": fabric, "grass": solid(0.9, grain=9.0, dirt=1.2, bump=0.5), "water": solid(0.04, dirt=0.1), "line": solid(0.7, grain=5.0, dirt=1.2), "dusk": solid(0.9, dirt=0.3),
+    "paving": paving, "ringwall": ringwall, "asphalt": asphalt, "stone": solid(0.6, grain=5.0, dirt=0.55, bump=0.15), "pane": pane, "carpaint": carpaint, "carglass": solid(0.03, dirt=0.05), "tire": solid(0.8, dirt=0.3), "signface": lit_letter(1.0), "signside": lit_letter(0.22),
     "glass": glass, "glowcloth": glowcloth, "leaf": leaf, "curtain": cloth(0.33), "blind": blind, "books": books,
-    "letters": picture("atlas", plan["atlas"]["all"], plan["atlas"]["high"], 3.0), "names": picture("names", plan["strips"]["names"]["wide"], plan["strips"]["names"]["high"], 3.5), "months": picture("months", plan["strips"]["months"]["wide"], plan["strips"]["months"]["high"], 2.5),
+    "months": picture("months", plan["strips"]["months"]["wide"], plan["strips"]["months"]["high"], 0.10),
 }
 scene = bpy.context.scene
 for o in list(bpy.data.objects): bpy.data.objects.remove(o)
+# ---- letters with a depth: Inter (SIL Open Font License), which comes with Blender ----
+type_ = bpy.data.fonts.load(os.path.join(bpy.utils.resource_path("LOCAL"), "datafiles", "fonts", "Inter.woff2")); CAP = 0.727  # height of a capital in parts of the size
+def shape_of(text):
+    """a word as triangles: x to the right, y up from the line, z from 0 (back) to 1 (front); and which triangles look to the front"""
+    cu = bpy.data.curves.new("word", "FONT"); cu.body, cu.font, cu.size, cu.extrude, cu.offset, cu.resolution_u = text, type_, 1.0, 0.5, 0.012, 5
+    o_ = bpy.data.objects.new("word", cu); scene.collection.objects.link(o_); got = o_.evaluated_get(bpy.context.evaluated_depsgraph_get()); me = got.to_mesh(); me.calc_loop_triangles()
+    v_ = np.empty(len(me.vertices) * 3, np.float32); me.vertices.foreach_get("co", v_); t_ = np.empty(len(me.loop_triangles) * 3, np.int32); me.loop_triangles.foreach_get("vertices", t_)
+    v_, t_ = v_.reshape(-1, 3) + (0, 0, 0.5), t_.reshape(-1, 3); got.to_mesh_clear(); bpy.data.objects.remove(o_); assert len(t_) > 3, text
+    z_ = v_[t_][..., 2]; return v_, t_, (z_ > 0.999).all(1), (z_ < 0.001).all(1)
+SIGNS = " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+which = np.concatenate([x[0] for x in LETTERS]); field, rgb_l, far_l = (np.concatenate([x[i] for x in LETTERS]) for i in (1, 2, 3))
+for c in np.unique(which):
+    if SIGNS[c] == " ": continue
+    v_, t_, front_, back2 = shape_of(SIGNS[c]); m_ = which == c; f_ = field[m_]
+    s_, h_ = ((v_[:, 0] - (v_[:, 0].min() + v_[:, 0].max()) / 2) * 42 / CAP / 48 + 0.5)[None, :, None], ((9 + v_[:, 1] * 42 / CAP) / 60)[None, :, None]; cell = np.linalg.norm(f_[:, 1] - f_[:, 0], axis=1)[:, None, None]
+    p_ = (f_[:, None, 0] * (1 - s_) + f_[:, None, 1] * s_) * (1 - h_) + (f_[:, None, 3] * (1 - s_) + f_[:, None, 2] * s_) * h_ + far_l[m_][:, None] * (0.03 + 0.11 * v_[None, :, 2:]) * cell
+    for name_, w_ in [("signface", front_), ("signside", ~front_ & ~back2)]: add(name_, p_[:, t_[w_]].reshape(-1, 3, 3), np.repeat(rgb_l[m_], int(w_.sum()), 0))
+for text, middle, foot_, size_ in [(plan["login"].upper(), -math.pi / 2 + 0.34, 1.05, 2.9), (f"{plan['total']:,} CONTRIBUTION" + ("" if plan["total"] == 1 else "S"), 0.2, 1.3, 2.3)]:
+    v_, t_, front_, back2 = shape_of(text); x_ = (v_[:, 0] - (v_[:, 0].min() + v_[:, 0].max()) / 2) * size_ / CAP
+    for turn_ in (0, math.pi):
+        a_ = middle + turn_ + x_ / 100.0; p_ = at_ring(100.07 + 0.16 * v_[:, 2], a_, -4.9 + foot_ + v_[:, 1] * size_ / CAP)
+        for name_, w_ in [("signface", front_), ("signside", ~front_ & ~back2)]: add(name_, p_[t_[w_]], (0.8, 0.95, 1.0))
+say("letters:", len(which))
 GROUPS = ["rooms", "neon", "lamps", "signs", "key", "sky"]
 view = scene.view_layers[0]
 for g in GROUPS: view.lightgroups.add(name=g)
@@ -1124,7 +1215,7 @@ for name, bag in bags.items():
     rgb = np.ones((len(many), 4), np.float32); rgb[:, :3] = np.concatenate([x for _, x, _, _ in bag])
     mesh.attributes.new("rgb", "FLOAT_COLOR", "FACE").data.foreach_set("color", rgb.ravel())
     mesh.attributes.new("tone", "FLOAT", "FACE").data.foreach_set("value", np.concatenate([x for _, _, x, _ in bag]).astype(np.float32))
-    if name in ("books", "letters", "names", "months", "glowcloth", "screen", "print"): mesh.uv_layers.new(name="UVMap").data.foreach_set("uv", np.concatenate([x.reshape(-1, 2) for *_, x in bag]).ravel())
+    if name in ("books", "months", "glowcloth", "screen", "print"): mesh.uv_layers.new(name="UVMap").data.foreach_set("uv", np.concatenate([x.reshape(-1, 2) for *_, x in bag]).ravel())
     mesh.update(calc_edges=True)
     if isinstance(name, tuple):
         g, r_, g_, b_, s_ = name
@@ -1155,7 +1246,7 @@ say(faces, "polygons,", len(bpy.data.objects), "objects")
 # ---- the light from outside: the sky as we draw it, and the light of the planet ----
 env_w, env_h = plan["env"]
 img = bpy.data.images.new("env", env_w, env_h, float_buffer=True, is_data=True)
-new_sky = os.path.join(os.path.dirname(os.path.abspath(__file__)), "around.f16")  # the dusk of heaven.c from all sides; without it the sky of the live page
+new_sky = os.path.join(HERE, "around.f16")  # the dusk of heaven.c from all sides; without it the sky of the live page
 px = np.ones((env_w * env_h, 4), np.float32); px[:, :3] = np.fromfile(new_sky, np.float16).reshape(-1, 3) if os.path.exists(new_sky) else A["env"].reshape(-1, 3); img.pixels.foreach_set(px.ravel()); img.pack()
 scene.world = bpy.data.worlds.new("sky"); scene.world.use_nodes = True
 t = scene.world.node_tree

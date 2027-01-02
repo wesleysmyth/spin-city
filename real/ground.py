@@ -1,0 +1,110 @@
+# Runs inside make.py and shares its names. What the city stands on: paving, the road, railings, lamps that shine down, cars, hedges.
+# The plan says where each of these things is; here they only get the shape and the light they have in a real city.
+same = lambda a_, v_: np.abs(a_ - v_) < 1e-4
+HEAD = (kind == LIGHT) & same(A["HX"], 0.16 * M) & same(A["TAPER"], -0.4)
+POST = (kind == METAL) & same(A["HX"], 0.05 * M) & same(A["HY"], 0.05 * M)
+ARM = (kind == LIGHT) & same(A["HX"], 0.08) & same(A["HY"], 0.3)
+CAR = (kind == METAL) & same(A["HY"], 0.9 * M) & same(A["TAPER"], 0.06)
+CABIN = (kind == METAL) & same(A["TAPER"], 0.35) & same(A["HY"], 0.765 * M)
+BEAM = (kind == LIGHT) & same(A["HX"], 0.03) & same(A["HY"], 0.774 * M)
+UNDER = (kind == LIGHT) & same(A["HY"], 0.81 * M) & same(A["HZ"], 0.025 * M)
+OURS = HEAD | POST | ARM | CAR | CABIN | BEAM | UNDER  # the plain shapes of the plan that are built anew here
+GATE = -math.pi / 2 - 3 * TAU / 54 / 7
+LEVELS = [(86.0 - 8 * k_, 3.0 * k_, 3.0 * (k_ + 1)) for k_ in range(7)] + [(30.0, 21.0, 24.0)]  # radius, foot and top of each wall
+ROAD_Z = -0.035
+own = np.random.default_rng(7001)
+at_ring = lambda r, a, z: np.stack([np.cos(a) * r, np.sin(a) * r, np.broadcast_to(np.asarray(z, float), np.shape(a))], -1)
+dry = lambda r, a, side=1.45: (np.abs(r * np.sin(a - GATE)) > side) | (np.cos(a - GATE) < 0)  # not in the stream
+def lathe(mat, p, shape, rgb=None, n=12, tone=None):
+    """the same turned thing at many places; shape is a list of (radius, height) in metres"""
+    p = np.asarray(p, float).reshape(-1, 3); r_, h_ = np.array(shape, float).T * M; a_ = np.arange(n) / n * TAU
+    one_ = np.stack([np.outer(r_, np.cos(a_)).ravel(), np.outer(r_, np.sin(a_)).ravel(), np.repeat(h_, n)], -1)
+    skin_of(mat, p[:, None] + one_[None], grid(len(r_), n), rgb, tone)
+def block(mat, b_, lx, ly, z0, z1, hx, hy, rgb=None, tone=None):
+    """a box at the place of each prism b_: along the ring, outwards, from z0 to z1"""
+    c_ = [(-1, -1), (1, -1), (1, 1), (-1, 1)]; lo = [world(b_, lx + i * hx, ly + j * hy, z0) for i, j in c_]; hi = [world(b_, lx + i * hx, ly + j * hy, z1) for i, j in c_]
+    for f in [lo[::-1], hi] + [[lo[i], lo[(i + 1) % 4], hi[(i + 1) % 4], hi[i]] for i in range(4)]: add(mat, np.stack(f, 1), rgb, tone)
+
+# ---- paving, walls, the road with its kerbs ----
+for r_, z0_, z1_ in LEVELS:
+    inner_ = 0.0 if r_ == 30 else r_ - 8
+    add("paving", strip_of(r_ - 0.14, z1_, max(inner_, 0.01), z1_, 0, TAU, 1440)[0], (0.175, 0.165, 0.150))
+    add("ringwall", strip_of(r_, z0_, r_, z1_ - 0.05, 0, TAU, 1440)[0], (0.120, 0.118, 0.115))
+    for a_, b__ in [((r_ + 0.05, z1_ - 0.05), (r_ + 0.05, z1_ + 0.035)), ((r_ + 0.05, z1_ + 0.035), (r_ - 0.14, z1_ + 0.035)), ((r_ - 0.14, z1_ + 0.035), (r_ - 0.14, z1_)), ((r_, z1_ - 0.05), (r_ + 0.05, z1_ - 0.05))]:  # the coping
+        add("stone", strip_of(*a_, *b__, 0, TAU, 1440)[0], (0.24, 0.235, 0.225))
+    add("stone", strip_of(r_ + 0.03, z0_, r_ + 0.03, z0_ + 0.12, 0, TAU, 1440)[0], (0.10, 0.10, 0.10)); add("stone", strip_of(r_ + 0.03, z0_ + 0.12, r_, z0_ + 0.12, 0, TAU, 1440)[0], (0.10, 0.10, 0.10))
+add("paving", strip_of(86.52, 0.0, 86.0, 0.0, 0, TAU, 1440)[0], (0.175, 0.165, 0.150)); add("paving", strip_of(100.0, 0.0, 94.32, 0.0, 0, TAU, 1440)[0], (0.175, 0.165, 0.150))
+add("asphalt", strip_of(94.25, ROAD_Z, 86.57, ROAD_Z, 0, TAU, 1440)[0], (0.047, 0.047, 0.050))
+for ra_, rb_ in [(86.52, 86.57), (94.25, 94.32)]: add("stone", strip_of(rb_, 0.006, ra_, 0.006, 0, TAU, 1440)[0], (0.28, 0.275, 0.26))
+add("stone", strip_of(86.57, ROAD_Z, 86.57, 0.006, 0, TAU, 1440)[0], (0.26, 0.255, 0.24)); add("stone", strip_of(94.25, 0.006, 94.25, ROAD_Z, 0, TAU, 1440)[0], (0.26, 0.255, 0.24))
+add("ringwall", strip_of(100.0, -5.0, 100.0, 0.0, 0, TAU, 1440)[0], (0.085, 0.087, 0.092)); add("hull", strip_of(90.0, -5.0, 100.0, -5.0, 0, TAU, 720)[0], (0.10, 0.10, 0.105))
+for k_ in range(7):  # lanes: a line on each side, strokes between
+    c_, a_ = strip_of(86.70 + 1.243 * k_, ROAD_Z + 0.003, 86.655 + 1.243 * k_, ROAD_Z + 0.003, 0, TAU, 900); add("line", c_ if k_ in (0, 6) else c_[::3] if k_ != 3 else c_, (0.62, 0.62, 0.59) if k_ != 3 else (0.55, 0.42, 0.10))
+a_ = own.random(150) * TAU; r_ = 86.7 + 1.243 * (own.integers(6, size=150) + 0.5) + 0.1 * own.standard_normal(150)
+lathe("steel", at_ring(r_, a_, ROAD_Z), [(0.36, 0.004), (0.31, 0.007), (0.0, 0.007)], (0.10, 0.095, 0.09), 20)  # lids over the sewers
+a_ = (np.arange(260) + 0.3) / 260 * TAU; c_ = [at_ring(94.24 + i * 0.06 - 0.06, a_ + j * 0.0017, ROAD_Z + 0.002) for i, j in [(-1, -1), (-1, 1), (1, 1), (1, -1)]]; add("dark", np.stack(c_, 1), (0.02, 0.02, 0.02))
+
+# ---- railings of steel and glass along every edge ----
+pads_ = [-math.pi / 2 + k_ * TAU for k_ in (0.09, 0.3, 0.47, 0.66, 0.86)]
+for r_, z_ in [(r_ - 0.05, z1_ + 0.035) for r_, _, z1_ in LEVELS] + [(99.9, 0.0)]:
+    n_ = int(TAU * r_ / (1.4 * M)); a_ = np.arange(n_) / n_ * TAU; ok = dry(r_, a_)
+    if r_ > 99: ok &= np.min([np.abs(np.angle(np.exp(1j * (a_ - p_)))) for p_ in pads_], 0) > 0.0155
+    both = ok & np.roll(ok, -1); p_ = at_ring(r_, a_, z_); q_ = np.roll(p_, -1, 0)
+    rods("steel", p_[ok], p_[ok] + up * 1.06 * M, 0.019 * M, rgb=(0.32, 0.32, 0.33), n=6)
+    rods("steel", (p_ + up * 1.08 * M)[both], (q_ + up * 1.08 * M)[both], 0.024 * M, rgb=(0.36, 0.36, 0.37), n=8)
+    a2, b2 = p_ + (q_ - p_) * 0.045, p_ + (q_ - p_) * 0.955
+    add("pane", np.stack([a2 + up * 0.09 * M, b2 + up * 0.09 * M, b2 + up * 0.99 * M, a2 + up * 0.99 * M], 1)[both], (0.5, 0.5, 0.5))
+
+# ---- lamps: a hood keeps their light off the sky, so from above one sees what they light and not the lamp ----
+h_ = np.flatnonzero(HEAD); assert POST[h_ - 1].all()  # in the plan the post always comes right before its lamp
+foot, tip = np.stack([A["X"][h_], A["Y"][h_], (A["Z"] - A["HZ"])[h_ - 1]], -1), np.stack([A["X"][h_], A["Y"][h_], (A["Z"] + A["HZ"])[h_ - 1]], -1)
+lathe("steel", foot, [(0.13, 0.0), (0.13, 0.015), (0.075, 0.025), (0.07, 0.62), (0.045, 0.68)], (0.05, 0.052, 0.055), 12); rods("steel", foot, tip, 0.044 * M, 0.034 * M, rgb=(0.05, 0.052, 0.055), n=10)
+lathe("dark", tip, [(0.0, 0.075), (0.09, 0.07), (0.23, 0.022), (0.27, 0.0), (0.262, -0.014), (0.118, -0.016)], (0.055, 0.056, 0.06), 20)
+warm_, much = np.where(own.random(len(h_)) < 0.86, 1, 2), np.array([190.0, 250.0, 320.0])[own.integers(3, size=len(h_))]; much[own.random(len(h_)) < 0.02] = 0
+for t_ in (1, 2):
+    for s_ in (190.0, 250.0, 320.0): lathe(light("lamps", KELVIN[t_], s_), tip[(warm_ == t_) & (much == s_)], [(0.116, -0.016), (0.110, -0.052), (0.06, -0.064), (0.0, -0.066)], n=12)
+b_ = np.flatnonzero(ARM); z_ = A["Z"][b_]; o_ = np.zeros(len(b_))
+block("dark", b_, o_, o_, z_ - 0.012, z_ + 0.03, 0.19 * M, 0.42 * M, (0.06, 0.062, 0.066))
+q_ = np.stack([world(b_, o_ + i * 0.13 * M, o_ + j * 0.33 * M, z_ - 0.014) for i, j in [(-1, -1), (-1, 1), (1, 1), (1, -1)]], 1); add(light("lamps", KELVIN[2], 300), q_)
+
+# ---- cars: one smooth skin from the front to the back, glass where it has glass, lights as small as they are ----
+#        where   top   shoulder  belly  width
+SEDAN = [(1.00, 0.62, 0.57, 0.32, 0.76), (0.985, 0.74, 0.66, 0.24, 0.87), (0.93, 0.84, 0.74, 0.20, 0.95), (0.80, 0.92, 0.81, 0.19, 0.99), (0.62, 0.99, 0.87, 0.19, 1.0), (0.50, 1.12, 0.90, 0.19, 1.0), (0.34, 1.29, 0.92, 0.19, 1.0), (0.18, 1.41, 0.94, 0.19, 1.0), (0.02, 1.47, 0.95, 0.19, 1.0), (-0.24, 1.48, 0.96, 0.19, 1.0), (-0.48, 1.43, 0.97, 0.19, 1.0), (-0.68, 1.31, 0.98, 0.19, 0.99), (-0.84, 1.12, 0.98, 0.20, 0.96), (-0.94, 1.01, 0.95, 0.24, 0.92), (-0.985, 0.92, 0.86, 0.30, 0.87), (-1.0, 0.74, 0.70, 0.36, 0.80)]
+BUS = [(1.00, 1.05, 0.95, 0.34, 0.80), (0.985, 1.60, 1.00, 0.28, 0.90), (0.965, 2.25, 1.03, 0.26, 0.96), (0.93, 2.66, 1.05, 0.25, 0.99), (0.88, 2.80, 1.05, 0.25, 1.0), (0.5, 2.84, 1.05, 0.25, 1.0), (0.0, 2.84, 1.05, 0.25, 1.0), (-0.5, 2.84, 1.05, 0.25, 1.0), (-0.9, 2.82, 1.05, 0.25, 1.0), (-0.96, 2.70, 1.05, 0.26, 0.98), (-0.99, 2.40, 1.04, 0.28, 0.94), (-1.0, 1.9, 1.02, 0.32, 0.90)]
+PAINTS = np.array([(0.62, 0.62, 0.61), (0.012, 0.012, 0.014), (0.11, 0.115, 0.12), (0.34, 0.35, 0.36), (0.02, 0.05, 0.14), (0.22, 0.012, 0.01), (0.03, 0.07, 0.05), (0.45, 0.30, 0.06), (0.28, 0.24, 0.19)])
+car_ = np.flatnonzero(CAR); rc_ = np.hypot(A["X"][car_], A["Y"][car_]); car_, rc_ = car_[dry(rc_, np.arctan2(A["Y"][car_], A["X"][car_]), 3.0)], rc_[dry(rc_, np.arctan2(A["Y"][car_], A["X"][car_]), 3.0)]
+for is_bus, shape in [(False, SEDAN), (True, BUS)]:
+    b_ = car_[(A["HZ"][car_] / M > 1) == is_bus]; n_ = len(b_)
+    if not n_: continue
+    way = np.where((np.hypot(A["X"][b_], A["Y"][b_]) - 86.6) // 1.25 < 3, 1.0, -1.0)[:, None]; half = A["HX"][b_][:, None] * (1.0 if is_bus else 1.06); w_ = (1.18 if is_bus else 0.94) * M
+    s_, t_, sh, be, wd = np.array(shape).T; i_ = len(s_); tall_ = t_ - sh; head_room = np.clip(tall_ / 0.5, 0, 1)
+    Y_ = np.stack([-0.90 * wd, -0.985 * wd, -1.0 * wd, -0.97 * wd, -(0.97 - 0.09 * head_room) * wd, -(0.95 - 0.19 * head_room) * wd, -(0.80 - 0.18 * head_room) * wd, -0.34 * wd, 0.34 * wd, (0.80 - 0.18 * head_room) * wd, (0.95 - 0.19 * head_room) * wd, (0.97 - 0.09 * head_room) * wd, 0.97 * wd, 1.0 * wd, 0.985 * wd, 0.90 * wd], 1)
+    up_ = [be, be + 0.25 * (sh - be), be + 0.65 * (sh - be), sh, sh + 0.5 * tall_, sh + 0.90 * tall_, sh + 0.985 * tall_, t_ + 0.012]; Z_ = np.stack(up_ + up_[::-1], 1); j_ = Y_.shape[1]
+    spot = lambda s__, y__, z__: world(b_[:, None], s__ * half * way, y__ * w_ + 0 * half, ROAD_Z + z__ * M)
+    P_ = spot(np.repeat(s_, j_)[None], Y_.ravel()[None], Z_.ravel()[None])
+    f_ = grid(i_, j_, closed=False); fi, fj = f_[:, 0] // j_, f_[:, 0] % j_
+    roomy = (tall_[fi] > 0.17) & (tall_[fi + 1] > 0.17); steep = np.abs(np.diff(t_) / np.diff(s_))[fi] > (1.5 if is_bus else 0.42)
+    side_ = np.isin(fj, [3, 4, 10, 11]) & roomy & (True if is_bus else ~np.isin(fi, [9]) | np.isin(fj, [3, 4, 10, 11])); front_ = np.isin(fj, [6, 7, 8]) & steep & (t_[fi] > (1.2 if is_bus else 0.98)) & (t_[fi + 1] > (1.2 if is_bus else 0.98))
+    see_through = side_ | front_
+    rgb_ = np.array([(0.55, 0.56, 0.56), (0.05, 0.12, 0.16)])[own.integers(2, size=n_)] if is_bus else PAINTS[own.choice(len(PAINTS), n_, p=[0.25, 0.19, 0.20, 0.13, 0.08, 0.06, 0.03, 0.02, 0.04])]
+    skin_of("carpaint", P_, f_[~see_through], rgb_); skin_of("carglass", P_, f_[see_through], (0.012, 0.014, 0.016))
+    for e_ in (0, i_ - 1): add("carpaint", P_.reshape(n_, i_, j_, 3)[:, e_], rgb_)
+    add("dark", np.stack([spot(a_, c_, 0.24 if not is_bus else 0.3)[:, 0] for a_, c_ in [(-0.93, -0.88), (0.93, -0.88), (0.93, 0.88), (-0.93, 0.88)]], 1), (0.01, 0.01, 0.01))
+    rad_, turn_ = 0.47 if is_bus else 0.335, np.arange(20) / 20 * TAU
+    for at_s in (-0.60, 0.62):
+        for e_ in (-1, 1):
+            hub = lambda r__, y__: world(b_[:, None], at_s * half * way + np.cos(turn_)[None] * r__ * M, np.full((n_, 20), y__ * e_ * w_), ROAD_Z + (rad_ + np.sin(turn_)[None] * r__) * M)
+            add("dark", hub(rad_ + 0.055, 1.003), (0.004, 0.004, 0.004)); add("tire", hub(rad_, 1.012), (0.018, 0.018, 0.019)); add("steel", hub(rad_ * 0.70, 1.018), (0.22, 0.22, 0.23)); add("dark", hub(rad_ * 0.16, 1.022), (0.03, 0.03, 0.03))
+            in_, out_ = hub(rad_, 0.80), hub(rad_, 1.012); k2 = np.roll(np.arange(20), -1); add("tire", np.stack([in_, in_[:, k2], out_[:, k2], out_], 2).reshape(-1, 4, 3), (0.018, 0.018, 0.019))
+    def plate(s__, y0, y1, z0, z1, off=0.012): return np.stack([world(b_, (s__ * half * way)[:, 0] + np.sign(s__) * way[:, 0] * off * M, np.full(n_, y_ * w_), ROAD_Z + z_ * M) for y_, z_ in [(y0, z0), (y1, z0), (y1, z1), (y0, z1)]], 1)
+    for e_ in (-1, 1): add(light("lamps", (0.92, 0.97, 1.05), 130), plate(1.0, 0.42 * e_, 0.70 * e_, 0.50, 0.56) if not is_bus else plate(1.0, 0.45 * e_, 0.72 * e_, 0.62, 0.70))
+    add(light("lamps", (0.85, 0.95, 1.1), 14), plate(1.0, -0.70, 0.70, 0.585, 0.60) if not is_bus else plate(1.0, -0.74, 0.74, 0.86, 0.88)); add(light("lamps", (1.0, 0.03, 0.012), 11), plate(-1.0, -0.74, 0.74, 0.66, 0.69) if not is_bus else plate(-1.0, -0.80, 0.80, 1.2, 1.24))
+
+# ---- hedges along the foot of the walls, with gaps where one can walk up to the stone ----
+for k_, (r_, z0_, _) in enumerate(LEVELS):
+    n_ = int(TAU * r_ * 46); a_ = own.random(n_) * TAU; there = np.sin(a_ * (9 + k_) + k_) + 0.5 * np.sin(a_ * 31 + 2 * k_) > -0.25; a_ = a_[there & dry(r_, a_, 1.7)]; n_ = len(a_)
+    deep_ = own.random(n_); h_ = own.random(n_) ** 0.7 * (0.75 + 0.3 * np.sin(a_ * 77 + k_)) * M; p_ = at_ring(r_ + 0.06 + 0.24 * deep_, a_, 0) + up * (z0_ + 0.03 + h_ * (1 - 0.35 * (2 * deep_ - 1) ** 2))[:, None]
+    v1 = own.standard_normal((n_, 3)); v1 /= np.linalg.norm(v1, axis=1)[:, None]; v2 = np.cross(v1, own.standard_normal((n_, 3))); v2 /= np.linalg.norm(v2, axis=1)[:, None]; g_ = (0.07 + 0.07 * own.random(n_))[:, None] * M
+    add("leaf", np.stack([p_ - v1 * g_, p_ + v2 * g_ * 0.6, p_ + v1 * g_, p_ - v2 * g_ * 0.6], 1), np.array([(0.035, 0.08, 0.024)]) * (0.6 + 0.8 * own.random(n_))[:, None], own.random(n_))
+    add("dark", strip_of(r_ + 0.33, z0_ + 0.05, r_ + 0.03, z0_ + 0.05, 0, TAU, 720)[0][dry(r_, (np.arange(720) + 0.5) / 720 * TAU, 1.7)], (0.02, 0.016, 0.012))
+say("the ground")
