@@ -1,7 +1,7 @@
 # Runs inside make.py after ground.py and before the plain shapes of the plan are drawn, and shares its names. What stands on the rim, built like a works builds it:
 # tanks with ladders and valves, pipes with flanges, boxes with fans, containers, and the docks with their ships.
 # The plan keeps its say: where a thing stands and how large it is comes from there, nothing here looks like a lit window.
-PAINTED = []  # words for make.py to paint: text, height of a capital, colour, and where a point (x, y) of the word is in the world; x and y in metres
+PAINTED = []  # words for make.py to paint: text, height of a capital, colour, where a point (x, y) of the word is in the world (x and y in metres), how often to cut its triangles
 GALVA, DARK_, OFFWHITE, RED_, YELLOW_ = (0.34, 0.345, 0.35), (0.045, 0.046, 0.05), (0.46, 0.45, 0.42), (0.34, 0.022, 0.014), (0.50, 0.33, 0.03)
 
 def spot_(b, x, y, z, foot):
@@ -99,7 +99,7 @@ def tanks_(b):
     # its name, painted around it, and the lamp above
     for i, q in enumerate(b):
         word = lambda z0, q=q, f=foot[i]: lambda x, y: spot_(np.full(len(x), q), np.sin(x / R) * (R + 0.006), np.cos(x / R) * (R + 0.006), z0 + y, f)
-        PAINTED.append((["LH2", "LOX", "N2", "H2O"][group[i] % 4], 0.52, (0.035, 0.037, 0.04) if group[i] % 4 != 1 else (0.60, 0.60, 0.58), word(4.02))); PAINTED.append((f"T{group[i] + 1:02d}-{i % 4 + 1}", 0.17, (0.035, 0.037, 0.04) if group[i] % 4 != 1 else (0.60, 0.60, 0.58), word(3.66)))
+        PAINTED.append((["LH2", "LOX", "N2", "H2O"][group[i] % 4], 0.52, (0.035, 0.037, 0.04) if group[i] % 4 != 1 else (0.60, 0.60, 0.58), word(4.02), 2)); PAINTED.append((f"T{group[i] + 1:02d}-{i % 4 + 1}", 0.17, (0.035, 0.037, 0.04) if group[i] % 4 != 1 else (0.60, 0.60, 0.58), word(3.66), 1))
     pipe_("steel", b, [(0, R - 0.02, 5.42), (0, R + 0.52, 5.62), (0, R + 0.58, 5.52)], 0.022, DARK_, foot, 8, 0.04); p = spot_(b, 0, R + 0.58, 5.50, foot); lathe("dark", p, [(0.0, 0.03), (0.05, 0.03), (0.16, -0.05), (0.19, -0.10), (0.18, -0.10), (0.05, 0.0)], DARK_, 20); lathe(light("lamps", KELVIN[2], 150), p, [(0.045, -0.02), (0.060, -0.07), (0.035, -0.11), (0.0, -0.12)], n=12)
 
 def under_tanks_(b):
@@ -152,7 +152,7 @@ def pipes_(c):
 def containers_(b):
     """steel boxes with walls in folds, posts with castings at the corners, a number, and rust where they were hit"""
     rim_ = np.random.default_rng(9016); hx, hy, hz = A["HX"][b[0]] / M, A["HY"][b[0]] / M, A["HZ"][b[0]] / M; f = A["Z"][b]; n = len(b)
-    paint = np.array([(0.22, 0.035, 0.022), (0.022, 0.075, 0.17), (0.40, 0.11, 0.018), (0.30, 0.30, 0.29), (0.035, 0.13, 0.085), (0.50, 0.49, 0.46), (0.10, 0.045, 0.10), (0.42, 0.28, 0.03)])[rim_.choice(8, n, p=[0.22, 0.20, 0.13, 0.13, 0.11, 0.12, 0.03, 0.06])] * (0.8 + 0.35 * rim_.random(n))[:, None]
+    paint = np.array([(0.22, 0.035, 0.022), (0.022, 0.075, 0.17), (0.40, 0.11, 0.018), (0.30, 0.30, 0.29), (0.035, 0.13, 0.085), (0.50, 0.49, 0.46), (0.10, 0.045, 0.10), (0.42, 0.28, 0.03)])[rim_.choice(8, n, p=[0.22, 0.20, 0.13, 0.13, 0.11, 0.12, 0.03, 0.06])] * (0.62 + 0.38 * rim_.random(n))[:, None]; paint = paint + (paint.mean(1, keepdims=True) * 1.15 + 0.012 - paint) * (0.12 + 0.45 * rim_.random(n))[:, None]  # the sun took some of the colour
     slab_("welded", b, 0, -0.03, 0.01, hx - 0.03, hy - 0.05, hz - 0.03, paint * 0.92, f)
     x0, pitch = -hx + 0.13, 0.208; many = int((2 * hx - 0.26) / pitch); pitch = (2 * hx - 0.26) / many; line = [(x0 + (i + t) * pitch, d) for i in range(many) for t, d in ((0.0, 0.0), (0.34, 0.0), (0.50, -0.036), (0.84, -0.036))] + [(hx - 0.13, 0.0)]
     sheet_("welded", b, [[(xa, hy - 0.012 + da, -hz + 0.13), (xb, hy - 0.012 + db, -hz + 0.13), (xb, hy - 0.012 + db, hz - 0.09), (xa, hy - 0.012 + da, hz - 0.09)] for (xa, da), (xb, db) in zip(line[:-1], line[1:])], paint, f)
@@ -162,8 +162,8 @@ def containers_(b):
         for z in (-hz + 0.06, hz - 0.06): slab_("steel", b, e * (hx - 0.085), hy - 0.075, z, 0.09, 0.085, 0.062, (0.16, 0.15, 0.145), f); sheet_("dark", b, [[(e * (hx - 0.085) - 0.035, hy + 0.0115, z - 0.028), (e * (hx - 0.085) + 0.035, hy + 0.0115, z - 0.028), (e * (hx - 0.085) + 0.035, hy + 0.0115, z + 0.028), (e * (hx - 0.085) - 0.035, hy + 0.0115, z + 0.028)]], (0.004, 0.004, 0.004), f)
     for i, q in enumerate(b):
         pale = (0.60, 0.60, 0.58) if paint[i].max() < 0.42 else (0.05, 0.05, 0.05); flat_ = lambda x_, z_, q=q, f_=f[i]: lambda x, y: spot_(np.full(len(x), q), x_ + x, hy - 0.006, z_ + y, f_)
-        PAINTED.append((f"SPCU {rim_.integers(100000, 999999)} {rim_.integers(10)}", 0.115, pale, flat_(hx - 0.95, hz - 0.33)))
-        if rim_.random() < 0.45: PAINTED.append((str(rim_.choice(["SPIN", "HALO", "NIMBUS", "STRATUS", "ORBITAL"])), 0.42, pale, flat_(-0.35, -0.22)))
+        PAINTED.append((f"SPCU {rim_.integers(100000, 999999)} {rim_.integers(10)}", 0.115, pale, flat_(hx - 0.95, hz - 0.33), 0))
+        if rim_.random() < 0.45: PAINTED.append((str(rim_.choice(["SPIN", "HALO", "NIMBUS", "STRATUS", "ORBITAL"])), 0.42, pale, flat_(-0.35, -0.22), 0))
 def racks_(p):
     """what the containers stand on; p: the left post of each rack"""
     f = np.full(len(p), -5 + 0.72); m = 2.15 / M
@@ -200,14 +200,15 @@ def docks_(d):
         v = (c == row).all(1)
         for e in (-1, 1): x = e * (half - 0.02); sheet_(light("neon", row, 4.0), d[v], [[(x - 0.018, 0.634, 0.35), (x + 0.018, 0.634, 0.35), (x + 0.018, 0.634, top - 0.35), (x - 0.018, 0.634, top - 0.35)]], (1, 1, 1), foot[v])
     # lamps under the beam: they look down, so one sees the floor and not them
-    awake = rim_.random(n) < 0.80; warm_ = rim_.random(n) < 0.35
-    for w_, colour in ((warm_, KELVIN[1]), (~warm_, KELVIN[3])): [flood_(d[awake & w_], x, 0.45, top - 0.42, foot[awake & w_], 300, colour, (0.26, 0.11)) for x in (-3.3, 0.0, 3.3)] if (awake & w_).any() else None
-    for x in (-3.3, 0.0, 3.3): slab_("steel", d, x, 0.45, top - 0.20, 0.04, 0.04, 0.16, DARK_, foot)
+    awake = rim_.random(n) < 0.55; warm_ = rim_.random(n) < 0.35
+    for w_, colour in ((warm_, KELVIN[1]), (~warm_, KELVIN[3])): [flood_(d[awake & w_], x, 1.5, top - 0.42, foot[awake & w_], 105, colour, (0.26, 0.11)) for x in (-3.3, 0.0, 3.3)] if (awake & w_).any() else None
+    for x in (-3.3, 0.0, 3.3): slab_("steel", d, x, 1.15, top - 0.28, 0.03, 0.42, 0.03, DARK_, foot)
     # what carries the floor
     for x in (-4.6, 0.0, 4.6): rods("steel", spot_(d, x, edge - 0.5, -0.28, foot), spot_(d, x, wall, -2.15, foot), 0.095 * M, rgb=DARK_, n=12); slab_("steel", d, x, wall + 0.03, -2.1, 0.24, 0.03, 0.26, DARK_, foot); slab_("steel", d, x, (edge + wall) / 2, -0.36, 0.09, (edge - wall) / 2 - 0.2, 0.10, DARK_, foot)
-    # things that lie around: an extinguisher, a hose on its reel
-    rods("carpaint", spot_(d, 4.55, back + 0.16, 0.95, foot), spot_(d, 4.55, back + 0.16, 1.42, foot), 0.075 * M, rgb=(0.42, 0.012, 0.01), n=14); axle_("carpaint", d, (4.55, back + 0.16, 1.42), (0, 0, 1), [(0.075, 0.0), (0.05, 0.04), (0.02, 0.05), (0.02, 0.09), (0.0, 0.09)], (0.42, 0.012, 0.01), foot, 14)
-    axle_("carpaint", d, (-4.5, back + 0.10, 1.35), (0, 1, 0), steps_((0.0, 0.0), (0.34, 0.0), (0.34, 0.02), (0.20, 0.02), (0.20, 0.20), (0.34, 0.20), (0.34, 0.22), (0.0, 0.22)), (0.36, 0.014, 0.01), foot, 24); axle_("dark", d, (-4.5, back + 0.125, 1.35), (0, 1, 0), [(0.28, 0.0), (0.30, 0.04), (0.28, 0.08), (0.30, 0.12), (0.28, 0.165)], (0.02, 0.02, 0.022), foot, 24)
+    # on the inner sides of the posts: an extinguisher, a hose on its reel
+    x = half - 0.10; rods("carpaint", spot_(d, x, 0.15, 0.95, foot), spot_(d, x, 0.15, 1.42, foot), 0.075 * M, rgb=(0.42, 0.012, 0.01), n=14); axle_("carpaint", d, (x, 0.15, 1.42), (0, 0, 1), [(0.075, 0.0), (0.05, 0.04), (0.02, 0.05), (0.02, 0.09), (0.0, 0.09)], (0.42, 0.012, 0.01), foot, 14)
+    at = (-half, 0.05, 1.35); axle_("carpaint", d, at, (1, 0, 0), steps_((0.33, 0.02), (0.33, 0.035), (0.24, 0.035), (0.24, 0.02)), (0.36, 0.014, 0.01), foot, 28); axle_("carpaint", d, (-half + 0.20, 0.05, 1.35), (1, 0, 0), steps_((0.33, 0.0), (0.33, 0.015), (0.27, 0.015), (0.27, 0.0)), (0.36, 0.014, 0.01), foot, 28); axle_("dark", d, (-half + 0.035, 0.05, 1.35), (1, 0, 0), [(0.15, 0.0), (0.29, 0.005), (0.30, 0.04), (0.285, 0.08), (0.30, 0.12), (0.29, 0.16), (0.10, 0.163), (0.0, 0.165)], (0.02, 0.02, 0.022), foot, 28)
+    for t in (0, math.pi / 3, 2 * math.pi / 3): rods("carpaint", spot_(d, -half + 0.21, 0.05 + 0.3 * math.cos(t), 1.35 + 0.3 * math.sin(t), foot), spot_(d, -half + 0.21, 0.05 - 0.3 * math.cos(t), 1.35 - 0.3 * math.sin(t), foot), 0.012 * M, rgb=(0.36, 0.014, 0.01), n=6)
     return d[DOCKED], foot[DOCKED]
 
 def bulkheads_(b):
@@ -231,8 +232,11 @@ def step_aside():
     """in the plan people walk where tanks, pipes and ships are solid now: they go and work on the floor of the nearest dock, next to its ship"""
     rim_ = np.random.default_rng(9019); i = np.flatnonzero(LEGS & (A["Z"] < -2) & (np.hypot(A["X"], A["Y"]) > 100)); turn = lambda b: np.arctan2(A["Y"][b], A["X"][b]); apart = lambda a, b: np.angle(np.exp(1j * (a[:, None] - b[None]))) * 100
     a, r = turn(i), np.hypot(A["X"][i], A["Y"][i]); blocked = np.concatenate([turn(HEADER), turn(CUPBOARD) - 0.01, turn(RACK) + 0.0215]); gates = turn(DOCK); away = apart(a, gates); near = np.abs(away).argmin(1); x = away[np.arange(len(i)), near]; feet = A["Z"][i] - A["HZ"][i]
-    moved = (np.abs(apart(a, blocked)) < 2.3).any(1); beside = ~moved & (feet > -4.3) & DOCKED[near] & (np.abs(x) < 0.85); side = np.where(rim_.random(len(i)) < 0.5, -1, 1) * (0.92 + 0.72 * rim_.random(len(i)))
-    new_a = np.where(moved | beside, gates[near] + side / 100, a); new_r = np.where(moved, 100.45 + 1.25 * rim_.random(len(i)), r); new_z = np.where(moved, -4.188, feet)
+    moved = (np.abs(apart(a, blocked)) < 2.3).any(1); beside = ~moved & (feet > -4.3) & DOCKED[near] & (np.abs(x) < 0.85); side = np.where(rim_.random(len(i)) < 0.5, -1, 1) * (0.92 + 0.72 * rim_.random(len(i))); far_ = 0.45 + 1.25 * rim_.random(len(i))
+    for g in np.unique(near[moved]):  # a place of their own for each
+        w = np.flatnonzero(moved & (near == g)); places = [(s * x_, y_) for s in (-1, 1) for x_ in (0.95, 1.28, 1.61) for y_ in (0.5, 0.88, 1.26, 1.64)]; order = rim_.permutation(len(places))
+        for k, one in enumerate(w): side[one], far_[one] = np.array(places[order[k % len(places)]]) + 0.05 * rim_.standard_normal(2)
+    new_a = np.where(moved | beside, gates[near] + side / 100, a); new_r = np.where(moved, 100.0 + far_, r); new_z = np.where(moved, -4.188, feet)
     for k in "XYZ": A[k] = A[k].copy()
     for part in range(3): A["X"][i + part] += np.cos(new_a) * new_r - np.cos(a) * r; A["Y"][i + part] += np.sin(new_a) * new_r - np.sin(a) * r; A["Z"][i + part] += new_z - feet
     return int(moved.sum()), int(beside.sum())

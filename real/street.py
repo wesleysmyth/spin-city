@@ -112,15 +112,47 @@ boxes_at("clad", a_, 95.15, 0.0, [(0, 0, 2.52, 2.3, 0.82, 0.045)], (0.06, 0.062,
 for x0_, x1_ in ((-2.0, -0.05), (0.05, 2.0)): add("pane", np.stack([place_of(a_, 95.15, 0.0, x_, 0.68, h_) for x_, h_ in ((x0_, 0.22), (x1_, 0.22), (x1_, 2.36), (x0_, 2.36))], 1), (0.5, 0.5, 0.5))
 add(light("lamps", KELVIN[2], 30), np.stack([place_of(a_, 95.15, 0.0, x_, y_, 2.47) for x_, y_ in ((-2.0, -0.03), (-2.0, 0.03), (2.0, 0.03), (2.0, -0.03))], 1))
 # tables under umbrellas, a small warm lamp in each
+def umbrella(p, rgb, turn):
+    """eight ribs and canvas between them: it hangs a little between two ribs, and its border is straight from tip to tip"""
+    each, rows_ = 6, 9; n_ = 8 * each; a = np.arange(n_) / n_ * TAU; u = (np.arange(n_) % each) / each * 2 - 1; t = np.linspace(0.02, 1, rows_)[:, None]; R_ = 1.52; slack = 1 - u**2
+    r = R_ * t * math.cos(math.pi / 8) / np.cos(math.pi / 8 * u) * (1 - 0.025 * slack * t); z = 2.60 - 0.47 * t**1.2 - 0.045 * slack * np.sin(math.pi * np.minimum(1, t * 0.97)); r = np.concatenate([r, r[-1:] * 1.002, r[-1:] * 0.998]); z = np.concatenate([z, z[-1:] - 0.10, z[-1:] - 0.17 + 0.035 * u**2])
+    b = a[None] + turn[:, None]; shape = np.stack([(r[None] * np.cos(b)[:, None]), (r[None] * np.sin(b)[:, None]), np.broadcast_to(z, (len(p), *z.shape))], -1); skin_of("canvas", p[:, None] + shape.reshape(len(p), -1, 3) * M, grid(len(r), n_), rgb)
+    for k in range(8):
+        w = turn + k * TAU / 8; way = np.stack([np.cos(w), np.sin(w), 0 * w], -1); at = lambda t_, dz=0.0: p + (way * R_ * t_ + up * (2.60 - 0.47 * t_**1.2 - 0.014 + dz)) * M
+        for t0, t1 in ((0.02, 0.35), (0.35, 0.70), (0.70, 0.995)): rods("steel", at(t0), at(t1), 0.007 * M, rgb=(0.20, 0.20, 0.20), n=5)
+        rods("steel", at(0.52), p + up * 2.14 * M, 0.006 * M, rgb=(0.20, 0.20, 0.20), n=5)
+    lathe("dark", p, [(0.024, 2.10), (0.045, 2.11), (0.045, 2.18), (0.024, 2.19)], (0.06, 0.06, 0.06), 12); lathe("dark", p, [(0.05, 2.595), (0.05, 2.62), (0.02, 2.66), (0.028, 2.69), (0.0, 2.72)], (0.06, 0.06, 0.06), 12)
+def chair(seat, look, brown):
+    """a chair of bent wood: two hoops make its back, the larger one goes down to the ground as the hind legs"""
+    f = unit_(look * np.array([1, 1, 0])); s_ = np.cross(up, f); way = lambda q: seat[:, None] + (f[:, None] * q[None, :, :1] + s_[:, None] * q[None, :, 1:2] + up * q[None, :, 2:]) * M; mat, rgb = ("wood", (0.105, 0.05, 0.026)) if brown else ("dark", (0.035, 0.036, 0.038))
+    lathe(mat, seat, [(0.0, 0.440), (0.19, 0.440), (0.205, 0.450), (0.205, 0.462), (0.19, 0.472), (0.10, 0.466), (0.0, 0.464)], rgb, 28)
+    half_ = [(-0.21, -0.18, 0.0), (-0.165, -0.165, 0.45), (-0.235, -0.165, 0.90)]; hoop = fillet(np.array(half_ + [(x, -y, z) for x, y, z in half_[::-1]]), 0.145, 8); sweep_(mat, way(hoop), 0.0135, f, rgb, 8)
+    half_ = [(-0.165, -0.105, 0.455), (-0.225, -0.10, 0.79)]; sweep_(mat, way(fillet(np.array(half_ + [(x, -y, z) for x, y, z in half_[::-1]]), 0.095, 8)), 0.0095, f, rgb, 7)
+    for e in (-1, 1): rods(mat, way(np.array([(0.18, 0.165 * e, 0.0)]))[:, 0], way(np.array([(0.135, 0.125 * e, 0.445)]))[:, 0], 0.0125 * M, 0.014 * M, rgb=rgb, n=8)
+    q = np.arange(24) / 24 * TAU; sweep_(mat, way(np.stack([0.155 * np.cos(q) - 0.01, 0.155 * np.sin(q), np.full(24, 0.235)], -1)), 0.008, np.broadcast_to(up, f.shape), rgb, 6, True)
+def served(p, way, dice_):
+    """what somebody ordered, in front of their chair"""
+    n_ = len(p); what = dice_.random(n_); side_ = np.cross(up, way); at = lambda far, e: p + (way * far + side_ * e + up * 0.7455) * M
+    c_ = at(0.24, 0.06)[what < 0.42]
+    if len(c_): lathe("gloss", c_, [(0.0, 0.004), (0.045, 0.004), (0.074, 0.012), (0.075, 0.015), (0.045, 0.008), (0.0, 0.007)], (0.62, 0.61, 0.58), 24); lathe("gloss", c_, [(0.020, 0.008), (0.024, 0.010), (0.037, 0.052), (0.039, 0.066), (0.036, 0.066), (0.033, 0.052), (0.020, 0.016)], (0.62, 0.61, 0.58), 20); lathe("gloss", c_, [(0.034, 0.056), (0.0, 0.0565)], (0.045, 0.018, 0.007), 16)
+    g_ = (what >= 0.36) & (what < 0.86); c_ = at(0.20, -0.09)[g_]; kinds_ = dice_.integers(3, size=len(c_))
+    if len(c_): lathe("pane", c_, [(0.0, 0.002), (0.029, 0.002), (0.0345, 0.135), (0.0325, 0.135), (0.0275, 0.009), (0.0, 0.009)], (0.5, 0.5, 0.5), 20)
+    for k, rgb in enumerate([(0.42, 0.17, 0.02), (0.13, 0.006, 0.012), (0.50, 0.30, 0.05)]): lathe("gloss", c_[kinds_ == k], [(0.0, 0.010), (0.0272, 0.010), (0.0310, 0.092), (0.0, 0.0925)], rgb, 18)
+    d_ = dice_.random(n_) < 0.33; lathe("gloss", at(0.27, 0.0)[d_ & (what > 0.5)], [(0.0, 0.003), (0.075, 0.003), (0.122, 0.015), (0.124, 0.018), (0.075, 0.008), (0.0, 0.007)], (0.60, 0.59, 0.57), 28)
+    m_ = dice_.random(n_) < 0.30; c_, w_, e_ = at(0.13, 0.17)[m_], way[m_], side_[m_]; add("paint", np.stack([c_ + (w_ * i * 0.105 + e_ * j * 0.072 + up * 0.002) * M for i, j in ((-1, -1), (1, -1), (1, 1), (-1, 1))], 1), (0.035, 0.05, 0.06))
+def candle(p, dice_):
+    """a small flame in a glass"""
+    c_ = (p + (np.array([0.11, 0.05, 0]) + up * 0.7455) * M)[dice_.random(len(p)) < 0.8]
+    if len(c_): lathe("pane", c_, [(0.0, 0.002), (0.034, 0.002), (0.038, 0.085), (0.036, 0.085), (0.032, 0.008)], (0.5, 0.5, 0.5), 18); lathe("gloss", c_, [(0.028, 0.006), (0.028, 0.034), (0.0, 0.031)], (0.70, 0.62, 0.46), 14); lathe(light("lamps", KELVIN[0], 120), c_, [(0.001, 0.036), (0.006, 0.044), (0.005, 0.054), (0.0, 0.068)], n=8)
 CLOTHS = np.array([(0.55, 0.50, 0.42), (0.30, 0.07, 0.045), (0.05, 0.09, 0.13), (0.42, 0.28, 0.10), (0.06, 0.12, 0.08)])
 for c_ in GATE + np.array([0.27, 0.5, 0.95, 1.5, 2.05, 2.9, 3.55, 4.4, 5.05, 5.9]):
     x_, y_ = np.meshgrid(np.arange(4) * 3.4 - 5.1, (0.0, 3.3)); x_, y_ = x_.ravel() + street_.random(8) * 0.5, y_.ravel() + street_.random(8) * 0.4; rr = 96.9 + y_ * M; a_ = c_ + x_ * M / rr; ok = free(a_, rr, 1.2); a_, rr = a_[ok], rr[ok]; n_ = len(a_)
     if not n_: continue
     p_ = at_ring(rr, a_, 0.0); rgb_ = CLOTHS[street_.integers(5)]
-    lathe("dark", p_, [(0.0, 0.0), (0.27, 0.0), (0.27, 0.05), (0.03, 0.07), (0.024, 2.62), (0.0, 2.66)], (0.10, 0.10, 0.10), 12); lathe("wood", p_, [(0.024, 0.715), (0.40, 0.715), (0.41, 0.73), (0.40, 0.745), (0.024, 0.745)], (0.26, 0.17, 0.10), 24)
-    lathe("cloth", p_, [(1.48, 1.98), (1.50, 2.14), (1.02, 2.34), (0.5, 2.50), (0.02, 2.60)], rgb_, 8); lathe(light("lamps", KELVIN[0], 90), p_, [(0.03, 2.20), (0.075, 2.16), (0.03, 2.12)], n=10)
+    lathe("dark", p_, [(0.0, 0.0), (0.27, 0.0), (0.27, 0.05), (0.03, 0.07), (0.024, 2.62), (0.0, 2.66)], (0.10, 0.10, 0.10), 12); lathe("wood", p_, [(0.024, 0.715), (0.40, 0.715), (0.41, 0.73), (0.40, 0.745), (0.024, 0.745)], (0.26, 0.17, 0.10), 32)
+    umbrella(p_, rgb_, street_.random(n_) * 0.8); lathe(light("lamps", KELVIN[0], 90), p_, [(0.03, 2.10), (0.075, 2.06), (0.03, 2.02)], n=10)
+    brown = street_.random() < 0.55
     for k_ in range(3):
-        t_ = street_.random(n_) * 0.7 + k_ * TAU / 3; cx_, cy_ = 0.72 * np.cos(t_)[:, None], 0.72 * np.sin(t_)[:, None]; seat = place_of(a_, rr, 0.0, cx_, cy_); STOOLS.append((seat, p_ - seat)); lathe("trim", seat, [(0.0, 0.44), (0.20, 0.44), (0.21, 0.455), (0.20, 0.47), (0.0, 0.475)], (0.12, 0.12, 0.12), 14)
-        for j_ in range(4): q_ = TAU * (j_ + 0.5) / 4; rods("dark", seat + np.array([0.17 * math.cos(q_), 0.17 * math.sin(q_), 0]) * M, seat + np.array([0.13 * math.cos(q_), 0.13 * math.sin(q_), 0.45]) * M, 0.011 * M, rgb=(0.05, 0.05, 0.05), n=5)
-        o2 = place_of(a_, rr, 0.0, cx_ * 1.26, cy_ * 1.26); side2 = np.cross(o2 - seat, up); side2 /= np.linalg.norm(side2, axis=1)[:, None]; add("trim", np.stack([o2 - side2 * 0.18 * M + up * 0.60 * M, o2 + side2 * 0.18 * M + up * 0.60 * M, o2 + side2 * 0.18 * M + up * 0.84 * M, o2 - side2 * 0.18 * M + up * 0.84 * M], 1), (0.12, 0.12, 0.12))
+        t_ = street_.random(n_) * 0.7 + k_ * TAU / 3; cx_, cy_ = 0.72 * np.cos(t_)[:, None], 0.72 * np.sin(t_)[:, None]; seat = place_of(a_, rr, 0.0, cx_, cy_); STOOLS.append((seat, p_ - seat)); chair(seat, p_ - seat, brown); served(p_, unit_(seat - p_), street_)
+    candle(p_, street_)
 say("the street")

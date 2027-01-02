@@ -50,7 +50,11 @@ def person_(node, math_, mat):
     what_ = attr(node, "tone", "Fac"); is_ = lambda k_: math_("COMPARE", what_, float(k_), 0.25); own_colour = node("ObjectInfo").outputs["Color"]; where = node("TexCoord").outputs["Object"]
     weave = node("TexNoise", in_Vector=where, in_Scale=45.0, in_Detail=4.0).outputs["Fac"]; who_ = node("ObjectInfo").outputs["Random"]; draw_ = lambda k_: math_("FRACT", math_("MULTIPLY", who_, k_))
     worn = node("VectorMath", operation="MULTIPLY", in_0=node("HueSaturation", in_Hue=draw_(17.31), in_Saturation=math_("ADD", 0.10, math_("MULTIPLY", math_("POWER", draw_(53.77), 1.6), 0.85)), in_Value=math_("ADD", 0.45, math_("MULTIPLY", draw_(113.9), 0.95)), in_Color=attr(node, "rgb")).outputs[0], in_1=own_colour).outputs[0]
-    col = node("MixRGB", in_0=is_(2), in_1=attr(node, "rgb"), in_2=worn).outputs[0]; col = node("VectorMath", operation="SCALE", in_0=col, in_Scale=math_("ADD", 0.84, math_("MULTIPLY", weave, 0.32))).outputs[0]
+    # hair: a figure is used many times, so its hair gets another colour each time; who is grey may stay so or dye it
+    own_hair = attr(node, "rgb"); pale_ = math_("GREATER_THAN", node("RGBToBW", in_Color=own_hair).outputs[0], 0.10); one_ = draw_(7.77); mix_ = lambda c_, a_, b__: node("MixRGB", in_0=c_, in_1=a_, in_2=b__).outputs[0]; over_ = lambda v_: math_("GREATER_THAN", one_, v_)
+    dyed = mix_(over_(0.88), mix_(over_(0.62), mix_(over_(0.28), (1, 1, 1, 1), (0.15, 0.095, 0.06, 1)), (0.05, 0.038, 0.034, 1)), (0.62, 0.36, 0.17, 1)); born = mix_(over_(0.86), mix_(over_(0.55), (1, 1, 1, 1), (2.6, 1.9, 1.35, 1)), (7.0, 4.4, 2.4, 1))
+    hair_ = node("VectorMath", operation="MULTIPLY", in_0=own_hair, in_1=mix_(pale_, born, dyed)).outputs[0]
+    col = node("MixRGB", in_0=is_(2), in_1=node("MixRGB", in_0=is_(1), in_1=attr(node, "rgb"), in_2=hair_).outputs[0], in_2=worn).outputs[0]; col = node("VectorMath", operation="SCALE", in_0=col, in_Scale=math_("ADD", 0.84, math_("MULTIPLY", weave, 0.32))).outputs[0]
     rough_ = math_("SUBTRACT", math_("ADD", 0.48, math_("MULTIPLY", is_(2), 0.42)), math_("MULTIPLY", math_("ADD", is_(4), is_(5)), 0.40))
     return node("BsdfPrincipled", in_Base_Color=col, in_Roughness=rough_, in_Sheen_Weight=math_("MULTIPLY", is_(2), 0.2)).outputs[0]
 def figures_in():

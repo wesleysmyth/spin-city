@@ -846,6 +846,8 @@ def within(quads, points):
     e_ = np.roll(quads, -1, 1) - quads; t_ = e_[:, None, :, 0] * (points[:, :, None, 1] - quads[:, None, :, 1]) - e_[:, None, :, 1] * (points[:, :, None, 0] - quads[:, None, :, 0])
     return ((t_ > 1e-9).all(-1) | (t_ < -1e-9).all(-1)).any(-1)
 lit_round, lit_spots = lit_at(round_it), lit_at(spots_); first_bad = None
+mid_l, mid_d = lit_round.mean(1), dark_at(round_it).mean(1); wide_l, wide_d = np.linalg.norm(lit_round - mid_l[:, None], axis=2).max(1), np.linalg.norm(dark_at(round_it) - mid_d[:, None], axis=2).max(1)
+close_by = np.linalg.norm(mid_l[pair_l] - mid_d[pair_d], axis=1) < wide_l[pair_l] + wide_d[pair_d] + 1e-6; pair_d, pair_l = pair_d[close_by], pair_l[close_by]
 for _ in range(16):
     dark_round, dark_spots = dark_at(round_it), dark_at(spots_)
     bad_ = np.concatenate([within(lit_round[pair_l[i_ : i_ + 200000]], dark_spots[pair_d[i_ : i_ + 200000]]) | within(dark_round[pair_d[i_ : i_ + 200000]], lit_spots[pair_l[i_ : i_ + 200000]]) for i_ in range(0, len(pair_d), 200000)]) if len(pair_d) else np.zeros(0, bool)
@@ -863,8 +865,9 @@ say("rooms")
 
 # ---- everything else that stands in the city ----
 exec(compile(open(f"{HERE}/ground.py").read(), "ground.py", "exec"))
-exec(compile(open(f"{HERE}/street.py").read(), "street.py", "exec"))
 exec(compile(open(f"{HERE}/rim.py").read(), "rim.py", "exec"))
+exec(compile(open(f"{HERE}/walls.py").read(), "walls.py", "exec"))
+exec(compile(open(f"{HERE}/street.py").read(), "street.py", "exec"))
 size = np.maximum(np.maximum(A["HX"], A["HY"]), A["HZ"])
 q = np.flatnonzero((kind == METAL) & ~SLIM & ~OURS)
 tone = dice.random(len(q))
@@ -908,7 +911,7 @@ for q in np.flatnonzero(kind == TERRACE):
     washed(A["HX"][q], z, m, on, h[on, :3] * 0.85 + 0.15, 7 * (0.7 + 0.5 * dice.random(on.sum())))
 a = (np.arange(560) + 0.5) / 560 * TAU; on = (dice.random(560) > 0.05) & dry(100.0, a, 1.3)
 washed(100.0, 0.0, 560, on, np.broadcast_to((0.45, 0.88, 1.0), (int(on.sum()), 3)), 8 * (0.7 + 0.5 * dice.random(on.sum())))
-c, a = strip_of(100.02, -4.97, 100.02, -4.92, 0, TAU, 560); glow(c[::2], "neon", (1.0, 0.35, 0.15), 3)
+c, a = strip_of(100.02, -4.955, 100.02, -4.932, 0, TAU, 560); glow(c[::2], "neon", (1.0, 0.35, 0.15), 3.5)
 for r0, r1, s in [(27.5, 27.7, 5), (16.3, 16.5, 5), (0.01, 2.2, 7)]: glow(strip_of(r1, 24.03, r0, 24.03, 0, TAU, 240)[0], "neon", (0.4, 0.88, 1.0), s)
 for q in np.flatnonzero(kind == PAD):
     for r0, r1, c, s in [(5.05, 5.2, (1, 0.66, 0.3), 3), (2.95, 3.05, (0.9, 0.95, 1), 2.5)]:
@@ -1214,6 +1217,9 @@ def fabric(node, math_, mat):
     col = node("VectorMath", operation="SCALE", in_0=attr(node, "rgb"), in_Scale=math_("ADD", 0.5, math_("ADD", math_("MULTIPLY", weave, 0.55), math_("MULTIPLY", fold_, 0.45)))).outputs[0]
     b1 = node("Bump", in_Strength=0.5, in_Distance=0.02 * M, in_Height=fold_)
     return node("BsdfPrincipled", in_Base_Color=col, in_Roughness=0.92, in_Sheen_Weight=0.25, in_Normal=node("Bump", in_Strength=0.35, in_Distance=0.0015 * M, in_Height=weave, in_Normal=b1.outputs[0]).outputs[0]).outputs[0]
+def canvas(node, math_, mat):
+    """heavy cloth of an umbrella: a lamp below it shows through"""
+    return node("MixShader", in_0=0.30, in_1=fabric(node, math_, mat), in_2=node("BsdfTranslucent", in_Color=attr(node, "rgb")).outputs[0]).outputs[0]
 def screen_(node, math_, mat):
     """what people have on their screens at night: lines of text, most of them on a dark ground"""
     uv_ = node("SeparateXYZ", in_Vector=node("UVMap").outputs[0]); u, v_ = math_("MULTIPLY", uv_.outputs[0], 46.0), math_("MULTIPLY", uv_.outputs[1], 34.0); seed = attr(node, "tone", "Fac")
@@ -1247,7 +1253,7 @@ def picture(name, wide_, high_, strength):
 made = {
     "clad": joints(0.42, 1.25, 0.85, 0.006, "plate", dirt=0.5, metal=0.35), "brick": joints(0.9, 0.25, 0.075, 0.007, "brick", dirt=0.7), "concrete": joints(0.85, 2.4, 1.2, 0.008, "board", dirt=0.95), "gloss": solid(0.07, grain=0.8, dirt=0.25), "cover": round_edge(0.5, dirt=0.35, edge=0.002), "screen": screen_, "print": print_, "drops": drops, "veil": veil, "rapid": rapid, "trim": solid(0.35, 0.6, grain=3.0, dirt=0.4), "steel": solid(0.4, 0.7, dirt=0.5), "hull": solid(0.55, grain=0.8, dirt=0.8, bump=0.1),
     "street": solid(0.55, grain=0.6, dirt=0.6, bump=0.05, wet=True), "paint": round_edge(0.7, grain=4.0, dirt=0.14), "floor": boards, "wood": timber, "dark": round_edge(0.4, grain=5.0, dirt=0.3, edge=0.004),
-    "cloth": fabric, "grass": solid(0.9, grain=9.0, dirt=1.2, bump=0.5), "water": solid(0.04, dirt=0.1), "line": solid(0.7, grain=5.0, dirt=1.2), "stencil": solid(0.6, grain=7.0, dirt=0.8), "dusk": solid(0.9, dirt=0.3),
+    "cloth": fabric, "canvas": canvas, "grass": solid(0.9, grain=9.0, dirt=1.2, bump=0.5), "water": solid(0.04, dirt=0.1), "line": solid(0.7, grain=5.0, dirt=1.2), "stencil": solid(0.6, grain=7.0, dirt=0.8), "dusk": solid(0.9, dirt=0.3),
     "paving": paving, "welded": welded, "ringwall": ringwall, "asphalt": asphalt, "stone": solid(0.6, grain=5.0, dirt=0.55, bump=0.15), "pane": pane, "carpaint": carpaint, "carglass": solid(0.03, dirt=0.05), "tire": solid(0.8, dirt=0.3), "signface": lit_letter(1.0), "signside": lit_letter(0.22),
     "glass": glass, "glowcloth": glowcloth, "leaf": leaf, "curtain": cloth(0.33), "blind": blind, "books": books,
     "months": picture("months", plan["strips"]["months"]["wide"], plan["strips"]["months"]["high"], 0.10),
@@ -1258,7 +1264,7 @@ for o in list(bpy.data.objects): bpy.data.objects.remove(o)
 type_ = bpy.data.fonts.load(os.path.join(bpy.utils.resource_path("LOCAL"), "datafiles", "fonts", "Inter.woff2")); CAP = 0.727  # height of a capital in parts of the size
 def shape_of(text):
     """a word as triangles: x to the right, y up from the line, z from 0 (back) to 1 (front); and which triangles look to the front"""
-    cu = bpy.data.curves.new("word", "FONT"); cu.body, cu.font, cu.size, cu.extrude, cu.offset, cu.resolution_u = text, type_, 1.0, 0.5, 0.012, 5
+    cu = bpy.data.curves.new("word", "FONT"); cu.body, cu.font, cu.size, cu.extrude, cu.offset, cu.resolution_u = text, type_, 1.0, 0.5, 0.0 if "B" in text else 0.012, 5
     o_ = bpy.data.objects.new("word", cu); scene.collection.objects.link(o_); got = o_.evaluated_get(bpy.context.evaluated_depsgraph_get()); me = got.to_mesh(); me.calc_loop_triangles()
     v_ = np.empty(len(me.vertices) * 3, np.float32); me.vertices.foreach_get("co", v_); t_ = np.empty(len(me.loop_triangles) * 3, np.int32); me.loop_triangles.foreach_get("vertices", t_)
     v_, t_ = v_.reshape(-1, 3) + (0, 0, 0.5), t_.reshape(-1, 3); got.to_mesh_clear(); bpy.data.objects.remove(o_); assert len(t_) > 3, text
@@ -1277,10 +1283,14 @@ for text, middle, foot_, size_ in [(plan["login"].upper(), -math.pi / 2 + 0.34, 
         a_ = middle + turn_ + x_ / 100.0; p_ = at_ring(100.07 + 0.16 * v_[:, 2], a_, -4.9 + foot_ + v_[:, 1] * size_ / CAP)
         for name_, w_ in [("signface", front_), ("signside", ~front_ & ~back2)]: add(name_, p_[t_[w_]], (0.8, 0.95, 1.0))
 say("letters:", len(which))
+def front_area(c): v_, t_, front_, _ = shape_of(c); q_ = v_[t_[front_]][..., :2]; e1, e2 = q_[:, 1] - q_[:, 0], q_[:, 2] - q_[:, 0]; return float(np.abs(e1[:, 0] * e2[:, 1] - e1[:, 1] * e2[:, 0]).sum() / 2)
+say("ink of B, P, R, 8:", *[round(front_area(c), 4) for c in "BPR8"]); assert front_area("B") > 1.15 * front_area("P"), "the B has lost its lower half"
 WORDS = {}
-for text, size_, rgb_, put_ in PAINTED:  # words in paint: on tanks and containers
+for text, size_, rgb_, put_, finer in PAINTED:  # words in paint: on tanks and containers; finer: how often each triangle is cut in four, for round things
     if text not in WORDS: v_, t_, front_, _ = shape_of(text); WORDS[text] = ((v_[:, 0] - (v_[:, 0].min() + v_[:, 0].max()) / 2) / CAP, v_[:, 1] / CAP, t_[front_])
-    x_, y_, t_ = WORDS[text]; add("stencil", put_(x_ * size_, y_ * size_)[t_], rgb_)
+    x_, y_, t_ = WORDS[text]; flat_t = np.stack([x_, y_], -1)[t_]
+    for _ in range(finer): a_, b__, c_ = flat_t[:, 0], flat_t[:, 1], flat_t[:, 2]; ab, bc, ca_ = (a_ + b__) / 2, (b__ + c_) / 2, (c_ + a_) / 2; flat_t = np.concatenate([np.stack(x, 1) for x in ((a_, ab, ca_), (ab, b__, bc), (ca_, bc, c_), (ab, bc, ca_))])
+    add("stencil", put_(flat_t[..., 0].ravel() * size_, flat_t[..., 1].ravel() * size_).reshape(-1, 3, 3), rgb_)
 say("painted words:", len(PAINTED))
 GROUPS = ["rooms", "neon", "lamps", "signs", "key", "sky"]
 view = scene.view_layers[0]
