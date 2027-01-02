@@ -1,0 +1,56 @@
+name: real
+on:
+  push:
+    branches: [try-real]
+permissions:
+  contents: read
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    outputs:
+      shots: ${{ steps.read.outputs.shots }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: read
+        run: echo "shots=$(jq -c . real/shots.json)" >> "$GITHUB_OUTPUT"
+  draw:
+    needs: plan
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJson(needs.plan.outputs.shots) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Fetch Blender
+        shell: bash
+        run: |
+          curl -sSfL --retry 3 -o blender.tar.xz https://download.blender.org/release/Blender4.5/blender-4.5.18-linux-x64.tar.xz
+          echo "1109ac2261edee8d1074283ddefc6f150a7590e1d6c73ac00144ce64cc81ffad  blender.tar.xz" | sha256sum -c
+          mkdir blender && tar -xJf blender.tar.xz -C blender --strip-components=1
+          rm blender.tar.xz
+          sudo apt-get install -y -qq libxi6 libxxf86vm1 libxfixes3 libxrender1 libgl1 libegl1 libsm6 libxkbcommon0 > /dev/null 2>&1 || true
+      - name: Draw
+        env:
+          SHOT: ${{ matrix.shot }}
+          WIDE: ${{ matrix.wide }}
+          SAMPLES: ${{ matrix.samples }}
+        shell: bash
+        run: |
+          cat real/plan.bin.gz | gunzip > real/plan.bin
+          nproc; free -g | head -2
+          /usr/bin/time -v blender/blender -b --factory-startup --python-exit-code 1 -P real/make.py -- real "$SHOT" "$WIDE" "$SAMPLES" out 2>&1 | grep -v "^Fra:.*Sample [0-9]*[1-9]/" | tail -n 150
+          ls -la out
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: ${{ matrix.shot }}
+          path: out
+          compression-level: 1
+          retention-days: 3
