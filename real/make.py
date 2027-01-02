@@ -187,7 +187,7 @@ share = np.where(OFFICE[:, None], WALLS[:, 9], WALLS[:, 10]); share = np.cumsum(
 STYLE = np.minimum((dice.random(4000)[:, None] > share).sum(1), len(WALLS) - 1)
 MATS = ["clad", "gloss", "brick", "concrete"]
 SKIN = np.array([dice.choice(4, p=p_) for p_ in np.array([(0.35, 0, 0.40, 0.25), (0.35, 0.65, 0, 0), (0.45, 0.1, 0.15, 0.30), (0.50, 0, 0.15, 0.35), (0.1, 0, 0.1, 0.8), (0.3, 0, 0.3, 0.4)])[STYLE]])
-TINTS = dict(clad=[(0.055, 0.057, 0.065), (0.10, 0.10, 0.105), (0.33, 0.32, 0.30), (0.20, 0.205, 0.215), (0.13, 0.095, 0.07)], gloss=[(0.012, 0.017, 0.02), (0.02, 0.022, 0.028), (0.015, 0.028, 0.027), (0.035, 0.028, 0.02), (0.05, 0.052, 0.056)], brick=[(0.21, 0.085, 0.055), (0.15, 0.065, 0.045), (0.30, 0.20, 0.13), (0.11, 0.075, 0.06), (0.36, 0.30, 0.22)], concrete=[(0.30, 0.29, 0.27), (0.42, 0.41, 0.39), (0.22, 0.22, 0.22), (0.36, 0.33, 0.28), (0.27, 0.28, 0.29)])
+TINTS = dict(clad=[(0.055, 0.057, 0.065), (0.10, 0.10, 0.105), (0.33, 0.32, 0.30), (0.20, 0.205, 0.215), (0.13, 0.095, 0.07)], gloss=[(0.012, 0.017, 0.02), (0.02, 0.022, 0.028), (0.015, 0.028, 0.027), (0.035, 0.028, 0.02), (0.05, 0.052, 0.056)], brick=[(0.17, 0.092, 0.066), (0.125, 0.072, 0.055), (0.27, 0.20, 0.145), (0.10, 0.08, 0.07), (0.33, 0.29, 0.235)], concrete=[(0.30, 0.29, 0.27), (0.42, 0.41, 0.39), (0.22, 0.22, 0.22), (0.36, 0.33, 0.28), (0.27, 0.28, 0.29)])
 COAT = np.array([TINTS[MATS[m_]][int(r_ * 5)] for m_, r_ in zip(SKIN, dice.random(4000))])
 skin = lambda q: COAT[of_day(q)]
 def walls_of(points, rgb, q, w=None):
@@ -225,7 +225,8 @@ slats = belt & (FINE > 3)
 for k_ in range(5): brick_("dark", 0, 1, -0.04 + (H0 + 0.01) * k_ / 5, -0.04 + (H0 + 0.01) * k_ / 5 + 0.25 * (H0 + 0.02) / 5, -0.37 * M, -0.34 * M, slats, np.full((K, 3), 0.05))
 fin = (FINS > 0) & (dice.random(4000)[hd] < 0.85)
 fw = np.where(FINS > 0.2, 0.17, 0.03) * mx
-brick_("trim", -fw, fw, 0, 1, -FINS * M, 0, fin, frame_ * 1.15)
+brick_("trim", -fw, fw, 0, 1, -FINS * M, 0, fin & (FINS < 0.2), frame_ * 1.15)
+for i_, name_ in enumerate(MATS): brick_(name_, -fw, fw, 0, 1, -FINS * M, 0, fin & (FINS > 0.2) & (SKIN[hd] == i_), panel)  # piers are of the same stone as the wall
 # the glass: panes between posts, and no pane stands quite straight, so no two mirror the same piece of sky
 for c_ in range(1, 4):
     w = np.flatnonzero(POSTS == c_)
@@ -430,11 +431,11 @@ for m_ in spires:
 for (mat_, rgb_, n_), v in bars.items():
     rods(mat_, np.concatenate([a_ for a_, *_ in v]), np.concatenate([b__ for _, b__, _ in v]), np.concatenate([np.full(len(a_), r_) for a_, _, r_ in v]), rgb=rgb_, n=n_)
 if red_at:
-    r_ = np.array(red_at); e_ = 0.11 * M
+    r_ = np.array(red_at); e_ = 0.065 * M
     for f in [[(-1, -1), (1, -1), (1, 1), (-1, 1)]]:
         for ax_ in range(3):
             for s_ in (-1, 1):
-                o_ = np.insert(np.array(f, float), ax_, s_, axis=1) * e_; glow(r_[:, None] + o_[None], "lamps", (1.0, 0.10, 0.05), 22)
+                o_ = np.insert(np.array(f, float), ax_, s_, axis=1) * e_; glow(r_[:, None] + o_[None], "lamps", (1.0, 0.06, 0.03), 30)
 say(len(spires), "masts")
 
 # ---- who owns the corners: two windows meet there, but only one room has space. Lit beats dark, then a coin for every corner and floor ----
@@ -781,9 +782,9 @@ y = np.maximum(rh * (1 - 0.2 - 0.5 * dice.random(n)), 0.2)
 add("blind", R([(-0.02, y, 0.07), (rw + 0.02, y, 0.07), (rw + 0.02, rh + 0.03, 0.07), (-0.02, rh + 0.03, 0.07)], half), (0.62, 0.60, 0.55))
 def drape(a, z, w, rgb):
     """cloth in folds from a[0] to a[1], as many strips as it takes"""
-    k = 22
+    k = 40; wave = dice.random((3, n)) * TAU  # no two curtains fall the same way
     for i in range(k):
-        f = lambda i: (a[0] + (a[1] - a[0]) * i / k, 0.035 * math.sin(i * 2.1) + 0.02 * math.sin(i * 0.9))
+        f = lambda i: (a[0] + (a[1] - a[0]) * i / k, 0.045 * np.sin(i * 1.55 + 1.3 * np.sin(i * 0.31 + wave[0]) + wave[1]) + 0.02 * np.sin(i * 0.47 + wave[2]))
         (xa, za), (xb, zb) = f(i), f(i + 1)
         add("curtain", R([(xa, low + 0.03, z + za), (xb, low + 0.03, z + zb), (xb, rh + 0.05, z + zb), (xa, rh + 0.05, z + za)], w), rgb)
 tint = np.array([(0.62, 0.58, 0.50), (0.60, 0.60, 0.60), (0.45, 0.30, 0.24), (0.30, 0.36, 0.40), (0.55, 0.48, 0.36)])[dice.choice(5, n)]
@@ -796,12 +797,13 @@ if len(C):
     nc, day_c = len(C), np.maximum(day[b[C]], 0)
     warm_c = np.where(dice.random(nc) < 0.68, warm_house[day_c], dice.choice(6, nc, p=[0.36, 0.30, 0.18, 0.10, 0.045, 0.015]))
     glow_c = np.clip(0.9 * np.exp(0.5 * dice.standard_normal(nc)), 0.3, 2.5)[:, None] * KELVIN[warm_c] * np.array([(0.95, 0.90, 0.80), (0.95, 0.95, 0.95), (0.95, 0.72, 0.58), (0.72, 0.85, 0.95)])[dice.choice(4, nc, p=[0.4, 0.3, 0.15, 0.15])]
-    near_lamp = 0.25 + 0.5 * dice.random(nc)
-    k = 18
+    near_lamp = 0.25 + 0.5 * dice.random(nc); wave = dice.random((3, nc)) * TAU; of_k = np.zeros((3, K)); of_k[:, C] = wave
+    k = 44
     for i in range(k):
-        f = lambda i: DEEP + (0.055 + 0.018 * math.sin(i * 2.1) + 0.01 * math.sin(i * 0.9)) * M
+        phase = lambda i, w_: i * 1.25 + 1.5 * np.sin(i * 0.23 + w_[0]) + w_[1]
+        f = lambda i: DEEP + (0.075 + 0.03 * np.sin(phase(i, of_k)) + 0.015 * np.sin(i * 0.41 + of_k[2])) * M
         xa, xb = G0 + (G1 - G0) * i / k, G0 + (G1 - G0) * (i + 1) / k
-        fold = 0.82 + 0.18 * math.sin(i * 2.1 + 0.8)
+        fold = ((0.66 + 0.27 * np.sin(phase(i + 0.5, wave) + 0.9) + 0.07 * np.sin(i * 2.9 + wave[2])) * np.where(abs(i - k / 2 + 0.5) < 1, 0.72, 1.0))[:, None]  # two halves that meet in the middle
         add("glowcloth", Q([(xa, H0, f(i)), (xb, H0, f(i + 1)), (xb, H1, f(i + 1)), (xa, H1, f(i))], C), glow_c * fold, near_lamp, np.stack([np.stack([np.full(nc, (i + e) / k), np.full(nc, v_)], -1) for e, v_ in [(0, 0), (1, 0), (1, 1), (0, 1)]], 1))
 # what is not lit: a dark room, sometimes with a blind
 D = np.flatnonzero(~lit & loses)
@@ -1046,7 +1048,7 @@ made = {
     "clad": joints(0.42, 1.25, 0.85, 0.006, "plate", dirt=0.5, metal=0.35), "brick": joints(0.9, 0.25, 0.075, 0.007, "brick", dirt=0.7), "concrete": joints(0.85, 2.4, 1.2, 0.008, "board", dirt=0.95), "gloss": solid(0.07, grain=0.8, dirt=0.25), "cover": round_edge(0.5, dirt=0.35, edge=0.002), "screen": screen_, "print": print_, "trim": solid(0.35, 0.6, grain=3.0, dirt=0.4), "steel": solid(0.4, 0.7, dirt=0.5), "hull": solid(0.55, grain=0.8, dirt=0.8, bump=0.1),
     "street": solid(0.55, grain=0.6, dirt=0.6, bump=0.05, wet=True), "paint": round_edge(0.7, grain=4.0, dirt=0.14), "floor": boards, "wood": timber, "dark": round_edge(0.4, grain=5.0, dirt=0.3, edge=0.004),
     "cloth": fabric, "grass": solid(0.9, grain=9.0, dirt=1.2, bump=0.5), "water": solid(0.04, dirt=0.1), "line": solid(0.7, grain=5.0, dirt=1.2), "dusk": solid(0.9, dirt=0.3),
-    "glass": glass, "glowcloth": glowcloth, "leaf": leaf, "curtain": cloth(0.45), "blind": blind, "books": books,
+    "glass": glass, "glowcloth": glowcloth, "leaf": leaf, "curtain": cloth(0.33), "blind": blind, "books": books,
     "letters": picture("atlas", plan["atlas"]["all"], plan["atlas"]["high"], 3.0), "names": picture("names", plan["strips"]["names"]["wide"], plan["strips"]["names"]["high"], 3.5), "months": picture("months", plan["strips"]["months"]["wide"], plan["strips"]["months"]["high"], 2.5),
 }
 scene = bpy.context.scene
