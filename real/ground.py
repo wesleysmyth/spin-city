@@ -84,6 +84,29 @@ q_ = np.stack([world(b_, o_ + i * 0.13 * M, o_ + j * 0.33 * M, z_ - 0.014) for i
 SEDAN = [(1.00, 0.62, 0.57, 0.32, 0.76), (0.985, 0.74, 0.66, 0.24, 0.87), (0.93, 0.84, 0.74, 0.20, 0.95), (0.80, 0.92, 0.81, 0.19, 0.99), (0.62, 0.99, 0.87, 0.19, 1.0), (0.50, 1.12, 0.90, 0.19, 1.0), (0.34, 1.29, 0.92, 0.19, 1.0), (0.18, 1.41, 0.94, 0.19, 1.0), (0.02, 1.47, 0.95, 0.19, 1.0), (-0.24, 1.48, 0.96, 0.19, 1.0), (-0.48, 1.43, 0.97, 0.19, 1.0), (-0.68, 1.31, 0.98, 0.19, 0.99), (-0.84, 1.12, 0.98, 0.20, 0.96), (-0.94, 1.01, 0.95, 0.24, 0.92), (-0.985, 0.92, 0.86, 0.30, 0.87), (-1.0, 0.74, 0.70, 0.36, 0.80)]
 BUS = [(1.00, 1.05, 0.95, 0.34, 0.80), (0.985, 1.60, 1.00, 0.28, 0.90), (0.965, 2.25, 1.03, 0.26, 0.96), (0.93, 2.66, 1.05, 0.25, 0.99), (0.88, 2.80, 1.05, 0.25, 1.0), (0.5, 2.84, 1.05, 0.25, 1.0), (0.0, 2.84, 1.05, 0.25, 1.0), (-0.5, 2.84, 1.05, 0.25, 1.0), (-0.9, 2.82, 1.05, 0.25, 1.0), (-0.96, 2.70, 1.05, 0.26, 0.98), (-0.99, 2.40, 1.04, 0.28, 0.94), (-1.0, 1.9, 1.02, 0.32, 0.90)]
 PAINTS = np.array([(0.62, 0.62, 0.61), (0.012, 0.012, 0.014), (0.11, 0.115, 0.12), (0.34, 0.35, 0.36), (0.02, 0.05, 0.14), (0.22, 0.012, 0.01), (0.03, 0.07, 0.05), (0.45, 0.30, 0.06), (0.28, 0.24, 0.19)])
+def inside_bus(b_, spot, half, w_, way):
+    """floor, seats in rows, rails to hold on to, lamps in the ceiling, a wall behind the driver, and people who go home"""
+    n_ = len(b_); long_ = float(half[0, 0]); ride = np.random.default_rng(7003); s_of = lambda x: np.asarray(x, float) / long_
+    def box_(mat, x, y, z, hx, hy, hz, rgb, w=slice(None)):  # in metres: to the front, to the side, up
+        c = [(i * hx, j * hy) for i, j in ((-1, -1), (1, -1), (1, 1), (-1, 1))]; lo, hi = ([spot(s_of(x + i), (y + j) / w_, z + e * hz)[:, 0] for i, j in c] for e in (-1, 1))
+        for f in [lo[::-1], hi] + [[lo[i], lo[(i + 1) % 4], hi[(i + 1) % 4], hi[i]] for i in range(4)]: add(mat, np.stack(f, 1)[w], rgb)
+    box_("dark", -0.02 * long_, 0, 0.62, long_ * 0.90, 1.04, 0.02, (0.075, 0.078, 0.082)); box_("paint", -0.02 * long_, 0, 2.66, long_ * 0.88, 0.95, 0.02, (0.55, 0.55, 0.53))
+    for e in (-1, 1): box_("paint", -0.02 * long_, e * 1.06, 0.88, long_ * 0.90, 0.02, 0.25, (0.33, 0.34, 0.34))
+    for e in (-1, 1): add(light("lamps", (1.0, 0.95, 0.86), 7), np.concatenate([np.stack([spot(s_of(x + i * 0.5), (e * 0.55 + j * 0.05) / w_, 2.635)[:, 0] for i, j in ((-1, -1), (-1, 1), (1, 1), (1, -1))], 1) for x in np.arange(-long_ * 0.84, long_ * 0.80, 1.15)]))
+    rows = np.arange(-long_ * 0.80, long_ * 0.62, 0.86)
+    for x in rows:
+        if abs(x) < 0.55: continue  # the door in the middle
+        for e in (-1, 1):
+            for y in (0.42, 0.84):
+                box_("cloth", x, e * y, 1.04, 0.21, 0.19, 0.045, (0.035, 0.075, 0.15)); box_("cloth", x - 0.22, e * y, 1.38, 0.035, 0.19, 0.34, (0.035, 0.075, 0.15)); box_("dark", x - 0.262, e * y, 1.36, 0.006, 0.20, 0.36, (0.05, 0.05, 0.052))
+                sits = ride.random(n_) < 0.34
+                if FIGURES is not None and sits.any(): d_ = spot(s_of(x + 0.5), e * y / w_, 0.64)[:, 0] - spot(s_of(x), e * y / w_, 0.64)[:, 0]; someone(["sofa_phone", "sofa_relaxed", "desk_leaning_back"], spot(s_of(x - 0.02), e * y / w_, 0.64 + 0.0)[:, 0][sits], (d_ / np.linalg.norm(d_, axis=1)[:, None])[sits])
+            box_("steel", x - 0.25, e * 0.63, 1.76, 0.018, 0.16, 0.018, (0.42, 0.30, 0.03))
+    for x in np.arange(-long_ * 0.72, long_ * 0.66, 1.72):
+        for e in (-1, 1): rods("steel", spot(s_of(x), e * 0.24 / w_, 0.64)[:, 0], spot(s_of(x), e * 0.24 / w_, 2.64)[:, 0], 0.017 * M, rgb=(0.50, 0.36, 0.03), n=8)
+    for e in (-1, 1): rods("steel", spot(s_of(-long_ * 0.8), e * 0.24 / w_, 2.05)[:, 0], spot(s_of(long_ * 0.66), e * 0.24 / w_, 2.05)[:, 0], 0.016 * M, rgb=(0.50, 0.36, 0.03), n=8)
+    box_("dark", long_ * 0.70, 0.55, 1.45, 0.02, 0.50, 0.80, (0.05, 0.05, 0.052)); box_("dark", long_ * 0.86, 0.50, 1.10, 0.10, 0.45, 0.28, (0.02, 0.02, 0.022)); box_("cloth", long_ * 0.77, 0.52, 1.05, 0.22, 0.22, 0.05, (0.02, 0.02, 0.022))
+    if FIGURES is not None: d_ = spot(s_of(1.0), 0.0, 0.64)[:, 0] - spot(s_of(0.0), 0.0, 0.64)[:, 0]; someone(["desk_typing_1", "desk_typing_2"], spot(s_of(long_ * 0.77), 0.52 / w_, 0.64)[:, 0], d_ / np.linalg.norm(d_, axis=1)[:, None])
 car_ = np.flatnonzero(CAR); rc_ = np.hypot(A["X"][car_], A["Y"][car_]); car_, rc_ = car_[dry(rc_, np.arctan2(A["Y"][car_], A["X"][car_]), 3.0)], rc_[dry(rc_, np.arctan2(A["Y"][car_], A["X"][car_]), 3.0)]
 for is_bus, shape in [(False, SEDAN), (True, BUS)]:
     b_ = car_[(A["HZ"][car_] / M > 1) == is_bus]; n_ = len(b_)
@@ -99,7 +122,7 @@ for is_bus, shape in [(False, SEDAN), (True, BUS)]:
     side_ = np.isin(fj, [3, 4, 10, 11]) & roomy & (True if is_bus else ~np.isin(fi, [9]) | np.isin(fj, [3, 4, 10, 11])); front_ = np.isin(fj, [6, 7, 8]) & steep & (t_[fi] > (1.2 if is_bus else 0.98)) & (t_[fi + 1] > (1.2 if is_bus else 0.98))
     see_through = side_ | front_
     rgb_ = np.array([(0.55, 0.56, 0.56), (0.05, 0.12, 0.16)])[own.integers(2, size=n_)] if is_bus else PAINTS[own.choice(len(PAINTS), n_, p=[0.25, 0.19, 0.20, 0.13, 0.08, 0.06, 0.03, 0.02, 0.04])]
-    skin_of("carpaint", P_, f_[~see_through], rgb_); skin_of("carglass", P_, f_[see_through], (0.012, 0.014, 0.016))
+    skin_of("carpaint", P_, f_[~see_through], rgb_); skin_of("buspane" if is_bus else "carglass", P_, f_[see_through], (0.012, 0.014, 0.016))
     for e_ in (0, i_ - 1): add("carpaint", P_.reshape(n_, i_, j_, 3)[:, e_], rgb_)
     add("dark", np.stack([spot(a_, c_, 0.24 if not is_bus else 0.3)[:, 0] for a_, c_ in [(-0.93, -0.88), (0.93, -0.88), (0.93, 0.88), (-0.93, 0.88)]], 1), (0.01, 0.01, 0.01))
     rad_, turn_ = 0.47 if is_bus else 0.335, np.arange(20) / 20 * TAU
@@ -111,6 +134,8 @@ for is_bus, shape in [(False, SEDAN), (True, BUS)]:
     def plate(s__, y0, y1, z0, z1, off=0.012): return np.stack([world(b_, (s__ * half * way)[:, 0] + np.sign(s__) * way[:, 0] * off * M, np.full(n_, y_ * w_), ROAD_Z + z_ * M) for y_, z_ in [(y0, z0), (y1, z0), (y1, z1), (y0, z1)]], 1)
     for e_ in (-1, 1): add(light("lamps", (0.92, 0.97, 1.05), 130), plate(1.0, 0.42 * e_, 0.70 * e_, 0.50, 0.56) if not is_bus else plate(1.0, 0.45 * e_, 0.72 * e_, 0.62, 0.70))
     add(light("lamps", (0.85, 0.95, 1.1), 14), plate(1.0, -0.70, 0.70, 0.585, 0.60) if not is_bus else plate(1.0, -0.74, 0.74, 0.86, 0.88)); add(light("lamps", (1.0, 0.03, 0.012), 11), plate(-1.0, -0.74, 0.74, 0.66, 0.69) if not is_bus else plate(-1.0, -0.80, 0.80, 1.2, 1.24))
+
+    if is_bus: inside_bus(b_, spot, half / M, w_ / M, way)
 
 # ---- ships: a smooth trunk with a glass nose, short wings, two fans in rings, fins, and the lights that every flying thing must show ----
 b_ = np.flatnonzero(BODY); n_ = len(b_); k_ = (A["HY"][b_] / 0.8)[:, None]; base_ = A["Z"][b_][:, None] - 0.9 * k_

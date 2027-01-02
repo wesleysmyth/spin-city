@@ -867,6 +867,8 @@ say("rooms")
 exec(compile(open(f"{HERE}/ground.py").read(), "ground.py", "exec"))
 exec(compile(open(f"{HERE}/rim.py").read(), "rim.py", "exec"))
 exec(compile(open(f"{HERE}/walls.py").read(), "walls.py", "exec"))
+exec(compile(open(f"{HERE}/hull.py").read(), "hull.py", "exec"))
+exec(compile(open(f"{HERE}/gates.py").read(), "gates.py", "exec"))
 exec(compile(open(f"{HERE}/street.py").read(), "street.py", "exec"))
 size = np.maximum(np.maximum(A["HX"], A["HY"]), A["HZ"])
 q = np.flatnonzero((kind == METAL) & ~SLIM & ~OURS)
@@ -1034,11 +1036,11 @@ for text, middle, foot_, size_ in [(plan["login"].upper(), -math.pi / 2 + 0.34, 
         for name_, w_ in [("signface", front_), ("signside", ~front_ & ~back2)]: add(name_, p_[t_[w_]], (0.8, 0.95, 1.0))
 say("letters:", len(which))
 WORDS = {}
-for text, size_, rgb_, put_, finer in PAINTED:  # words in paint: on tanks and containers; finer: how often each triangle is cut in four, for round things
+for text, size_, rgb_, put_, finer, *on_ in PAINTED:  # words in paint: on tanks and containers; finer: how often each triangle is cut in four, for round things
     if text not in WORDS: v_, t_, front_, _ = shape_of(text); WORDS[text] = ((v_[:, 0] - (v_[:, 0].min() + v_[:, 0].max()) / 2) / CAP, v_[:, 1] / CAP, t_[front_])
     x_, y_, t_ = WORDS[text]; flat_t = np.stack([x_, y_], -1)[t_]
     for _ in range(finer): a_, b__, c_ = flat_t[:, 0], flat_t[:, 1], flat_t[:, 2]; ab, bc, ca_ = (a_ + b__) / 2, (b__ + c_) / 2, (c_ + a_) / 2; flat_t = np.concatenate([np.stack(x, 1) for x in ((a_, ab, ca_), (ab, b__, bc), (ca_, bc, c_), (ab, bc, ca_))])
-    add("stencil", put_(flat_t[..., 0].ravel() * size_, flat_t[..., 1].ravel() * size_).reshape(-1, 3, 3), rgb_)
+    add(on_[0] if on_ else "stencil", put_(flat_t[..., 0].ravel() * size_, flat_t[..., 1].ravel() * size_).reshape(-1, 3, 3), rgb_)
 say("painted words:", len(PAINTED))
 # ---- materials ----
 def material(name, build):
@@ -1173,6 +1175,15 @@ def seams(node, math_, u_, v_, wide_, high_, gap_):
     """how far inside its slab a place is (0 in the seam), and a number for the slab"""
     a_, b_ = math_("FRACT", u_), math_("FRACT", v_); e_ = math_("MINIMUM", math_("MULTIPLY", math_("MINIMUM", a_, math_("SUBTRACT", 1.0, a_)), wide_), math_("MULTIPLY", math_("MINIMUM", b_, math_("SUBTRACT", 1.0, b_)), high_))
     return smooth_step(node, e_, gap_ * 0.6, gap_ * 1.6), node("TexWhiteNoise", in_Vector=node("CombineXYZ", in_0=math_("FLOOR", u_), in_1=math_("FLOOR", v_), in_2=3.0).outputs[0]).outputs["Value"]
+def rain_(node, math_, where, lower):
+    """it has rained: where water stands (0 or 1, with a soft edge), and how wet the rest is. lower: places that lie a little deeper"""
+    low_ = math_("ADD", node("TexNoise", in_Vector=where, in_Scale=0.23, in_Detail=7.0, in_Roughness=0.52, in_Distortion=0.3).outputs["Fac"], lower)
+    return smooth_step(node, low_, 0.575, 0.592), smooth_step(node, low_, 0.40, 0.575)
+def wet_(node, math_, col, rough, bump_, puddle, film):
+    """a ground under water: wet stone is darker, and the water on it is a flat mirror of its own (a coat with the index of water), still where it stands, rough where it is only a film"""
+    dark_ = node("VectorMath", operation="SCALE", in_0=col, in_Scale=math_("SUBTRACT", 1.0, math_("MULTIPLY", math_("MAXIMUM", puddle, math_("MULTIPLY", film, 0.75)), 0.52))).outputs[0]
+    coat_ = math_("MAXIMUM", puddle, math_("MULTIPLY", film, 0.55)); still = math_("SUBTRACT", 0.17, math_("ADD", math_("MULTIPLY", puddle, 0.10), math_("MULTIPLY", film, 0.055)))
+    return node("BsdfPrincipled", in_Base_Color=dark_, in_Roughness=rough, in_Specular_IOR_Level=0.45, in_Normal=bump_, in_Coat_Weight=coat_, in_Coat_Roughness=still, in_Coat_IOR=1.33).outputs[0]
 def paving(node, math_, mat):
     """slabs of granite in rings, each a little different, worn and stained where people walk"""
     r_, turn_, _ = round_place(node, math_); where = node("VectorMath", operation="SCALE", in_0=node("NewGeometry").outputs["Position"], in_Scale=1 / M).outputs[0]
@@ -1186,9 +1197,9 @@ def paving(node, math_, mat):
     step_ = math_("MAXIMUM", math_("CEIL", math_("DIVIDE", math_("SUBTRACT", 86.0 / M, r_), 8.0 / M)), 0.0); mean_ = math_("SUBTRACT", 97.0 / M, math_("MULTIPLY", step_, 8.6 / M)); rays_ = math_("ROUND", math_("DIVIDE", math_("MULTIPLY", mean_, TAU), 6.4))
     beam_ = math_("LESS_THAN", math_("ABSOLUTE", math_("SUBTRACT", math_("FRACT", math_("MULTIPLY", turn_, rays_)), 0.5)), 0.045); rim_ = math_("FRACT", math_("DIVIDE", math_("SUBTRACT", 86.0 / M, r_), 8.0 / M)); rim_ = math_("MAXIMUM", math_("GREATER_THAN", r_, 99.55 / M), math_("MAXIMUM", math_("MULTIPLY", math_("LESS_THAN", r_, 94.72 / M), math_("GREATER_THAN", r_, 94.2 / M)), math_("MULTIPLY", math_("LESS_THAN", r_, 86.0 / M), math_("LESS_THAN", rim_, 0.055))))
     col = node("VectorMath", operation="MULTIPLY", in_0=col, in_1=node("MixRGB", in_0=math_("MAXIMUM", beam_, rim_), in_1=(1, 1, 1, 1), in_2=(0.36, 0.37, 0.40, 1)).outputs[0]).outputs[0]
-    damp = smooth_step(node, wide1, 0.50, 0.70); r2 = math_("SUBTRACT", math_("ADD", math_("ADD", 0.34, math_("MULTIPLY", blot, 0.20)), math_("MULTIPLY", rnd, 0.12)), math_("MULTIPLY", damp, 0.30))
+    puddle, film = rain_(node, math_, where, math_("MULTIPLY", math_("SUBTRACT", rnd, 0.5), 0.030)); r2 = math_("SUBTRACT", math_("ADD", math_("ADD", 0.34, math_("MULTIPLY", blot, 0.20)), math_("MULTIPLY", rnd, 0.12)), math_("MULTIPLY", film, 0.16))
     b__ = node("Bump", in_Strength=0.5, in_Distance=0.004 * M, in_Height=math_("ADD", inside, math_("MULTIPLY", fine1, 0.25))).outputs[0]
-    return node("BsdfPrincipled", in_Base_Color=col, in_Roughness=r2, in_Specular_IOR_Level=0.45, in_Normal=b__).outputs[0]
+    return wet_(node, math_, col, r2, b__, puddle, film)
 def welded(node, math_, mat):
     """painted steel of a works: rings welded to each other, paint that went dull, rust that runs down from the seams"""
     where = node("NewGeometry").outputs["Position"]; z_ = math_("DIVIDE", node("SeparateXYZ", in_Vector=where).outputs[2], M)
@@ -1220,10 +1231,13 @@ def asphalt(node, math_, mat):
     k_ = math_("MULTIPLY", math_("MULTIPLY", math_("ADD", 0.5, math_("MULTIPLY", node("SeparateColor", in_Color=stone_).outputs[0], 0.95)), math_("ADD", 0.5, math_("MULTIPLY", wide1, 1.0))), math_("MULTIPLY", math_("SUBTRACT", math_("SUBTRACT", 1.06, math_("MULTIPLY", wheel, 0.14)), math_("MULTIPLY", math_("MULTIPLY", oil, long_), 0.5)), math_("MULTIPLY", filled, smooth_step(node, patch, 0.90, 0.901, 1.0, 0.62))))
     r2 = math_("SUBTRACT", math_("SUBTRACT", 0.66, math_("MULTIPLY", wheel, 0.16)), math_("MULTIPLY", smooth_step(node, wide1, 0.50, 0.66), 0.34))
     b__ = node("Bump", in_Strength=0.45, in_Distance=0.004 * M, in_Height=node("TexVoronoi", in_Vector=where, in_Scale=95.0).outputs["Distance"]).outputs[0]
-    return node("BsdfPrincipled", in_Base_Color=node("VectorMath", operation="SCALE", in_0=attr(node, "rgb"), in_Scale=k_).outputs[0], in_Roughness=r2, in_Normal=b__).outputs[0]
+    puddle, film = rain_(node, math_, where, math_("MULTIPLY", math_("SUBTRACT", wheel, 0.4), 0.035)); return wet_(node, math_, node("VectorMath", operation="SCALE", in_0=attr(node, "rgb"), in_Scale=k_).outputs[0], r2, b__, puddle, film)
 def pane(node, math_, mat):
     """the glass of a railing: two faces, green at the edge, nothing else"""
     return node("MixShader", in_0=math_("MINIMUM", math_("MULTIPLY", node("Fresnel", in_IOR=1.5).outputs[0], 1.8), 0.9), in_1=node("BsdfTransparent", in_Color=(0.88, 0.93, 0.91, 1)).outputs[0], in_2=node("BsdfGlossy", in_Roughness=0.02).outputs[0]).outputs[0]
+def buspane(node, math_, mat):
+    """dark glass with a shine: one sees who sits inside when it is brighter there than outside"""
+    return node("MixShader", in_0=math_("MINIMUM", math_("ADD", 0.03, math_("MULTIPLY", node("Fresnel", in_IOR=1.5).outputs[0], 1.6)), 0.92), in_1=node("BsdfTransparent", in_Color=(0.42, 0.45, 0.46, 1)).outputs[0], in_2=node("BsdfGlossy", in_Roughness=0.015).outputs[0]).outputs[0]
 def carpaint(node, math_, mat):
     dust = node("TexNoise", in_Vector=node("NewGeometry").outputs["Position"], in_Scale=6.0, in_Detail=6.0).outputs["Fac"]
     return node("BsdfPrincipled", in_Base_Color=attr(node, "rgb"), in_Metallic=0.25, in_Roughness=0.38, in_Coat_Weight=1.0, in_Coat_Roughness=math_("ADD", 0.02, math_("MULTIPLY", dust, 0.10))).outputs[0]
@@ -1288,7 +1302,7 @@ made = {
     "clad": joints(0.42, 1.25, 0.85, 0.006, "plate", dirt=0.5, metal=0.35), "brick": joints(0.9, 0.25, 0.075, 0.007, "brick", dirt=0.7), "concrete": joints(0.85, 2.4, 1.2, 0.008, "board", dirt=0.95), "gloss": solid(0.07, grain=0.8, dirt=0.25), "cover": round_edge(0.5, dirt=0.35, edge=0.002), "screen": screen_, "print": print_, "drops": drops, "veil": veil, "rapid": rapid, "trim": solid(0.35, 0.6, grain=3.0, dirt=0.4), "steel": solid(0.4, 0.7, dirt=0.5), "hull": solid(0.55, grain=0.8, dirt=0.8, bump=0.1),
     "street": solid(0.55, grain=0.6, dirt=0.6, bump=0.05, wet=True), "paint": round_edge(0.7, grain=4.0, dirt=0.14), "floor": boards, "wood": timber, "dark": round_edge(0.4, grain=5.0, dirt=0.3, edge=0.004),
     "cloth": fabric, "canvas": canvas, "grass": solid(0.9, grain=9.0, dirt=1.2, bump=0.5), "water": solid(0.04, dirt=0.1), "line": solid(0.7, grain=5.0, dirt=1.2), "stencil": solid(0.6, grain=7.0, dirt=0.8), "dusk": solid(0.9, dirt=0.3),
-    "paving": paving, "welded": welded, "ringwall": ringwall, "asphalt": asphalt, "stone": solid(0.6, grain=5.0, dirt=0.55, bump=0.15), "pane": pane, "carpaint": carpaint, "carglass": solid(0.03, dirt=0.05), "tire": solid(0.8, dirt=0.3), "signface": lit_letter(1.0), "signside": lit_letter(0.22),
+    "paving": paving, "welded": welded, "ringwall": ringwall, "asphalt": asphalt, "stone": solid(0.6, grain=5.0, dirt=0.55, bump=0.15), "pane": pane, "buspane": buspane, "carpaint": carpaint, "carglass": solid(0.03, dirt=0.05), "tire": solid(0.8, dirt=0.3), "signface": lit_letter(1.0), "signside": lit_letter(0.22),
     "glass": glass, "glowcloth": glowcloth, "leaf": leaf, "curtain": cloth(0.33), "blind": blind, "books": books,
     "months": picture("months", plan["strips"]["months"]["wide"], plan["strips"]["months"]["high"], 0.10),
 }
