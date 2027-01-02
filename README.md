@@ -73,7 +73,7 @@ jobs:
 </a>
 ```
 
-The city is built again every night, in your own repository. `city.svg` is the picture with moving traffic, `city.jpg` a still that is 3,840 pixels wide. They lie in a branch of their own that always has a single commit, so a clone of your repository doesn't grow. The Action refuses to write to your default branch, or to any branch that has a history or holds other files.
+The Action is on the [GitHub Marketplace](https://github.com/marketplace/actions/spin-city-contributions) as *Spin City Contributions*. It builds the city again every night, in your own repository. `city.svg` is the picture with moving traffic, `city.jpg` a still that is 3,840 pixels wide. They lie in a branch of their own that always has a single commit, so a clone of your repository doesn't grow. The Action refuses to write to your default branch, or to any branch that has a history or holds other files.
 
 ## How to read it
 
