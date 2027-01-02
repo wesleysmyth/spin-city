@@ -230,23 +230,75 @@ for turn_, touch, corner in [(1, ci == cn - 1, g4 % 4), (-1, ci == 0, (g4 - 1) %
     wide_ = 2 * half_in * part_of * 0.96 / np.maximum(1, m)  # of a window around the corner
     room_for = (half_in * (1 - part_of * 0.96) + 1.1 * wide_) / M - 0.35
     deepest = np.where(boxy & (m > 0), np.minimum(deepest, np.maximum(room_for, 0.5)), deepest)
-inner = np.where(boxy, half_in, np.where(S_ == 0, A["HX"][b], np.where(face % 2 == 1, CUT_, 1.0) * np.minimum(A["HX"][b], A["HY"][b])) * shrink) / M  # from the glass to the middle of the tower
+flat_ = np.cos(math.pi * 0.96 / np.maximum(cn, 2))  # in a round tower the glass is a chord: nearer to the middle than the wall
+inner = np.where(boxy, half_in, np.where(S_ == 0, A["HX"][b] * flat_, np.where(face % 2 == 1, CUT_, 1.0) * np.minimum(A["HX"][b], A["HY"][b])) * shrink) / M - (DEEP / M + 0.03)  # from the glass to the middle of the tower
+corner_ = np.where(S_ == 8, math.tan(math.pi / 8), np.where(S_ == 6, math.tan(math.pi / 6), 0))  # at the corner of two walls a room ends where the next one begins
+inner = np.where(boxy | (corner_ == 0), inner, np.minimum(inner, cn * WIDE / 1.92 / M / np.maximum(corner_, 0.1) - DEEP / M - 0.03))
+inner = np.maximum(inner, 0.7)
 deepest = np.minimum(deepest, np.where(boxy, 0.85, 0.6) * inner)
+# a room that owns no corner stays on its own side of the diagonal, or it would meet the rooms of the next wall in the middle of the tower
+reach_ = np.maximum(np.abs(U(ci)), np.abs(U(ci + 1))) * part_of + 0.25 * M / half_to
+owns = boxy & ~loses & ((ci == 0) | (ci == cn - 1))
+deepest = np.where(boxy & ~owns, np.minimum(deepest, np.maximum(inner * (1 - reach_), 0.45)), deepest)
+# many towers have a shaft of metal in the middle: no room reaches into it
+core = np.zeros(N)
+shafts = np.flatnonzero((kind == METAL) & (A["HZ"] > 1.0) & (A["SIDES"] != 4))
+for q in tower:
+    near_ = shafts[(np.hypot(A["X"][shafts] - A["X"][q], A["Y"][shafts] - A["Y"][q]) < 0.3) & (np.abs(A["Z"][shafts] - A["Z"][q]) < A["HZ"][shafts] + A["HZ"][q])]
+    if len(near_): core[q] = np.maximum(A["HX"][near_], A["HY"][near_]).max()
+low_t = np.where((U(ci) < 0) & (U(ci + 1) > 0), 0.0, np.minimum(np.abs(U(ci)), np.abs(U(ci + 1)))) * half_to * part_of
+in_the_way = np.sqrt(np.maximum(core[b] ** 2 - np.where(boxy, low_t, 0) ** 2, 0)) / M
+deepest = np.where(in_the_way > 0, np.minimum(deepest, np.maximum(inner - in_the_way - 0.08, 0.45)), deepest)
 gap_side = (half_to - half_to * part_of * 0.96) / M + 0.1 * WIDE / M - 0.36
 say("corners:", int((loses & lit).sum()), "lit windows behind curtains")
 
 # ---- rooms. Measured in metres from the lower left corner of the glass: across, up, inwards ----
-L = np.flatnonzero(lit & ~loses)
-n = len(L)
-right = (PB - PA)[L] / WIDE[L][:, None]
-inward = np.cross(up, right)  # level, even where the wall leans
-inward *= np.sign(-(inward * norm[L]).sum(1))[:, None]
-origin = Q([(G0, H0, DEEP + 0.02 * M)], L)[:, 0]
-rw, rh = WIDE[L] * (G1 - G0) / M, HIGH[L] * (H1 - H0) / M  # of the glass
-side, rd = np.clip(np.where(boxy[L] & ((ci[L] == 0) | (ci[L] == cn[L] - 1)), gap_side[L], 0.25), 0.02, 0.25), np.minimum(np.minimum(4.2, 1.35 * rh), deepest[L])
-wedge = ~boxy[L]  # rooms in round towers become narrower towards the middle
-axis = np.where(S_[L] == 0, rw / 2, rw / 2 + ((ci[L] + 0.5) / cn[L] - 0.5) * cn[L] * WIDE[L] / M)
-low, ceil_ = -0.12, rh + 0.1
+for attempt in range(6):
+    L = np.flatnonzero(lit & ~loses)
+    n = len(L)
+    right = (PB - PA)[L] / WIDE[L][:, None]
+    inward = np.cross(up, right)  # level, even where the wall leans
+    inward *= np.sign(-(inward * norm[L]).sum(1))[:, None]
+    origin = Q([(G0, H0, DEEP + 0.02 * M)], L)[:, 0]
+    rw, rh = WIDE[L] * (G1 - G0) / M, HIGH[L] * (H1 - H0) / M  # of the glass
+    between = np.where(boxy[L], WIDE[L] * (1 - G1 + G0) / 2 / M, WIDE[L] / 2 / M * inner[L] / (inner[L] + DEEP / M + 0.03) - rw / 2) - 0.03  # half of the wall between two windows
+    side, rd = np.clip(np.minimum(np.where(boxy[L] & ((ci[L] == 0) | (ci[L] == cn[L] - 1)), gap_side[L], 0.25), between), 0.02, 0.25), np.minimum(np.minimum(4.2, 1.35 * rh), deepest[L])
+    wedge = ~boxy[L]  # rooms in round towers become narrower towards the middle
+    axis = np.where(S_[L] == 0, rw / 2, rw / 2 + ((ci[L] + 0.5) / cn[L] - 0.5) * cn[L] * WIDE[L] / M)
+    low, ceil_ = -0.12, rh + 0.1
+    x0, x1 = -side, rw + side
+    def overlaps(ask):
+        """rooms of one floor that run into each other: their walls would cut off the lamps, and a contribution would look dark"""
+        t = np.stack([x0 + 0.03, x1 - 0.03]); z_ = np.array([0.05, 0.35, 0.65, 0.95])[:, None] * rd
+        pts_ = [(a + (e - a) * f, d_) for a, e in [(t[0], t[1])] for f in (0.0, 0.25, 0.5, 0.75, 1.0) for d_ in z_]
+        place_ = lambda x, z: origin[:, :2] + right[:, :2] * (np.where(wedge, x + (axis - x) * np.clip(z / inner[L], 0, 0.95), x) * M)[:, None] + inward[:, :2] * (z * M)[:, None]
+        P_ = np.stack([place_(x, z) for x, z in pts_], 1)
+        C_ = np.stack([place_(x, z) for x, z in [(x0, 0 * rd), (x1, 0 * rd), (x1, rd), (x0, rd)]], 1)
+        order = ask[np.argsort(floor_id[ask], kind="stable")]; cuts = np.flatnonzero(np.diff(floor_id[order])) + 1
+        bad = np.zeros(n, bool)
+        for who in np.split(order, cuts):
+            if len(who) < 2: continue
+            c_, q_ = C_[who], P_[who]; edge = np.roll(c_, -1, 1) - c_
+            side_ = edge[:, None, None, :, 0] * (q_[None, :, :, None, 1] - c_[:, None, None, :, 1]) - edge[:, None, None, :, 1] * (q_[None, :, :, None, 0] - c_[:, None, None, :, 0])
+            into = (side_ > 1e-9).all(-1) | (side_ < -1e-9).all(-1)
+            into[np.arange(len(who)), np.arange(len(who))] = False
+            hit = into.any(-1); bad[who] |= hit.any(0) | hit.any(1)
+        return bad
+    # towers have all kinds of shapes, so no formula: rooms that meet become less deep, until none meets another
+    floor_id = b[L] * 1000 + cj[L]
+    cut_off = overlaps(np.arange(n)); say("rooms that run into each other:", int(cut_off.sum()), "of", n)
+    for _ in range(24):
+        if not cut_off.any(): break
+        rd = np.where(cut_off, np.maximum(rd * 0.86, 0.4), rd)
+        cut_off = overlaps(np.flatnonzero(np.isin(floor_id, floor_id[cut_off])))
+    say("after making them less deep:", int(cut_off.sum()), "; depth of rooms in m, 5/50/95 of 100:", *np.percentile(rd, [5, 50, 95]).round(2))
+    if not cut_off.any(): break
+    # no space even for a flat room: a slanted corner gives way first, then a coin decides, and a glowing curtain takes the place of the room
+    left = L[cut_off]; slanted = (S_[left] == 8) & ~boxy[left]
+    give = left[slanted] if slanted.any() and attempt < 3 else left[dice.random(len(left)) < 0.6]
+    loses[give[ident[give] != plan["goal"]["id"]]] = True
+say("curtains with a lamp behind:", int((loses & lit).sum()), "rooms:", n, "together", int((loses & lit).sum()) + n, "lit windows")
+assert int((loses & lit).sum()) + n == int(lit.sum())
 def R(points, w=slice(None)):
     got = []
     for x, y, z in points:
@@ -262,7 +314,6 @@ def box(mat, x, y, z, hx, hy, hz, w=slice(None), rgb=None, turn=0.0, under=False
         add(mat, R([P(*p) for p in f], w), rgb, tone)
 walls = np.array([(0.62, 0.60, 0.56), (0.60, 0.57, 0.50), (0.50, 0.53, 0.54), (0.55, 0.47, 0.40), (0.40, 0.45, 0.42), (0.58, 0.58, 0.60), (0.36, 0.22, 0.17), (0.30, 0.34, 0.42)])
 wall = walls[dice.choice(8, n, p=[0.26, 0.2, 0.12, 0.1, 0.07, 0.15, 0.05, 0.05])] * (0.92 + 0.12 * dice.random(n))[:, None]
-x0, x1 = -side, rw + side
 floor_ = np.array([(0.30, 0.18, 0.09), (0.20, 0.12, 0.065), (0.13, 0.13, 0.135), (0.24, 0.22, 0.20)])[dice.choice(4, n, p=[0.35, 0.2, 0.25, 0.2])]
 add("floor", R([(x0, low, 0), (x1, low, 0), (x1, low, rd), (x0, low, rd)]), floor_)
 add("paint", R([(x0, ceil_, rd), (x1, ceil_, rd), (x1, ceil_, 0), (x0, ceil_, 0)]), (0.78, 0.78, 0.77))
