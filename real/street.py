@@ -77,13 +77,6 @@ def folded(mid_, along, size_, rgb_, dice_, lies=False):
     if not m_: return
     a1 = unit_(along); side_ = unit_(np.cross(a1, up + 0.25 * dice_.standard_normal((m_, 3)) if lies else dice_.standard_normal((m_, 3)))); n1 = np.cross(a1, side_); n1 *= np.where(n1[:, 2:] < 0, -1, 1); g_ = size_[:, None] * M; fold_ = n1 * g_ * (0.10 + 0.25 * dice_.random(m_))[:, None]; tip_ = mid_ + a1 * g_ - n1 * g_ * (0.3 * dice_.random(m_))[:, None] * (not lies); tone_ = dice_.random(m_)
     for e in (-1, 1): add("leaf", np.stack([mid_ - a1 * g_, mid_ - a1 * g_ * 0.38 + side_ * e * g_ * 0.46 + fold_, mid_ + a1 * g_ * 0.30 + side_ * e * g_ * 0.40 + fold_ * 0.8, tip_], 1), rgb_, tone_)
-def twigs(fork_, end_, size_, near_px, green, dice_):
-    """the end of a branch, close to the eye: thin twigs, and leaves that sit along them and hang a little"""
-    many, each, big_ = (34, 24, 1.0) if near_px > 40 else (14, 12, 1.7)
-    way = unit_(end_ - fork_); reach = np.linalg.norm(end_ - fork_); from_ = fork_ + way * reach * (0.35 + 0.70 * dice_.random(many))[:, None]; to_ = unit_(way * 0.55 + dice_.standard_normal((many, 3)) * 0.62 + up * 0.22); long_ = (0.24 + 0.36 * dice_.random(many))[:, None] * size_ * M
-    rods("wood", from_, from_ + to_ * long_, 0.0055 * M, 0.002 * M, rgb=(0.075, 0.06, 0.04), n=4)
-    w_ = np.repeat(np.arange(many), each); m_ = len(w_); mid_ = from_[w_] + to_[w_] * long_[w_] * (0.12 + 0.92 * dice_.random(m_))[:, None] + dice_.standard_normal((m_, 3)) * 0.028 * M
-    folded(mid_, to_[w_] * 0.55 + dice_.standard_normal((m_, 3)) * 0.6 - up * 0.45, (0.030 + 0.020 * dice_.random(m_)) * big_, green * (0.65 + 0.7 * dice_.random(m_))[:, None] * (1 + np.array([0.5, 0.15, 0.0]) * (dice_.random(m_) < 0.07)[:, None]), dice_)
 def planted(a, r, z, green, near_px, dice_):
     """what grows in a tub, close to the eye: low plants with leaves around their stems, and a few leaves that fell beside it"""
     many, each = (46, 20) if near_px > 40 else (22, 10); w_ = np.repeat(np.arange(many), each); m_ = len(w_); x_, y_ = (dice_.random(many) * 2 - 1) * 1.16, (dice_.random(many) * 2 - 1) * 0.54; h_ = 0.14 + 0.42 * dice_.random(many) ** 1.5; t_ = dice_.random(m_); q_ = dice_.random(m_) * TAU; out_ = 0.05 + 0.10 * t_ * (1.2 - t_)
@@ -91,6 +84,7 @@ def planted(a, r, z, green, near_px, dice_):
     folded(mid_, t0 * np.cos(q_)[:, None] + o0 * np.sin(q_)[:, None] + up * (0.15 + 0.9 * t_ * dice_.random(m_))[:, None], (0.040 + 0.035 * dice_.random(m_)) * (1.0 if near_px > 40 else 1.5), green * (0.55 + 0.9 * dice_.random(many))[w_][:, None], dice_)
     k_ = 26; q_ = dice_.random(k_) * TAU; far_ = 0.15 + 1.9 * dice_.random(k_) ** 1.6; x_, y_ = np.cos(q_) * (1.35 + far_), np.sin(q_) * (0.70 + far_)
     folded(place_of(one(x_), r, z, x_, y_, 0.012), t0 * np.cos(q_ * 7)[:, None] + o0 * np.sin(q_ * 7)[:, None], 0.032 + 0.018 * dice_.random(k_), np.array([(0.16, 0.10, 0.035), (0.11, 0.055, 0.025), (0.07, 0.085, 0.03)])[dice_.integers(3, size=k_)], dice_, lies=True)
+TUBS = []  # where trees stand in tubs, and how high they are
 for r_, z_, gap_ in [(96.05, 0.0, 15.0)] + [(86.0 - 8 * k_ - 0.85, 3.0 * (k_ + 1), 13.0) for k_ in range(7)]:
     n_ = int(TAU * r_ / (gap_ * M)); a_ = (np.arange(n_) + 0.5 * street_.random(n_)) / n_ * TAU; a_ = a_[(street_.random(n_) < 0.8) & free(a_, r_, 1.9)]; n_ = len(a_)
     if not n_: continue
@@ -101,11 +95,7 @@ for r_, z_, gap_ in [(96.05, 0.0, 15.0)] + [(86.0 - 8 * k_ - 0.85, 3.0 * (k_ + 1
     for i_ in np.flatnonzero(sharp > 14): planted(a_[i_], r_, z_, tint_[i_], sharp[i_], np.random.default_rng([8117, int(r_ * 100), i_]))
     tall_ = np.flatnonzero(street_.random(n_) < (0.62 if r_ > 90 else 0.5)); k2 = len(tall_)
     if not k2: continue
-    high_ = 3.0 + 2.2 * street_.random(k2); lean_ = street_.standard_normal((k2, 2)) * 0.12; foot_ = place_of(a_[tall_], r_, z_, 0, 0, 0.5); fork = place_of(a_[tall_], r_, z_, lean_[:, :1], lean_[:, 1:], 0) + up * (high_ * 0.55)[:, None] * M; rods("wood", foot_, fork, 0.075 * M, 0.05 * M, rgb=(0.085, 0.065, 0.05), n=8); sharp = detail(fork + up * 0.8 * M, 4.0)
-    for b2 in range(7):
-        d_ = street_.standard_normal((k2, 3)); d_[:, 2] = np.abs(d_[:, 2]) + 0.7; d_ /= np.linalg.norm(d_, axis=1)[:, None]; end_ = fork + d_ * (high_ * 0.36)[:, None] * M; rods("wood", fork, end_, 0.032 * M, 0.010 * M, rgb=(0.085, 0.065, 0.05), n=5)
-        who = np.repeat(np.arange(k2), 210); m_ = len(who); puff = street_.standard_normal((m_, 3)) * 0.30 * (high_ / 4)[who][:, None] * np.array([1, 1, 0.75]); tint_ = np.array([(0.045, 0.10, 0.030)]) * (0.65 + 0.7 * street_.random(k2))[:, None]; leaves_at(end_[who] + puff * M, np.full(m_, 0.085), tint_[who], (sharp <= 14)[who])
-        for i_ in np.flatnonzero(sharp > 14): twigs(fork[i_], end_[i_], high_[i_] / 4, sharp[i_], tint_[i_], np.random.default_rng([8117, int(r_ * 100), 1000 + i_, b2]))
+    TUBS.append((place_of(a_[tall_], r_, z_, 0, 0, 0.52), 3.3 + 2.0 * street_.random(k2)))  # garden.py plants them
 # shelters where the bus stops: a thin roof, glass behind it, a seat, a light in the roof that shines down
 a_ = GATE + np.array([-0.055, 0.19, 0.62, 1.1, 1.9, 2.5, 3.4, 4.0, 4.9, 5.5]); a_ = a_[free(a_, 95.25, 2.6)]
 boxes_at("clad", a_, 95.15, 0.0, [(0, 0, 2.52, 2.3, 0.82, 0.045)], (0.06, 0.062, 0.066)); boxes_at("steel", a_, 95.15, 0.0, [(x_, 0.66, 1.25, 0.035, 0.035, 1.25) for x_ in (-2.05, 0, 2.05)], (0.12, 0.12, 0.125)); boxes_at("wood", a_, 95.15, 0.0, [(-0.4, 0.38, 0.47, 1.3, 0.17, 0.022)], (0.24, 0.15, 0.085)); boxes_at("dark", a_, 95.15, 0.0, [(x_, 0.40, 0.23, 0.02, 0.14, 0.22) for x_ in (-1.4, 0.6)], (0.05, 0.05, 0.052))
@@ -114,11 +104,14 @@ add(light("lamps", KELVIN[2], 30), np.stack([place_of(a_, 95.15, 0.0, x_, y_, 2.
 # tables under umbrellas, a small warm lamp in each
 def umbrella(p, rgb, turn):
     """eight ribs and canvas between them: it hangs a little between two ribs, and its border is straight from tip to tip"""
-    each, rows_ = 6, 9; n_ = 8 * each; a = np.arange(n_) / n_ * TAU; u = (np.arange(n_) % each) / each * 2 - 1; t = np.linspace(0.02, 1, rows_)[:, None]; R_ = 1.52; slack = 1 - u**2
-    r = R_ * t * math.cos(math.pi / 8) / np.cos(math.pi / 8 * u) * (1 - 0.025 * slack * t); z = 2.60 - 0.47 * t**1.2 - 0.045 * slack * np.sin(math.pi * np.minimum(1, t * 0.97)); r = np.concatenate([r, r[-1:] * 1.002, r[-1:] * 0.998]); z = np.concatenate([z, z[-1:] - 0.10, z[-1:] - 0.17 + 0.035 * u**2])
-    b = a[None] + turn[:, None]; shape = np.stack([(r[None] * np.cos(b)[:, None]), (r[None] * np.sin(b)[:, None]), np.broadcast_to(z, (len(p), *z.shape))], -1); skin_of("canvas", p[:, None] + shape.reshape(len(p), -1, 3) * M, grid(len(r), n_), rgb)
+    each, rows_ = 7, 9; u = np.linspace(-1, 1, each); t = np.linspace(0.02, 1, rows_)[:, None]; R_ = 1.52; slack = 1 - u**2
+    r = R_ * t * math.cos(math.pi / 8) / np.cos(math.pi / 8 * u) * (1 - 0.030 * slack * t); z = np.broadcast_to(2.60 - 0.47 * t**1.1 - 0.050 * slack * np.sin(math.pi * np.minimum(1, t * 0.97)), r.shape); last = r[-1:], z[-1:]
+    wave = 0.012 * np.sin(u * 9.0) * (1 - u**2); hem = (np.concatenate([last[0], last[0] + 0.003 + wave * 0.5, last[0] - 0.006 + wave]), np.concatenate([last[1], last[1] - 0.075, last[1] - 0.150 + 0.030 * slack]))
+    for k in range(8):  # every panel has corners of its own: cloth is sewn there and hangs over a rib, so the light breaks at the seam; the border hangs straight down from the last rib
+        b = (u[None] * math.pi / 8 + (k + 0.5) * TAU / 8)[None] + turn[:, None, None]
+        for r_, z_ in ((r, z), hem): shape = np.stack([r_[None] * np.cos(b), r_[None] * np.sin(b), np.broadcast_to(z_, (len(p), *z_.shape))], -1); skin_of("canvas", p[:, None] + shape.reshape(len(p), -1, 3) * M, grid(len(r_), each, closed=False), np.asarray(rgb) * (0.94 + 0.12 * ((k * 5) % 8) / 7))
     for k in range(8):
-        w = turn + k * TAU / 8; way = np.stack([np.cos(w), np.sin(w), 0 * w], -1); at = lambda t_, dz=0.0: p + (way * R_ * t_ + up * (2.60 - 0.47 * t_**1.2 - 0.014 + dz)) * M
+        w = turn + k * TAU / 8; way = np.stack([np.cos(w), np.sin(w), 0 * w], -1); at = lambda t_, dz=0.0: p + (way * R_ * t_ + up * (2.60 - 0.47 * t_**1.1 - 0.014 + dz)) * M
         for t0, t1 in ((0.02, 0.35), (0.35, 0.70), (0.70, 0.995)): rods("steel", at(t0), at(t1), 0.007 * M, rgb=(0.20, 0.20, 0.20), n=5)
         rods("steel", at(0.52), p + up * 2.14 * M, 0.006 * M, rgb=(0.20, 0.20, 0.20), n=5)
     lathe("dark", p, [(0.024, 2.10), (0.045, 2.11), (0.045, 2.18), (0.024, 2.19)], (0.06, 0.06, 0.06), 12); lathe("dark", p, [(0.05, 2.595), (0.05, 2.62), (0.02, 2.66), (0.028, 2.69), (0.0, 2.72)], (0.06, 0.06, 0.06), 12)
@@ -145,10 +138,10 @@ def candle(p, dice_):
     c_ = (p + (np.array([0.11, 0.05, 0]) + up * 0.7455) * M)[dice_.random(len(p)) < 0.8]
     if len(c_): lathe("pane", c_, [(0.0, 0.002), (0.034, 0.002), (0.038, 0.085), (0.036, 0.085), (0.032, 0.008)], (0.5, 0.5, 0.5), 18); lathe("gloss", c_, [(0.028, 0.006), (0.028, 0.034), (0.0, 0.031)], (0.70, 0.62, 0.46), 14); lathe(light("lamps", KELVIN[0], 120), c_, [(0.001, 0.036), (0.006, 0.044), (0.005, 0.054), (0.0, 0.068)], n=8)
 CLOTHS = np.array([(0.55, 0.50, 0.42), (0.30, 0.07, 0.045), (0.05, 0.09, 0.13), (0.42, 0.28, 0.10), (0.06, 0.12, 0.08)])
-for c_ in GATE + np.array([0.27, 0.5, 0.95, 1.5, 2.05, 2.9, 3.55, 4.4, 5.05, 5.9]):
+for number, c_ in enumerate(GATE + np.array([0.27, 0.5, 0.95, 1.5, 2.05, 2.9, 3.55, 4.4, 5.05, 5.9])):
     x_, y_ = np.meshgrid(np.arange(4) * 3.4 - 5.1, (0.0, 3.3)); x_, y_ = x_.ravel() + street_.random(8) * 0.5, y_.ravel() + street_.random(8) * 0.4; rr = 96.9 + y_ * M; a_ = c_ + x_ * M / rr; ok = free(a_, rr, 1.2); a_, rr = a_[ok], rr[ok]; n_ = len(a_)
     if not n_: continue
-    p_ = at_ring(rr, a_, 0.0); rgb_ = CLOTHS[street_.integers(5)]
+    p_ = at_ring(rr, a_, 0.0); rgb_ = CLOTHS[(1, 3, 0, 4, 1, 2, 3, 0, 1, 4)[number]]
     lathe("dark", p_, [(0.0, 0.0), (0.27, 0.0), (0.27, 0.05), (0.03, 0.07), (0.024, 2.62), (0.0, 2.66)], (0.10, 0.10, 0.10), 12); lathe("wood", p_, [(0.024, 0.715), (0.40, 0.715), (0.41, 0.73), (0.40, 0.745), (0.024, 0.745)], (0.26, 0.17, 0.10), 32)
     umbrella(p_, rgb_, street_.random(n_) * 0.8); lathe(light("lamps", KELVIN[0], 90), p_, [(0.03, 2.10), (0.075, 2.06), (0.03, 2.02)], n=10)
     brown = street_.random() < 0.55

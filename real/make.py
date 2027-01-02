@@ -871,7 +871,9 @@ exec(compile(open(f"{HERE}/hull.py").read(), "hull.py", "exec"))
 exec(compile(open(f"{HERE}/gates.py").read(), "gates.py", "exec"))
 exec(compile(open(f"{HERE}/crane.py").read(), "crane.py", "exec"))
 exec(compile(open(f"{HERE}/deck.py").read(), "deck.py", "exec"))
+exec(compile(open(f"{HERE}/pads.py").read(), "pads.py", "exec"))
 exec(compile(open(f"{HERE}/street.py").read(), "street.py", "exec"))
+exec(compile(open(f"{HERE}/garden.py").read(), "garden.py", "exec"))
 size = np.maximum(np.maximum(A["HX"], A["HY"]), A["HZ"])
 q = np.flatnonzero((kind == METAL) & ~SLIM & ~OURS)
 tone = dice.random(len(q))
@@ -881,7 +883,7 @@ on_tower = (day[q] >= 0) & (size[q] > 0.5)
 grey[on_tower] = skin(q[on_tower]) * 1.1
 prisms(q[thin], "steel", grey[thin], tone[thin]); plant_ = ~thin & (day[q] < 0) & (size[q] < 12)  # tanks, ducts and boxes of the works below are welded, not built from slabs
 prisms(q[plant_], "welded", grey[plant_], tone[plant_]); prisms(q[~thin & ~plant_], "clad", grey[~thin & ~plant_], tone[~thin & ~plant_])
-for k, name, rgb in [(PAD, "clad", (0.13, 0.13, 0.135)), (LAWN, "grass", (0.03, 0.06, 0.02)), (WATER, "water", (0.01, 0.015, 0.018))]:
+for k, name, rgb in [(LAWN, "grass", (0.03, 0.06, 0.02)), (WATER, "water", (0.01, 0.015, 0.018))]:
     prisms(np.flatnonzero(kind == k), name, rgb)
 q = np.flatnonzero((kind == HULL) & (A["LEVEL"] > 0) & ~OURS); prisms(q, "hull", (0.10, 0.10, 0.105))
 streets_with_people()
@@ -918,23 +920,8 @@ washed(100.0, 0.0, 560, on, np.broadcast_to((0.45, 0.88, 1.0), (int(on.sum()), 3
 c, a = strip_of(100.02, -4.955, 100.02, -4.932, 0, TAU, 560); glow(c[::2], "neon", (1.0, 0.35, 0.15), 3.5)
 for r0, r1, s in [(27.5, 27.7, 5), (16.3, 16.5, 5), (0.01, 2.2, 7)]: glow(strip_of(r1, 24.03, r0, 24.03, 0, TAU, 240)[0], "neon", (0.4, 0.88, 1.0), s)
 for q in np.flatnonzero(kind == PAD):
-    for r0, r1, c, s in [(5.05, 5.2, (1, 0.66, 0.3), 3), (2.95, 3.05, (0.9, 0.95, 1), 2.5)]:
-        g, _ = strip_of(r1, 0.01, r0, 0.01, 0, TAU, 72); glow(g + np.array([A["X"][q], A["Y"][q], A["Z"][q] + A["HZ"][q]]), "neon", c, s)
-# trees: every cone of the drawing becomes a cloud of leaves
-q = np.flatnonzero(kind == LEAF)
-many = np.clip((A["HX"][q] * A["HZ"][q] * 900).astype(int), 20, 150)
-t = np.repeat(np.arange(len(q)), many); e = q[t]; m = len(t)
-h = dice.random(m); rad = np.sqrt(0.25 + 0.75 * dice.random(m)) * (1 - np.clip(A["TAPER"][e], -1, 1) * h) * (0.85 + 0.4 * dice.random(len(q))[t])
-a = dice.random(m) * TAU
-mid = np.stack([A["X"][e] + np.cos(a) * rad * A["HX"][e], A["Y"][e] + np.sin(a) * rad * A["HY"][e], A["Z"][e] - A["HZ"][e] + 2 * A["HZ"][e] * h], -1)
-v1 = dice.standard_normal((m, 3)); v1 /= np.linalg.norm(v1, axis=1)[:, None]
-v2 = np.cross(v1, dice.standard_normal((m, 3))); v2 /= np.linalg.norm(v2, axis=1)[:, None]
-g = (0.16 + 0.12 * dice.random(m))[:, None] * M
-LARGE = detail(np.stack([A["X"][q], A["Y"][q], A["Z"][q]], -1), 4.0); shade_q = np.array([(0.035, 0.085, 0.022)]) * (0.7 + 0.7 * dice.random(len(q)))[:, None]; far_leaf = LARGE[t] <= 18
-add("leaf", np.stack([mid - v1 * g, mid + v2 * g * 0.6, mid + v1 * g, mid - v2 * g * 0.6], 1)[far_leaf], shade_q[t][far_leaf], dice.random(m)[far_leaf])
-for i_ in np.flatnonzero(LARGE > 18):  # close to the eye: many small leaves instead of few large ones
-    leaf_ = np.random.default_rng([8117, 77, int(q[i_])]); m_ = int(min(9000, many[i_] * (40 if LARGE[i_] > 40 else 14))); h_ = leaf_.random(m_); a_ = leaf_.random(m_) * TAU; e_ = q[i_]; lump_ = 1 + 0.16 * np.sin(a_ * 5 + h_ * 9 + i_) + 0.10 * np.sin(a_ * 11 - h_ * 17); rad_ = (0.15 + 0.85 * leaf_.random(m_)) ** 0.45 * (1 - np.clip(A["TAPER"][e_], -1, 1) * h_) * lump_
-    folded(np.stack([A["X"][e_] + np.cos(a_) * rad_ * A["HX"][e_], A["Y"][e_] + np.sin(a_) * rad_ * A["HY"][e_], A["Z"][e_] - A["HZ"][e_] + 2 * A["HZ"][e_] * h_], -1), np.stack([np.cos(a_), np.sin(a_), 0.1 - 0.7 * leaf_.random(m_)], -1) + leaf_.standard_normal((m_, 3)) * 0.45, (0.034 + 0.024 * leaf_.random(m_)) * (1.0 if LARGE[i_] > 40 else 1.7), shade_q[i_] * (0.6 + 0.8 * leaf_.random(m_))[:, None], leaf_)
+    for r0, r1, c, s in [(5.17, 5.20, (1, 0.66, 0.3), 9), (2.95, 2.97, (0.9, 0.95, 1), 7)]:
+        g = strip_of(r1, 0.006, r0, 0.006, 0, TAU, 144)[0][np.arange(144) % 6 < 5]; glow(g + np.array([A["X"][q], A["Y"][q], A["Z"][q] + A["HZ"][q]]), "neon", c, s)
 # ---- the stream, where one year ends and the other begins: water that runs over the terraces and falls over the edge, with lamps behind it ----
 GATE = -math.pi / 2 - 3 * TAU / 54 / 7
 along_, across2 = np.array([math.cos(GATE), math.sin(GATE), 0.0]), np.array([-math.sin(GATE), math.cos(GATE), 0.0])
@@ -1037,7 +1024,7 @@ for text, middle, foot_, size_ in [(plan["login"].upper(), -math.pi / 2 + 0.34, 
         a_ = middle + turn_ + x_ / 100.0; p_ = at_ring(100.07 + 0.16 * v_[:, 2], a_, -4.9 + foot_ + v_[:, 1] * size_ / CAP)
         for name_, w_ in [("signface", front_), ("signside", ~front_ & ~back2)]: add(name_, p_[t_[w_]], (0.8, 0.95, 1.0))
 say("letters:", len(which))
-WORDS = {}
+WORDS = {}; UNIT = FIXED  # every painted word stands on a thing that was built in this metre
 for text, size_, rgb_, put_, finer, *on_ in PAINTED:  # words in paint: on tanks and containers; finer: how often each triangle is cut in four, for round things
     if text not in WORDS: v_, t_, front_, _ = shape_of(text); WORDS[text] = ((v_[:, 0] - (v_[:, 0].min() + v_[:, 0].max()) / 2) / CAP, v_[:, 1] / CAP, t_[front_])
     x_, y_, t_ = WORDS[text]; flat_t = np.stack([x_, y_], -1)[t_]
@@ -1360,7 +1347,7 @@ for name, bag in smooth.items():
     mesh.materials.append(mat); o = bpy.data.objects.new("smooth " + str(name), mesh); scene.collection.objects.link(o)
     o.lightgroup = name[0] if isinstance(name, tuple) else "signs"; faces += len(F_)
 smooth.clear()
-figures_in()
+figures_in(); plants_in()
 say(faces, "polygons,", len(bpy.data.objects), "objects")
 
 # ---- the light from outside: the sky as we draw it, and the light of the planet ----

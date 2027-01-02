@@ -11,8 +11,17 @@ def put_back(): A.update(PLAN_)
 DECK, R0, R1 = -6.245, 95.1, 98.95  # its floor, its wall and its edge
 def deck_():
     d = np.random.default_rng(9071); turn = lambda n, o=0.5: (np.arange(n) + o) / n * TAU; flat3 = np.zeros
-    add("plates", strip_of(R1, DECK + 0.004, 94.0, DECK + 0.004, 0, TAU, 1440)[0], (0.20, 0.198, 0.19)); add("welded", strip_of(R1 + 0.02, DECK - 0.05, R1 + 0.02, DECK + 0.05, 0, TAU, 1440)[0], STEEL_); add("welded", strip_of(R1 + 0.02, DECK + 0.05, R1 - 0.03, DECK + 0.05, 0, TAU, 1440)[0], STEEL_)
-    add("concrete", strip_of(R0, DECK, R0, -5.0, 0, TAU, 1440)[0], (0.20, 0.195, 0.185))
+    add("plates", strip_of(R1, DECK + 0.004, 94.0, DECK + 0.004, 0, TAU, 1440)[0], (0.15, 0.148, 0.142)); add("welded", strip_of(R1 + 0.02, DECK - 0.05, R1 + 0.02, DECK + 0.05, 0, TAU, 1440)[0], STEEL_); add("welded", strip_of(R1 + 0.02, DECK + 0.05, R1 - 0.03, DECK + 0.05, 0, TAU, 1440)[0], STEEL_)
+    # its back wall: bare concrete above, painted as high as a hand reaches, a line between them, a dark kerb against wheels; numbers, doors with a small lamp, pipes that come down
+    dado = DECK + 1.30 * UNIT; add("concrete", strip_of(R0, dado, R0, -5.0, 0, TAU, 1440)[0], (0.125, 0.122, 0.115)); add("stencil", strip_of(R0 + 0.003, DECK, R0 + 0.003, dado, 0, TAU, 1440)[0], (0.040, 0.062, 0.064)); add("stencil", strip_of(R0 + 0.005, dado, R0 + 0.005, dado + 0.07 * UNIT, 0, TAU, 1440)[0], (0.42, 0.28, 0.03))
+    add("stone", strip_of(R0 + 0.06, DECK, R0 + 0.06, DECK + 0.05, 0, TAU, 1440)[0], (0.05, 0.05, 0.052)); add("stone", strip_of(R0 + 0.06, DECK + 0.05, R0, DECK + 0.05, 0, TAU, 1440)[0], (0.06, 0.06, 0.062))
+    for i, a in enumerate(turn(72, 0.5)): word = lambda x, v, a=a: at_ring(np.full(len(x), R0 + 0.007), a + x * UNIT / R0, DECK + (1.62 + v) * UNIT); PAINTED.append((f"B{i + 1:02d}", 0.62, (0.42, 0.42, 0.40), word, 0))  # words are painted when these places are gone again, so they count for themselves
+    b = places(turn(72, 0.0), R0, DECK); f = A["Z"][b]
+    for x, z, hx, hz in ((-1.16, 1.2, 0.06, 1.25), (1.16, 1.2, 0.06, 1.25), (0, 2.47, 1.22, 0.06)): slab_("welded", b, x, 0.05, z, hx, 0.09, hz, (0.30, 0.20, 0.02), f)
+    for e in (-1, 1): slab_("welded", b, e * 0.55, 0.05, 1.2, 0.535, 0.03, 1.19, (0.10, 0.12, 0.12), f); slab_("steel", b, e * 0.12, 0.12, 1.05, 0.016, 0.03, 0.16, GALVA, f); slab_("dark", b, e * 0.55, 0.085, 1.72, 0.14, 0.006, 0.24, (0.012, 0.012, 0.013), f); slab_("steel", b, e * 0.55, 0.085, 0.16, 0.50, 0.006, 0.13, (0.24, 0.24, 0.245), f)
+    flood_(b, 0, 0.26, 2.78, f, 60, KELVIN[1], (0.16, 0.05), hood=0.05)
+    b = places(turn(216, 0.28), R0, DECK); f = A["Z"][b]; w = d.random(216) < 0.7
+    for x, r, rgb in ((0.0, 0.055, GALVA), (0.16, 0.035, (0.30, 0.03, 0.02)), (0.28, 0.022, GALVA)): rods("welded", spot_(b[w], x, 0.12, 0.05, f[w]), spot_(b[w], x, 0.12, 3.5, f[w]), r * UNIT, rgb=rgb, n=10)
     for r, w, rgb in ((R1 - 0.20, 0.035, YELLOW_), (R1 - 0.95, 0.018, (0.5, 0.5, 0.48)), (R0 + 0.75, 0.018, (0.5, 0.5, 0.48))): add("stencil", strip_of(r + w, DECK + 0.007, r - w, DECK + 0.007, 0, TAU, 1440)[0], rgb)
     # the railing at the edge, in steel
     b = places(turn(1080), R1 - 0.03, DECK); f = A["Z"][b]; slab_("steel", b, 0, 0, 0.55, 0.022, 0.022, 0.55, GALVA, f); slab_("steel", b, 0, 0, 0.02, 0.07, 0.05, 0.012, GALVA, f)
@@ -26,7 +35,7 @@ def deck_():
     slab_("welded", b, 0, -4.1, top - 0.24, 0.09, 4.6, 0.2, STEEL_, f); [slab_("welded", b, 0, -4.1, top - 0.24 + e * 0.2, 0.16, 4.6, 0.012, STEEL_, f) for e in (-1, 1)]
     # lamps under the ceiling: long, hooded, some of them broken
     b = places(turn(216, 0.3), 97.0, DECK); w = d.random(216) < 0.93; kinds = d.random(216) < 0.8
-    for k, t in ((kinds, 3), (~kinds, 2)): v = b[w & k]; flood_(v, 0, 0, top - 0.52, A["Z"][v], 150, KELVIN[t], (0.62, 0.05), hood=0.06)
+    for k, t in ((kinds, 3), (~kinds, 2)): v = b[w & k]; flood_(v, 0, 0, top - 0.52, A["Z"][v], 105, KELVIN[t], (0.62, 0.05), hood=0.06)
     # pipes and trays that follow the wall
     t = np.arange(900) / 900 * TAU
     for r, z, size, rgb, mat in ((95.38, -5.22, 0.17, GALVA, "steel"), (95.62, -5.20, 0.11, (0.30, 0.03, 0.02), "welded"), (95.84, -5.21, 0.13, (0.10, 0.17, 0.12), "welded"), (96.02, -5.19, 0.075, (0.42, 0.28, 0.03), "welded")): sweep_(mat, at_ring(np.full(900, r), t, z)[None], size, np.array([[0.0, 0.0, 1.0]]), rgb, 12, True)
@@ -69,7 +78,7 @@ def deck_():
     turned_("paint", spot_(b, 0, 0, 0, f), [(0.19, 0.0), (0.19, 0.025), (0.13, 0.03), (0.095, 0.24)], (0.55, 0.13, 0.02), 16); turned_("paint", spot_(b, 0, 0, 0, f), [(0.095, 0.24), (0.07, 0.38)], (0.62, 0.62, 0.60), 16); turned_("paint", spot_(b, 0, 0, 0, f), [(0.07, 0.38), (0.03, 0.62), (0.0, 0.625)], (0.55, 0.13, 0.02), 16)
     # people who work here, in vests that one sees from far away
     if FIGURES is not None:
-        n = 90; a = d.random(n) * TAU; r = 96.3 + 1.9 * d.random(n); way = np.where(d.random(n) < 0.5, 1, -1); walk = d.random(n) < 0.45
+        n = 90; a = d.random(n) * TAU; r = 96.9 + 1.75 * d.random(n); way = np.where(d.random(n) < 0.5, 1, -1); walk = d.random(n) < 0.45
         for w, names in ((walk, ["walk_man", "walking", "walk_woman"]), (~walk, ["stand_talking", "stand_talking_2", "stand_arms_crossed", "stand_phone_ear", "stand_behind"])):
             look = a[w] + np.where(walk[w], way[w] * math.pi / 2, d.random(int(w.sum())) * TAU); PEOPLE.append((np.array([NAMED[x] for x in names])[d.integers(len(names), size=int(w.sum()))], at_ring(r[w], a[w], DECK + 0.004), np.stack([np.cos(look), np.sin(look), 0 * look], -1), np.broadcast_to(np.array((2.6, 1.15, 0.22)), (int(w.sum()), 3)) * (0.8 + 0.4 * d.random(int(w.sum())))[:, None]))
         two = np.flatnonzero(~walk)[:30]; look = a[two] + d.random(30) * TAU; e = np.stack([np.cos(look), np.sin(look), 0 * look], -1); PEOPLE.append((np.array([NAMED["stand_talking"], NAMED["stand_arms_crossed"]])[d.integers(2, size=30)], at_ring(r[two], a[two], DECK + 0.004) + e * 0.85 * M, -e, np.broadcast_to(np.array((2.6, 1.15, 0.22)), (30, 3))))
