@@ -13,6 +13,8 @@ That flight has no cut and no end. Nothing in it is a ready-made model, a pictur
 
 **[Build yours in the browser.](https://wesleysmyth.github.io/spin-city/)** Type a GitHub name, that is all. No login. Then press *Dive without end*.
 
+*Visit one light* goes to a single contribution and looks in at the window. *4K picture* saves your city as a wallpaper, and *earlier years* lists the years before, each of them a city of its own.
+
 ## Look closer
 
 ![The whole city above the clouds, with a ringed planet behind it](docs/closer-1.jpg)
