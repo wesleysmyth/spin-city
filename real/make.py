@@ -889,16 +889,16 @@ GRAVITY = 9.81 / 2.9
 def falls(r0, z0, deep, many, wide_, blur, spread, seed_):
     """drops that fall from a lip: each a short stroke, as long as it gets while the shutter is open"""
     own_ = np.random.default_rng(seed_)
-    bundle = max(12, many // 90); bs, bt, bw, bv = (own_.random(bundle) * 2 - 1) * wide_, own_.random(bundle), 0.05 + 0.10 * own_.random(bundle), 0.7 + 0.5 * own_.random(bundle)  # water falls in bundles, not drop by drop
+    bundle = max(12, many // 90); bs, bt, bw, bv = (own_.random(bundle) * 2 - 1) * wide_, own_.random(bundle), 0.03 + 0.11 * own_.random(bundle) ** 2, 0.7 + 0.5 * own_.random(bundle)  # water falls in bundles, not drop by drop
     i_ = own_.integers(bundle, size=many); long_ = math.sqrt(2 * deep / GRAVITY)
-    loose = own_.random(many) < 0.35; t_ = np.where(loose, own_.random(many), np.clip(bt[i_] + 0.11 * own_.standard_normal(many), 0, 1)) * long_
+    loose = own_.random(many) < 0.22; t_ = np.where(loose, own_.random(many), np.clip(bt[i_] + 0.11 * own_.standard_normal(many), 0, 1)) * long_
     u_ = t_ / long_; fan = 1 + spread * u_**1.3
     s_ = np.where(loose, (own_.random(many) * 2 - 1) * wide_ * 1.02, bs[i_] + bw[i_] * own_.standard_normal(many)) * fan
     drag = 1 / (1 + 0.16 * t_)  # the air holds the small ones back
     r_ = r0 + bv[i_] * 0.75 * t_ * drag + 0.10 * own_.standard_normal(many) * (0.3 + u_ * (1 + spread)); z_ = z0 - 0.5 * GRAVITY * t_**2 * drag ** 0.7
     speed = GRAVITY * t_ * drag + 0.25
     a_ = flow(r_, s_, z_); b__ = a_ + up * (speed * blur * (0.6 + 0.8 * own_.random(many)))[:, None] - along_ * 0.02
-    thick_ = (0.014 + 0.05 * own_.random(many) ** 3) * (1 + 0.6 * u_)
+    thick_ = (0.0045 + 0.016 * own_.random(many) ** 4) * (1 + 0.5 * u_)
     keep_ = z_ > z0 - deep - 1
     rods("drops", a_[keep_], b__[keep_], thick_[keep_] * 0.35, thick_[keep_], rgb=(0.86, 0.90, 0.92), n=5, tone=own_.random(int(keep_.sum())))
 level_ = lambda r: 0.0 if r >= 86 else math.ceil((86 - r) / 8 - 1e-6) * 3.0
@@ -913,12 +913,12 @@ for k_, (ra, rb) in enumerate(zip(edges_[:-1], edges_[1:])):
     low_ = level_(rb + 0.01) if rb < 99 else -66.0; deep = z_ - low_
     if deep < 0.5: continue
     last_ = rb > 99
-    falls(rb + 0.12, z_ + 0.12, deep, 42000 if last_ else 5200, 1.05, 0.045, 1.5 if last_ else 0.25, 60 + k_)
-    falls(rb + 0.10, z_ + 0.12, min(deep, 9.0), 15000 if last_ else 3000, 1.08, 0.05, 0.12, 90 + k_)  # close together at the lip
+    falls(rb + 0.12, z_ + 0.12, deep, 70000 if last_ else 9000, 1.05, 0.085, 1.5 if last_ else 0.25, 60 + k_)
+    falls(rb + 0.10, z_ + 0.12, min(deep, 9.0), 26000 if last_ else 5000, 1.08, 0.10, 0.12, 90 + k_)  # close together at the lip
     for g_ in range(5 if last_ else 3):  # lamps in the wall behind it
-        for s_ in np.linspace(-0.9, 0.9, 4): z2 = z_ - 0.35 - g_ * (0.85 if last_ else 0.8); p_ = flow(np.full(4, rb + 0.035), s_ + np.array([-0.11, 0.11, 0.11, -0.11]), z2 + np.array([-0.05, -0.05, 0.05, 0.05])); glow(p_[None], "lamps", (0.45, 0.88, 1.0), 16 if last_ else 9)
+        for s_ in np.linspace(-0.9, 0.9, 4): z2 = z_ - 0.35 - g_ * (0.85 if last_ else 0.8); p_ = flow(np.full(4, rb + 0.035), s_ + np.array([-0.11, 0.11, 0.11, -0.11]), z2 + np.array([-0.05, -0.05, 0.05, 0.05])); glow(p_[None], "lamps", (0.45, 0.88, 1.0), 34 if last_ else 20)
     if not last_:  # foam where it lands
-        own_ = np.random.default_rng(130 + k_); m_ = 2600; d_ = own_.random(m_); a_ = flow(rb + 0.75 + 0.45 * own_.standard_normal(m_), (own_.random(m_) * 2 - 1) * 1.1, low_ + 0.12 + 0.35 * own_.random(m_) ** 2.5); rods("drops", a_, a_ + own_.standard_normal((m_, 3)) * 0.05 + up * 0.03, 0.012 + 0.03 * d_, 0.01, rgb=(0.86, 0.90, 0.92), n=5)
+        own_ = np.random.default_rng(130 + k_); m_ = 5200; d_ = own_.random(m_); a_ = flow(rb + 0.75 + 0.45 * own_.standard_normal(m_), (own_.random(m_) * 2 - 1) * 1.1, low_ + 0.12 + 0.35 * own_.random(m_) ** 2.5); rods("drops", a_, a_ + own_.standard_normal((m_, 3)) * 0.06 + up * 0.03, 0.006 + 0.016 * d_, 0.004, rgb=(0.86, 0.90, 0.92), n=5)
 say("the stream")
 # signs: each letter a small lit plate
 at_, all_ = plan["atlas"], plan["atlas"]["all"]

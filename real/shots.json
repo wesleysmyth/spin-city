@@ -1,1 +1,1 @@
-[{"shot": "fall", "wide": 960, "samples": 64}, {"shot": "street", "wide": 960, "samples": 64}, {"shot": "heli", "wide": 960, "samples": 64}]
+[{"shot":"fall","wide":1280,"samples":96},{"shot":"city","wide":1920,"samples":96},{"shot":"heli","wide":1920,"samples":96}]
