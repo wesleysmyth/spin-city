@@ -875,6 +875,51 @@ v1 = dice.standard_normal((m, 3)); v1 /= np.linalg.norm(v1, axis=1)[:, None]
 v2 = np.cross(v1, dice.standard_normal((m, 3))); v2 /= np.linalg.norm(v2, axis=1)[:, None]
 g = (0.16 + 0.12 * dice.random(m))[:, None] * M
 add("leaf", np.stack([mid - v1 * g, mid + v2 * g * 0.6, mid + v1 * g, mid - v2 * g * 0.6], 1), np.array([(0.035, 0.085, 0.022)]) * (0.7 + 0.7 * dice.random(len(q))[t])[:, None], dice.random(m))
+# ---- the stream, where one year ends and the other begins: water that runs over the terraces and falls over the edge, with lamps behind it ----
+GATE = -math.pi / 2 - 3 * TAU / 54 / 7
+along_, across2 = np.array([math.cos(GATE), math.sin(GATE), 0.0]), np.array([-math.sin(GATE), math.cos(GATE), 0.0])
+flow = lambda r, side, z: np.asarray(r, float)[..., None] * along_ + np.asarray(side, float)[..., None] * across2 + np.asarray(z, float)[..., None] * up
+def waves(x, y, seed_, n_=9):
+    """a height that rolls: sines in many directions, the small ones small"""
+    own_ = np.random.default_rng(seed_); h = np.zeros(np.broadcast(x, y).shape)
+    for k_ in range(n_):
+        f_, a_ = 1.4 * 1.55**k_, own_.random() * 2.4 - 1.2; h += np.sin(x * f_ * math.cos(a_) * 0.55 + y * f_ * math.sin(a_) * 1.6 + own_.random() * 9 + 1.2 * np.sin(y * f_ * 0.6 + k_)) / 1.45**k_
+    return h / 2.4
+GRAVITY = 9.81 / 2.9
+def falls(r0, z0, deep, many, wide_, blur, spread, seed_):
+    """drops that fall from a lip: each a short stroke, as long as it gets while the shutter is open"""
+    own_ = np.random.default_rng(seed_)
+    bundle = max(12, many // 90); bs, bt, bw, bv = (own_.random(bundle) * 2 - 1) * wide_, own_.random(bundle), 0.05 + 0.10 * own_.random(bundle), 0.7 + 0.5 * own_.random(bundle)  # water falls in bundles, not drop by drop
+    i_ = own_.integers(bundle, size=many); long_ = math.sqrt(2 * deep / GRAVITY)
+    loose = own_.random(many) < 0.35; t_ = np.where(loose, own_.random(many), np.clip(bt[i_] + 0.11 * own_.standard_normal(many), 0, 1)) * long_
+    u_ = t_ / long_; fan = 1 + spread * u_**1.3
+    s_ = np.where(loose, (own_.random(many) * 2 - 1) * wide_ * 1.02, bs[i_] + bw[i_] * own_.standard_normal(many)) * fan
+    drag = 1 / (1 + 0.16 * t_)  # the air holds the small ones back
+    r_ = r0 + bv[i_] * 0.75 * t_ * drag + 0.10 * own_.standard_normal(many) * (0.3 + u_ * (1 + spread)); z_ = z0 - 0.5 * GRAVITY * t_**2 * drag ** 0.7
+    speed = GRAVITY * t_ * drag + 0.25
+    a_ = flow(r_, s_, z_); b__ = a_ + up * (speed * blur * (0.6 + 0.8 * own_.random(many)))[:, None] - along_ * 0.02
+    thick_ = (0.014 + 0.05 * own_.random(many) ** 3) * (1 + 0.6 * u_)
+    keep_ = z_ > z0 - deep - 1
+    rods("drops", a_[keep_], b__[keep_], thick_[keep_] * 0.35, thick_[keep_], rgb=(0.86, 0.90, 0.92), n=5, tone=own_.random(int(keep_.sum())))
+level_ = lambda r: 0.0 if r >= 86 else math.ceil((86 - r) / 8 - 1e-6) * 3.0
+edges_ = [27.0, *[30.0 + 8 * k_ for k_ in range(8)], 100.0]
+for k_, (ra, rb) in enumerate(zip(edges_[:-1], edges_[1:])):
+    z_ = level_(ra + 0.01); nx_, ny_ = int((rb - ra) * 11), 30
+    x_, y_ = np.meshgrid(np.linspace(ra - 0.05, rb + 0.12, nx_), np.linspace(-1.12, 1.12, ny_), indexing="ij")
+    h_ = waves(x_, y_, 40 + k_); calm = 1 - np.abs(y_ / 1.12) ** 6
+    skin_of("rapid", flow(x_, y_ * (1 + 0.03 * np.sin(x_ * 2.3)), z_ + 0.11 + 0.055 * h_ * calm - 0.35 * np.clip(x_ - rb + 0.06, 0, 1)).reshape(1, -1, 3), grid(nx_, ny_, closed=False), (0.5, 0.5, 0.5), 0.5)
+    for e in (-1, 1):  # stones along the water
+        p_ = flow(np.array([ra, rb, rb, ra]), np.array([1.10, 1.10, 1.32, 1.32]) * e, np.full(4, z_ + 0.16)); add("concrete", p_[None], (0.26, 0.26, 0.26)); q_ = flow(np.array([ra, rb, rb, ra]), np.full(4, 1.10 * e), z_ + np.array([0.0, 0.0, 0.16, 0.16])); add("concrete", q_[None], (0.22, 0.22, 0.22)); q_ = flow(np.array([ra, rb, rb, ra]), np.full(4, 1.32 * e), z_ + np.array([0.0, 0.0, 0.16, 0.16])); add("concrete", q_[None], (0.24, 0.24, 0.24))
+    low_ = level_(rb + 0.01) if rb < 99 else -66.0; deep = z_ - low_
+    if deep < 0.5: continue
+    last_ = rb > 99
+    falls(rb + 0.12, z_ + 0.12, deep, 42000 if last_ else 5200, 1.05, 0.045, 1.5 if last_ else 0.25, 60 + k_)
+    falls(rb + 0.10, z_ + 0.12, min(deep, 9.0), 15000 if last_ else 3000, 1.08, 0.05, 0.12, 90 + k_)  # close together at the lip
+    for g_ in range(5 if last_ else 3):  # lamps in the wall behind it
+        for s_ in np.linspace(-0.9, 0.9, 4): z2 = z_ - 0.35 - g_ * (0.85 if last_ else 0.8); p_ = flow(np.full(4, rb + 0.035), s_ + np.array([-0.11, 0.11, 0.11, -0.11]), z2 + np.array([-0.05, -0.05, 0.05, 0.05])); glow(p_[None], "lamps", (0.45, 0.88, 1.0), 16 if last_ else 9)
+    if not last_:  # foam where it lands
+        own_ = np.random.default_rng(130 + k_); m_ = 2600; d_ = own_.random(m_); a_ = flow(rb + 0.75 + 0.45 * own_.standard_normal(m_), (own_.random(m_) * 2 - 1) * 1.1, low_ + 0.12 + 0.35 * own_.random(m_) ** 2.5); rods("drops", a_, a_ + own_.standard_normal((m_, 3)) * 0.05 + up * 0.03, 0.012 + 0.03 * d_, 0.01, rgb=(0.86, 0.90, 0.92), n=5)
+say("the stream")
 # signs: each letter a small lit plate
 at_, all_ = plan["atlas"], plan["atlas"]["all"]
 q = np.flatnonzero((kind == SIGN) & (A["LEVEL"] == 1))
@@ -998,6 +1043,19 @@ def round_edge(rough, metal=0.0, grain=6.0, dirt=0.3, edge=0.006):
         out_ = plain_(node, math_, mat); p_ = out_.node; b__ = node("Bevel", samples=4, in_Radius=edge * M); p_.id_data.links.new(b__.outputs[0], p_.inputs["Normal"])
         return out_
     return build
+def drops(node, math_, mat):
+    """white water: light goes in, gets lost and comes out everywhere"""
+    c = (0.86, 0.90, 0.92, 1); milk = node("MixShader", in_0=0.5, in_1=node("BsdfDiffuse", in_Color=c).outputs[0], in_2=node("BsdfTranslucent", in_Color=c).outputs[0]).outputs[0]
+    thin_ = math_("ADD", 0.25, math_("MULTIPLY", attr(node, "tone", "Fac"), 0.6))
+    return node("MixShader", in_0=thin_, in_1=node("BsdfTransparent").outputs[0], in_2=node("MixShader", in_0=0.12, in_1=milk, in_2=node("BsdfGlossy", in_Roughness=0.15).outputs[0]).outputs[0]).outputs[0]
+def rapid(node, math_, mat):
+    """water that runs fast: dark where it is smooth, white where it breaks"""
+    where = node("NewGeometry").outputs["Position"]; turn_ = node("Mapping", in_Vector=where, in_Rotation=(0, 0, -GATE), in_Scale=(0.55, 2.2, 1.0)).outputs[0]
+    f1 = node("TexNoise", in_Vector=turn_, in_Scale=2.4, in_Detail=9.0, in_Roughness=0.72, in_Distortion=0.8).outputs["Fac"]
+    foam = node("MapRange", in_Value=f1, in_From_Min=0.46, in_From_Max=0.62, in_To_Min=0.0, in_To_Max=0.92).outputs[0]
+    b__ = node("Bump", in_Strength=0.6, in_Distance=0.04, in_Height=f1).outputs[0]
+    water_ = node("BsdfPrincipled", in_Base_Color=(0.01, 0.022, 0.026, 1), in_Roughness=0.06, in_Normal=b__).outputs[0]
+    return node("MixShader", in_0=foam, in_1=water_, in_2=node("BsdfDiffuse", in_Color=(0.78, 0.82, 0.84, 1), in_Normal=b__).outputs[0]).outputs[0]
 def timber(node, math_, mat):
     where = node("VectorMath", operation="SCALE", in_0=node("NewGeometry").outputs["Position"], in_Scale=1 / M).outputs[0]
     ring_ = node("TexNoise", in_Vector=node("Mapping", in_Vector=where, in_Scale=(2.0, 2.0, 26.0)).outputs[0], in_Scale=2.0, in_Detail=7.0, in_Roughness=0.65, in_Distortion=0.6).outputs["Fac"]
@@ -1045,7 +1103,7 @@ def picture(name, wide_, high_, strength):
         return node("MixShader", in_0=bw, in_1=back, in_2=node("Emission", in_Color=attr(node, "rgb"), in_Strength=strength).outputs[0]).outputs[0]
     return build
 made = {
-    "clad": joints(0.42, 1.25, 0.85, 0.006, "plate", dirt=0.5, metal=0.35), "brick": joints(0.9, 0.25, 0.075, 0.007, "brick", dirt=0.7), "concrete": joints(0.85, 2.4, 1.2, 0.008, "board", dirt=0.95), "gloss": solid(0.07, grain=0.8, dirt=0.25), "cover": round_edge(0.5, dirt=0.35, edge=0.002), "screen": screen_, "print": print_, "trim": solid(0.35, 0.6, grain=3.0, dirt=0.4), "steel": solid(0.4, 0.7, dirt=0.5), "hull": solid(0.55, grain=0.8, dirt=0.8, bump=0.1),
+    "clad": joints(0.42, 1.25, 0.85, 0.006, "plate", dirt=0.5, metal=0.35), "brick": joints(0.9, 0.25, 0.075, 0.007, "brick", dirt=0.7), "concrete": joints(0.85, 2.4, 1.2, 0.008, "board", dirt=0.95), "gloss": solid(0.07, grain=0.8, dirt=0.25), "cover": round_edge(0.5, dirt=0.35, edge=0.002), "screen": screen_, "print": print_, "drops": drops, "rapid": rapid, "trim": solid(0.35, 0.6, grain=3.0, dirt=0.4), "steel": solid(0.4, 0.7, dirt=0.5), "hull": solid(0.55, grain=0.8, dirt=0.8, bump=0.1),
     "street": solid(0.55, grain=0.6, dirt=0.6, bump=0.05, wet=True), "paint": round_edge(0.7, grain=4.0, dirt=0.14), "floor": boards, "wood": timber, "dark": round_edge(0.4, grain=5.0, dirt=0.3, edge=0.004),
     "cloth": fabric, "grass": solid(0.9, grain=9.0, dirt=1.2, bump=0.5), "water": solid(0.04, dirt=0.1), "line": solid(0.7, grain=5.0, dirt=1.2), "dusk": solid(0.9, dirt=0.3),
     "glass": glass, "glowcloth": glowcloth, "leaf": leaf, "curtain": cloth(0.33), "blind": blind, "books": books,
@@ -1097,16 +1155,18 @@ say(faces, "polygons,", len(bpy.data.objects), "objects")
 # ---- the light from outside: the sky as we draw it, and the light of the planet ----
 env_w, env_h = plan["env"]
 img = bpy.data.images.new("env", env_w, env_h, float_buffer=True, is_data=True)
-px = np.ones((env_w * env_h, 4), np.float32); px[:, :3] = A["env"].reshape(-1, 3); img.pixels.foreach_set(px.ravel()); img.pack()
+new_sky = os.path.join(os.path.dirname(os.path.abspath(__file__)), "around.f16")  # the dusk of heaven.c from all sides; without it the sky of the live page
+px = np.ones((env_w * env_h, 4), np.float32); px[:, :3] = np.fromfile(new_sky, np.float16).reshape(-1, 3) if os.path.exists(new_sky) else A["env"].reshape(-1, 3); img.pixels.foreach_set(px.ravel()); img.pack()
 scene.world = bpy.data.worlds.new("sky"); scene.world.use_nodes = True
 t = scene.world.node_tree
 e = t.nodes.new("ShaderNodeTexEnvironment"); e.image = img
 t.links.new(e.outputs[0], next(x for x in t.nodes if x.type == "BACKGROUND").inputs[0])
 scene.world.lightgroup = "sky"
-sun = bpy.data.lights.new("key", "SUN"); sun.energy, sun.color, sun.angle = math.pi * 0.25, (0.5, 0.62, 1.0), math.radians(5)
+sun = bpy.data.lights.new("key", "SUN"); sun.energy, sun.color, sun.angle = math.pi * 0.10, (1.0, 0.56, 0.40), math.radians(40)  # the glow where the sun went down: low, wide and warm
 o = bpy.data.objects.new("key", sun); o.lightgroup = "key"; scene.collection.objects.link(o)
 from mathutils import Vector, Matrix
-o.rotation_mode = "QUATERNION"; o.rotation_quaternion = Vector(plan["key"]).to_track_quat("Z", "Y")
+o.rotation_mode = "QUATERNION"; hr, hb = np.array(plan["cameras"]["city"]["right"]), np.array(plan["cameras"]["city"]["back"]); low_sun = np.array([-0.90 * hr[0] + 0.44 * hb[0], -0.90 * hr[1] + 0.44 * hb[1], 0.16])
+o.rotation_quaternion = Vector(low_sun).to_track_quat("Z", "Y")
 
 # ---- the camera of our own tracer ----
 c = plan["cameras"][shot]
@@ -1121,7 +1181,7 @@ eye.matrix_world = m
 # ---- how it is taken ----
 r = scene.render; r.engine = "CYCLES"; r.resolution_x, r.resolution_y, r.resolution_percentage, r.film_transparent = wide, high, 100, True
 y = scene.cycles; y.device, y.samples, y.use_adaptive_sampling, y.adaptive_threshold, y.use_light_tree = "CPU", spp, True, 0.015, True
-y.max_bounces, y.diffuse_bounces, y.glossy_bounces, y.transmission_bounces, y.transparent_max_bounces = 8, 3, 3, 4, 12
+y.max_bounces, y.diffuse_bounces, y.glossy_bounces, y.transmission_bounces, y.transparent_max_bounces = 8, 3, 3, 4, 40
 y.caustics_reflective = y.caustics_refractive = False; y.sample_clamp_indirect, y.sample_clamp_direct, y.use_denoising, y.seed = 6.0, 0.0, False, 1
 scene.view_settings.view_transform = "Raw" if "Raw" in [i.identifier for i in scene.view_settings.bl_rna.properties["view_transform"].enum_items] else scene.view_settings.view_transform
 view.use_pass_position = True; view.cycles.denoising_store_passes = True
