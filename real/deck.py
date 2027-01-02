@@ -112,7 +112,7 @@ def pylons_(b):
         rods("steel", spot_(b, -1.9, y + 0.3, z, foot), spot_(b, 1.9, y + 0.3, z, foot), 0.06 * UNIT, rgb=STEEL_, n=8)
         for x in np.linspace(-1.6, 1.6, 4):
             tilt = 0.62; fy, fz = -math.cos(tilt), -math.sin(tilt); q = lambda u, v, o: (x + u, y + fy * o + fz * v * -1.0, z + fz * o + fy * v * -1.0); k = [(-1, -1), (1, -1), (1, 1), (-1, 1)]; back, lip = [q(0.22 * i, 0.16 * j, -0.05) for i, j in k], [q(0.30 * i, 0.24 * j, 0.16) for i, j in k]
-            sheet_("dark", b, [back] + [[back[i], back[(i + 1) % 4], lip[(i + 1) % 4], lip[i]] for i in range(4)], DARK_, foot); w = d.random(n) < 0.94; sheet_(light("lamps", KELVIN[4], 420), b[w], [[q(0.24 * i, 0.18 * j, 0.08) for i, j in k]], (1, 1, 1), foot[w])
+            sheet_("dark", b, [back] + [[back[i], back[(i + 1) % 4], lip[(i + 1) % 4], lip[i]] for i in range(4)], DARK_, foot); w = d.random(n) < 0.94; sheet_(light("lamps", KELVIN[4], 420, 4), b[w], [[q(0.24 * i, 0.18 * j, 0.08) for i, j in k]], (1, 1, 1), foot[w])
     for x in (-1.9, 1.9): rods("steel", spot_(b, x, y + 0.3, H - 0.8, foot), spot_(b, x, y + 0.3, H + 1.9, foot), 0.07 * UNIT, rgb=STEEL_, n=8)
     rods("steel", spot_(b, 0, 0, H, foot), spot_(b, 0, 0, H + 4.5, foot), 0.06 * UNIT, 0.02 * UNIT, rgb=(0.4, 0.4, 0.4), n=8); turned_(light("lamps", (1.0, 0.05, 0.03), 60), spot_(b, 0, 0, H + 4.5, foot), [(0.09, 0.0), (0.09, 0.14), (0.04, 0.20), (0.0, 0.21)], n=12)
     for i, q0 in enumerate(b):  # twelve of them, like the hours

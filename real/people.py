@@ -33,6 +33,13 @@ def streets_with_people():
     r_ = np.hypot(A["X"][b_], A["Y"][b_]); a_ = np.arctan2(A["Y"][b_], A["X"][b_]); p_ = np.stack([A["X"][b_], A["Y"][b_], A["Z"][b_] - A["HZ"][b_]], -1)
     for i_ in np.flatnonzero(wet_): near_b = min(BRIDGES, key=lambda x_: abs(x_[0] - lx_[i_])); p_[i_] = at_gate(near_b[0] + (crowd.random() - 0.5) * near_b[2] * 0.6, ly_[i_], near_b[1] + arch(ly_[i_]))
     far_ = np.stack([np.cos(a_), np.sin(a_), 0 * a_], -1); along = np.stack([-np.sin(a_), np.cos(a_), 0 * a_], -1)
+    # some in the plan climb a ladder, and nobody here knows how to climb: who has nothing wide enough under the feet comes down and stands next to the ladder
+    floor_ = np.where(r_ > 86, 0.0, 3.0 * np.minimum(np.ceil((86 - r_) / 8), 8)); wide_ = np.flatnonzero((np.minimum(A["HX"], A["HY"]) > 0.025) & (A["HX"] < 60) & (kind != FOLK)); top_ = (A["Z"] + A["HZ"])[wide_]; down = []
+    for i_ in np.flatnonzero((p_[:, 2] > floor_ + 0.12) & ~wet_):
+        x_, y_ = A["X"][wide_] - p_[i_, 0], A["Y"][wide_] - p_[i_, 1]; c_, s_ = A["CA"][wide_], A["SA"][wide_]
+        on_ = (np.abs(x_ * c_ + y_ * s_) < A["HX"][wide_] + 0.12) & (np.abs(y_ * c_ - x_ * s_) < A["HY"][wide_] + 0.12) & (np.abs(top_ - p_[i_, 2]) < 0.12)
+        if not on_.any(): down.append(i_)
+    p_[down, 2] = floor_[down]; p_[down] += along[down] * 0.26; say("people who came down from a ladder:", len(down))
     edge = np.min([np.abs(r_ - q_) for q_ in [86.0 - 8 * k_ for k_ in range(7)] + [30.0, 100.0]], 0) < 0.42; lean = edge & ~wet_ & (crowd.random(len(b_)) < 0.6); walk = ~lean & ((crowd.random(len(b_)) < 0.6) | wet_); way_ = np.where(crowd.random(len(b_)) < 0.5, -1.0, 1.0)[:, None]; t_ = crowd.random(len(b_)) * TAU
     some_way = far_ * np.cos(t_)[:, None] + along * np.sin(t_)[:, None]
     walkers = [x for x in ("walking", "walk_man", "walk_woman", "walk_office", "walk_old") if x in NAMED]; talkers = [x for x in ("stand_talking", "stand_talking_2", "stand_arms_crossed", "stand_cup", "stand_behind") if x in NAMED]

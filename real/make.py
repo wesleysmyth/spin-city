@@ -121,8 +121,9 @@ def strip_of(r0, z0, r1, z1, a0, a1, n=720):
 lamps = {}
 KELVIN = np.array([(1, 0.62, 0.25), (1, 0.72, 0.40), (1, 0.87, 0.70), (1, 1, 1), (0.80, 1, 1.25), (0.62, 1, 1.55)])
 KELVIN = KELVIN / (KELVIN @ [0.2126, 0.7152, 0.0722])[:, None]
-def light(group, colour, strength):
-    key = (group, *(round(float(c), 2) for c in colour), round(float(strength), 2))
+def light(group, colour, strength, beam=0):
+    """beam: how narrow the lamp shines, 0 to all sides alike; the sum of its light stays the same"""
+    key = (group, *(round(float(c), 2) for c in colour), round(float(strength), 2), *([beam] if beam else []))
     lamps[key] = key
     return key
 def glow(corners, group, colour, strength):
@@ -1177,16 +1178,16 @@ def paving(node, math_, mat):
     """slabs of granite in rings, each a little different, worn and stained where people walk"""
     r_, turn_, _ = round_place(node, math_); where = node("VectorMath", operation="SCALE", in_0=node("NewGeometry").outputs["Position"], in_Scale=1 / M).outputs[0]
     row = math_("FLOOR", math_("DIVIDE", r_, 0.75)); many_ = math_("ROUND", math_("MULTIPLY", math_("ADD", row, 0.5), 0.75 * TAU / 1.25)); u_ = math_("ADD", math_("MULTIPLY", turn_, many_), math_("FRACT", math_("MULTIPLY", row, 0.3819)))
-    inside, rnd = seams(node, math_, u_, math_("DIVIDE", r_, 0.75), 1.25, 0.75, 0.006)
+    inside, rnd = seams(node, math_, u_, math_("DIVIDE", r_, 0.75), 1.25, 0.75, 0.008)
     wide1 = node("TexNoise", in_Vector=where, in_Scale=0.11, in_Detail=7.0, in_Roughness=0.6).outputs["Fac"]; fine1 = node("TexNoise", in_Vector=where, in_Scale=38.0, in_Detail=5.0, in_Roughness=0.7).outputs["Fac"]
     spots = node("TexVoronoi", in_Vector=where, in_Scale=1.5); gum = smooth_step(node, spots.outputs["Distance"], 0.018, 0.034, 0.55, 1.0)
-    speck = node("SeparateColor", in_Color=node("TexVoronoi", in_Vector=where, in_Scale=130.0).outputs["Color"]).outputs[0]; blot = smooth_step(node, node("TexNoise", in_Vector=where, in_Scale=1.7, in_Detail=8.0, in_Roughness=0.68, in_Distortion=0.4).outputs["Fac"], 0.36, 0.64, 0.66, 1.16); edge_ = seams(node, math_, u_, math_("DIVIDE", r_, 0.75), 1.25, 0.75, 0.055)[0]
-    k_ = math_("MULTIPLY", math_("MULTIPLY", math_("ADD", 0.66, math_("MULTIPLY", rnd, 0.62)), math_("ADD", 0.45, math_("MULTIPLY", wide1, 1.1))), math_("MULTIPLY", math_("MULTIPLY", math_("MULTIPLY", blot, math_("ADD", 0.80, math_("MULTIPLY", edge_, 0.20))), math_("ADD", 0.62, math_("ADD", math_("MULTIPLY", fine1, 0.36), math_("MULTIPLY", speck, 0.42)))), math_("MULTIPLY", gum, math_("ADD", 0.35, math_("MULTIPLY", inside, 0.65)))))
+    speck = node("SeparateColor", in_Color=node("TexVoronoi", in_Vector=where, in_Scale=130.0).outputs["Color"]).outputs[0]; blot = smooth_step(node, node("TexNoise", in_Vector=where, in_Scale=1.7, in_Detail=8.0, in_Roughness=0.68, in_Distortion=0.4).outputs["Fac"], 0.36, 0.64, 0.56, 1.18); edge_ = seams(node, math_, u_, math_("DIVIDE", r_, 0.75), 1.25, 0.75, 0.055)[0]
+    k_ = math_("MULTIPLY", math_("MULTIPLY", math_("ADD", 0.66, math_("MULTIPLY", rnd, 0.62)), math_("ADD", 0.45, math_("MULTIPLY", wide1, 1.1))), math_("MULTIPLY", math_("MULTIPLY", math_("MULTIPLY", blot, math_("ADD", 0.80, math_("MULTIPLY", edge_, 0.20))), math_("ADD", 0.62, math_("ADD", math_("MULTIPLY", fine1, 0.36), math_("MULTIPLY", speck, 0.42)))), math_("MULTIPLY", gum, math_("ADD", 0.20, math_("MULTIPLY", inside, 0.80)))))
     col = node("VectorMath", operation="SCALE", in_0=attr(node, "rgb"), in_Scale=k_).outputs[0]
     step_ = math_("MAXIMUM", math_("CEIL", math_("DIVIDE", math_("SUBTRACT", 86.0 / M, r_), 8.0 / M)), 0.0); mean_ = math_("SUBTRACT", 97.0 / M, math_("MULTIPLY", step_, 8.6 / M)); rays_ = math_("ROUND", math_("DIVIDE", math_("MULTIPLY", mean_, TAU), 6.4))
     beam_ = math_("LESS_THAN", math_("ABSOLUTE", math_("SUBTRACT", math_("FRACT", math_("MULTIPLY", turn_, rays_)), 0.5)), 0.045); rim_ = math_("FRACT", math_("DIVIDE", math_("SUBTRACT", 86.0 / M, r_), 8.0 / M)); rim_ = math_("MAXIMUM", math_("GREATER_THAN", r_, 99.55 / M), math_("MAXIMUM", math_("MULTIPLY", math_("LESS_THAN", r_, 94.72 / M), math_("GREATER_THAN", r_, 94.2 / M)), math_("MULTIPLY", math_("LESS_THAN", r_, 86.0 / M), math_("LESS_THAN", rim_, 0.055))))
     col = node("VectorMath", operation="MULTIPLY", in_0=col, in_1=node("MixRGB", in_0=math_("MAXIMUM", beam_, rim_), in_1=(1, 1, 1, 1), in_2=(0.36, 0.37, 0.40, 1)).outputs[0]).outputs[0]
-    puddle, film = rain_(node, math_, where, math_("MULTIPLY", math_("SUBTRACT", rnd, 0.5), 0.030)); r2 = math_("SUBTRACT", math_("ADD", math_("ADD", 0.34, math_("MULTIPLY", blot, 0.20)), math_("MULTIPLY", rnd, 0.12)), math_("MULTIPLY", film, 0.16))
+    puddle, film = rain_(node, math_, where, math_("MULTIPLY", math_("SUBTRACT", rnd, 0.5), 0.030)); r2 = math_("SUBTRACT", math_("ADD", math_("ADD", 0.43, math_("MULTIPLY", blot, 0.18)), math_("MULTIPLY", rnd, 0.14)), math_("MULTIPLY", film, 0.24))
     b__ = node("Bump", in_Strength=0.5, in_Distance=0.004 * M, in_Height=math_("ADD", inside, math_("MULTIPLY", fine1, 0.25))).outputs[0]
     return wet_(node, math_, col, r2, b__, puddle, film)
 def plates(node, math_, mat):
@@ -1330,6 +1331,14 @@ GROUPS = ["rooms", "neon", "lamps", "signs", "key", "sky"]
 view = scene.view_layers[0]
 for g in GROUPS: view.lightgroups.add(name=g)
 faces = 0
+def lamp_(name):
+    """what a lamp is made of. The beam goes into the colour: Blender guesses how much a lamp matters from the values that hang on nothing, and the strength has to be one of them"""
+    _, r_, g_, b_, s_, *beam = name
+    def build(node, math_, mat):
+        if not beam: return node("Emission", in_Color=(r_, g_, b_, 1), in_Strength=s_).outputs[0]
+        g = node("NewGeometry"); front = math_("MAXIMUM", node("VectorMath", operation="DOT_PRODUCT", in_0=g.outputs["Normal"], in_1=g.outputs["Incoming"]).outputs["Value"], 0.0)
+        return node("Emission", in_Color=node("VectorMath", operation="SCALE", in_0=(r_, g_, b_), in_Scale=math_("POWER", front, float(beam[0]))).outputs[0], in_Strength=s_ * (beam[0] + 2) / 2).outputs[0]
+    return build
 for name, bag in bags.items():
     mesh = bpy.data.meshes.new(str(name))
     V_ = np.concatenate([c.reshape(-1, 3) for c, *_ in bag]); many = np.concatenate([np.full(len(c), c.shape[1], np.int32) for c, *_ in bag])
@@ -1342,8 +1351,7 @@ for name, bag in bags.items():
     if name in ("books", "months", "glowcloth", "screen", "print"): mesh.uv_layers.new(name="UVMap").data.foreach_set("uv", np.concatenate([x.reshape(-1, 2) for *_, x in bag]).ravel())
     mesh.update(calc_edges=True)
     if isinstance(name, tuple):
-        g, r_, g_, b_, s_ = name
-        mat = material(name, lambda node, math_, mat: node("Emission", in_Color=(r_, g_, b_, 1), in_Strength=s_).outputs[0])
+        mat = material(name, lamp_(name))
     else: mat = material(name, made[name])
     mesh.materials.append(mat)
     o = bpy.data.objects.new(str(name), mesh); scene.collection.objects.link(o)
@@ -1360,7 +1368,7 @@ for name, bag in smooth.items():
     mesh.attributes.new("rgb", "FLOAT_COLOR", "FACE").data.foreach_set("color", rgb.ravel()); mesh.attributes.new("tone", "FLOAT", "FACE").data.foreach_set("value", np.concatenate([x for *_, x in bag]).astype(np.float32))
     mesh.update(calc_edges=True)
     if isinstance(name, tuple):
-        g, r_, g_, b_, s_ = name; mat = material(name, lambda node, math_, mat: node("Emission", in_Color=(r_, g_, b_, 1), in_Strength=s_).outputs[0])
+        mat = material(name, lamp_(name))
     else: mat = bpy.data.materials.get(name) or material(name, made[name])
     mesh.materials.append(mat); o = bpy.data.objects.new("smooth " + str(name), mesh); scene.collection.objects.link(o)
     o.lightgroup = name[0] if isinstance(name, tuple) else "signs"; faces += len(F_)

@@ -55,7 +55,7 @@ def flood_(b, x, y, z, foot, strength, colour, half=(0.10, 0.10), drop=0.0, hood
     """a lamp under a hood that only looks down"""
     slab_("dark", b, x, y, z + 0.02 + hood / 2, half[0] + 0.05, half[1] + 0.05, hood / 2, DARK_, foot); lip = 0.02
     for e, f, hx, hy in [(1, 0, 0.006, half[1] + 0.05), (-1, 0, 0.006, half[1] + 0.05), (0, 1, half[0] + 0.05, 0.006), (0, -1, half[0] + 0.05, 0.006)]: slab_("dark", b, x + e * (half[0] + 0.044), y + f * (half[1] + 0.044), z + 0.02 - 0.04, hx, hy, 0.045, DARK_, foot)
-    c = np.array([(-1, -1), (-1, 1), (1, 1), (1, -1)], float) * half; sheet_(light("lamps", colour, strength), b, np.stack([x + c[:, 0], y + c[:, 1], np.full(4, z + lip - 0.004)], 1)[None], (1, 1, 1), foot)
+    c = np.array([(-1, -1), (-1, 1), (1, 1), (1, -1)], float) * half; sheet_(light("lamps", colour, strength, 2), b, np.stack([x + c[:, 0], y + c[:, 1], np.full(4, z + lip - 0.004)], 1)[None], (1, 1, 1), foot)
 def bolts_(mat, b, at, way, r, many, foot, size=0.018, rgb=GALVA):
     """a ring of bolts"""
     w = np.array(way, float) / np.linalg.norm(way); u = np.cross(w, (0, 0, 1) if abs(w[2]) < 0.9 else (0, 1, 0)); u /= np.linalg.norm(u); v = np.cross(w, u)
