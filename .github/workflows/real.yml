@@ -69,9 +69,9 @@ jobs:
         env:
           SHOT: ${{ matrix.shot }}
           MORE: ${{ matrix.more || '{}' }}
+          SPIN: ${{ github.workspace }}/spin
         shell: bash
         run: |
-          sudo mkdir -p /home/rock/repos && sudo ln -s "$GITHUB_WORKSPACE/spin" /home/rock/repos/spin-city
           mkdir -p tools runs && ln -s "$(ls -d "$PWD"/blender/4.5/python/bin/python3.1?)" tools/python3 && export PATH="$PWD/tools:$PATH"
           ln -s "$PWD/out" "runs/$SHOT"
           THREADS=4 bash real/shoot.sh real runs "$SHOT" "$SHOT.jpg" 2 "$MORE"

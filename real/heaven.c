@@ -113,16 +113,23 @@ static V air(V d) { // the light of the air from one side: dark blue above, the 
 }
 
 static float ringnoise(float r, int s) { float x = r * 260; int i = floorf(x); float t = x - i; return L(chance(i, 0, 0, s), chance(i + 1, 0, 0, s), t * t * (3 - 2 * t)); }
-static void rings(float r, float *tau, float *pale) { // radius in those of the planet: C, B, the gap, A, and a thin one far out
-  *tau = 0; *pale = .4f; float n = .6f + .8f * (.55f * ringnoise(r, 1) + .3f * ringnoise(r * 2.7f, 2) + .15f * ringnoise(r * .31f, 3));
-  if (r > 1.239f && r < 1.526f) { *tau = .05f + .22f * (r - 1.239f) / .287f; *pale = .24f; }
-  else if (r >= 1.526f && r < 1.95f) { *tau = .7f + 1.5f * step_(1.53f, 1.74f, r); *pale = .55f; }
-  else if (r >= 1.95f && r < 2.03f) { *tau = .07f; *pale = .3f; }
-  else if (r >= 2.03f && r < 2.27f) { *tau = fabsf(r - 2.214f) < .0035f ? .02f : .62f; *pale = .5f; }
-  else if (fabsf(r - 2.32f) < .004f) *tau = .09f;
-  *tau *= n;
+// one number along a line, flat in the middle of a stripe and quick at its border: that is how ringlets and belts lie next to each other
+static float stripe(float x, int s, float quick) { int i = floorf(x); float t = clamp((x - i - .5f) * quick + .5f, 0, 1); return L(chance(i, 1, 0, s), chance(i + 1, 1, 0, s), t * t * (3 - 2 * t)); }
+static void rings(float r, float *tau, float *pale) { // radius in those of the planet: C, B, the gap, A with its two thin gaps, and a thin one far out
+  *tau = 0; *pale = .4f; float fine = .5f * stripe(r * 190, 1, 1.6f) + .3f * ringnoise(r * 2.1f, 2) + .2f * stripe(r * 71, 3, 2.2f), wide_ = stripe(r * 27, 4, 2.6f);
+  if (r > 1.239f && r < 1.526f) { float plateau = stripe(r * 62, 5, 5) > .66f ? 1 : 0; *tau = (.04f + .10f * (r - 1.239f) / .287f + .22f * plateau) * (.5f + fine); *pale = .22f; }
+  else if (r >= 1.526f && r < 1.95f) { float in = step_(1.60f, 1.66f, r); *tau = L(.55f + .5f * fine, .9f + 2.6f * fine * (.35f + wide_), in) * (r > 1.90f ? .8f : 1); *pale = .44f + .20f * fine + .07f * wide_; }
+  else if (r >= 1.95f && r < 2.03f) { *tau = .035f + .11f * step_(.45f, .7f, fine) * step_(1.955f, 1.968f, r); *pale = .26f; }
+  else if (r >= 2.03f && r < 2.27f) { *tau = fabsf(r - 2.214f) < .0034f || fabsf(r - 2.263f) < .0012f ? .01f : .42f + .34f * fine + .16f * step_(2.06f, 2.03f, r); *pale = .42f + .14f * fine; }
+  else if (fabsf(r - 2.32f) < .003f) *tau = .09f;
 }
-static float bands(float lat, float lon) { float w = read3(form, BIG, lon * .17f, lat * .7f, .3f) - .35f, v = read3(form, BIG, lon * .5f, lat * 1.9f, .6f) - .35f, a = lat * .62f + .030f * w + .008f * v; return .62f * read3(form, BIG, a, .13f, .5f) + .26f * read3(form, BIG, a * 2.7f, .6f + lon * .012f, .1f) + .12f * read3(form, BIG, a * 6.1f, .9f + lon * .03f, .9f); }
+// belts and zones: where on the ball, how bright (0 to 1) and how warm
+static void belts(float lat, float lon, float *g, float *warm) {
+  float w1 = read3(form, BIG, lon * .55f, lat * 2.3f, .3f) - .35f, w2 = read3(form, BIG, lon * 1.9f, lat * 7.1f, .6f) - .35f, w3 = read3(form, BIG, lon * 5.3f, lat * 23, .1f) - .35f, jet = stripe(lat * 9, 90, 2), a = lat + (.010f * w1 + .006f * w2 + .0032f * w3) * (.3f + 1.3f * jet);
+  float broad = stripe(a * 6.5f + .2f, 91, 2.4f), mid = stripe(a * 17, 92, 2.8f), thin = stripe(a * 46, 93, 2.2f), hair = stripe(a * 118, 94, 1.6f);
+  *g = clamp(.40f * broad + .30f * mid + .19f * thin + .11f * hair + .10f * w2 + .06f * w3 + .04f, 0, 1);
+  *warm = clamp(.5f * stripe(a * 8.3f + .4f, 95, 1.8f) + .32f * stripe(a * 29, 96, 2) + .18f * stripe(a * 77, 97, 1.7f), 0, 1);
+}
 
 // everything behind the clouds: air, stars, rings, planet. The planet hangs behind the air, so its dark side can never be darker than the sky next to it
 static V beyond(V d, int star) {
@@ -133,16 +140,19 @@ static V beyond(V d, int star) {
     V p = add(mul(d, s), mul(home, -1)); float r = sqrtf(dot(p, p)) / R, tau, pale;
     if (r > 1.2f && r < 2.4f && s < t) {
       rings(r, &tau, &pale); float mu = fabsf(n) + .02f, m0 = fabsf(sp) + .02f, b = dot(p, sun), off = sqrtf(dot(add(p, mul(sun, -b)), add(p, mul(sun, -b)))) / R, lit = b < 0 ? clamp((off - .985f) * 40, .015f, 1) : 1;
-      far = mul(v3(.96f, .85f, .74f), .40f * pale * lit * m0 / (mu + m0) * (1 - expf(-tau * (1 / mu + 1 / m0)))); open = expf(-tau / mu);
+      far = mul(mix(v3(.90f, .74f, .58f), v3(1, .91f, .80f), step_(.25f, .62f, pale)), .62f * pale * lit * m0 / (mu + m0) * (1 - expf(-tau * (1 / mu + 1 / m0)))); open = expf(-tau / mu);
     }
   }
+  // how near the ray passes to the middle of the planet, for the thin haze over its edge
+  float miss = c0 > 0 ? sqrtf(fmaxf(0, 1 - c0 * c0)) / R : 9;
   if (t < 9) {
-    V p = mul(add(mul(d, t), mul(home, -1)), 1 / R); float m0 = dot(p, sun), mu = clamp(-dot(d, p), .05f, 1), lat = asinf(clamp(dot(p, pole), -1, 1)); V a = unit(cross(pole, home)), b = cross(pole, a); float lon = atan2f(dot(p, b), dot(p, a));
-    float lit = step_(-.03f, .05f, m0) * powf(clamp(m0, .004f, 1), .78f) * powf(mu, -.22f), k = -dot(p, pole) / (fabsf(sp) > 1e-6f ? sp : 1e-6f), tau, pale; V u = add(p, mul(sun, k)); float r = sqrtf(dot(u, u));
-    if (k > 0 && r > 1.2f && r < 2.4f) { rings(r, &tau, &pale); lit *= .12f + .88f * expf(-tau / (fabsf(sp) + .05f)); }
-    float g = bands(lat, lon); V skin = mix(v3(.80f, .56f, .42f), v3(1.0f, .88f, .74f), step_(.22f, .62f, g));
-    far = add(far, mul(skin, open * .165f * lit * (.92f + .16f * g))); open = 0;
-  }
+    V p = mul(add(mul(d, t), mul(home, -1)), 1 / R); float m0 = dot(p, sun), mu = clamp(-dot(d, p), .004f, 1), lat = asinf(clamp(dot(p, pole), -1, 1)); V a = unit(cross(pole, home)), b = cross(pole, a); float lon = atan2f(dot(p, b), dot(p, a));
+    // a ball of haze: darker towards its edge, a soft end of the day, a little light that leaks around it
+    float lit = step_(-.10f, .16f, m0) * powf(clamp(m0, .003f, 1), .86f) * (.34f + .66f * powf(mu, .42f)), k = -dot(p, pole) / (fabsf(sp) > 1e-6f ? sp : 1e-6f), tau, pale; V u = add(p, mul(sun, k)); float r = sqrtf(dot(u, u));
+    if (k > 0 && r > 1.2f && r < 2.4f) { rings(r, &tau, &pale); lit *= .10f + .90f * expf(-tau / (fabsf(sp) + .05f)); }
+    float g, warm; belts(lat, lon, &g, &warm); V skin = mix(mix(v3(.50f, .33f, .235f), v3(.60f, .33f, .19f), warm), mix(v3(1.0f, .90f, .76f), v3(1.0f, .80f, .56f), warm), step_(.10f, .80f, g)); skin = mix(skin, v3(.52f, .60f, .68f), .55f * step_(.85f, 1.35f, lat));
+    far = add(far, mul(skin, open * .285f * lit)); open = 0;
+  } else if (miss > 1 && miss < 1.02f) { V p = unit(add(mul(d, c0), mul(home, -1))); float m0 = dot(p, sun); far = add(far, mul(v3(.95f, .78f, .62f), open * .10f * step_(-.1f, .25f, m0) * powf(clamp(m0, .003f, 1), .7f) * expf(-(miss - 1) / .0026f))); }
   if (star && open > .2f) { // small and few: it is not night yet
     float a = atan2f(d.y, d.x), el = asinf(clamp(d.z, -1, 1)), cell = .034f, x = a * cosf(el) / cell, y = el / cell; int i = floorf(x), j = floorf(y); float h = chance(i, j, 1, 5);
     if (h < .30f) { float sx = i + .15f + .7f * chance(i, j, 2, 5), sy = j + .15f + .7f * chance(i, j, 3, 5), px = cell * kpx, rr = ((x - sx) * (x - sx) + (y - sy) * (y - sy)) * px * px, m = powf(chance(i, j, 4, 5), 7), w = W / 1920.0f; w = (w < .5f ? .5f : w) * (.75f + .5f * m); float b = (.012f + .55f * m) * expf(-rr / (w * w)) * step_(.05f, .45f, d.z); far = add(far, mul(mix(v3(1, .86f, .72f), v3(.78f, .88f, 1), chance(i, j, 6, 5)), b * open)); }

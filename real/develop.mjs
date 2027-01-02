@@ -2,7 +2,7 @@
 import { Worker, isMainThread, workerData, parentPort } from "node:worker_threads";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-const SRC = "/home/rock/repos/spin-city/src/";
+const SRC = `${process.env.SPIN ?? "/home/rock/repos/spin-city"}/src/`;
 const { sceneOf, glowAt, CORE } = await import(SRC + "scene.js"), { cameraOf, cameraFrom } = await import(SRC + "trace.js"), { skyOf } = await import(SRC + "sky.js"), { bake, cloudsOf } = await import(SRC + "clouds.js"), { jpegOf } = await import(SRC + "jpeg.js");
 const { exp, min, max, hypot, atan2, log2, sqrt, abs } = Math;
 

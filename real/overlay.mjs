@@ -1,7 +1,8 @@
 // cut out of src/finish.js by the trial: what is drawn over the picture, without glow and curve
 // From light to picture: traffic in the air, the stream that falls over the edge, the words, the glow around everything bright, and at last eight bits for each colour.
-import { strokes, widthOf, inkOf } from "/home/rock/repos/spin-city/src/letters.js";
-import { grouped, hueOf, dice, LANES, laneAt, flow, TAU, OUT, EDGE, CORE, RISE } from "/home/rock/repos/spin-city/src/scene.js";
+const SPIN = process.env.SPIN ?? "/home/rock/repos/spin-city";
+const { strokes, widthOf, inkOf } = await import(`${SPIN}/src/letters.js`);
+const { grouped, hueOf, dice, LANES, laneAt, flow, TAU, OUT, EDGE, CORE, RISE } = await import(`${SPIN}/src/scene.js`);
 const { min, max, floor, ceil, hypot, exp, cos, sin, PI, round, abs } = Math;
 
 // now: seconds, for a film. air: false in a room. lift: the words come nearer with the city: { at, scale, strong }

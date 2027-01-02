@@ -27,20 +27,29 @@ def block(mat, b_, lx, ly, z0, z1, hx, hy, rgb=None, tone=None):
     """a box at the place of each prism b_: along the ring, outwards, from z0 to z1"""
     c_ = [(-1, -1), (1, -1), (1, 1), (-1, 1)]; lo = [world(b_, lx + i * hx, ly + j * hy, z0) for i, j in c_]; hi = [world(b_, lx + i * hx, ly + j * hy, z1) for i, j in c_]
     for f in [lo[::-1], hi] + [[lo[i], lo[(i + 1) % 4], hi[(i + 1) % 4], hi[i]] for i in range(4)]: add(mat, np.stack(f, 1), rgb, tone)
+CHANNEL, BED, WEIR = 1.10, -0.35, -0.20  # the stream: half its width, its bed and the lip it runs over, below the ground
+at_gate = lambda r, side, z: np.stack([np.asarray(r, float) * math.cos(GATE) - np.asarray(side, float) * math.sin(GATE), np.asarray(r, float) * math.sin(GATE) + np.asarray(side, float) * math.cos(GATE), np.broadcast_to(np.asarray(z, float), np.broadcast(r, side).shape)], -1)
+def ring_cut(r0, z0, r1, z1, n=1440):
+    """like strip_of for a whole ring, but open where the stream is; the opening is as wide inside as outside"""
+    t = np.arange(n + 1) / n
+    def p(r, z): d_ = math.asin(CHANNEL / r); a = GATE + d_ + t * (TAU - 2 * d_); return np.stack([np.cos(a) * r, np.sin(a) * r, np.full_like(a, z)], -1)
+    return np.stack([p(r0, z0)[:-1], p(r0, z0)[1:], p(r1, z1)[1:], p(r1, z1)[:-1]], 1)
+def under_water(mat, r, z0, z1, rgb): add(mat, at_gate(np.full(4, float(r)), CHANNEL * np.array([-1.0, 1, 1, -1]), np.array([z0, z0, z1, z1]))[None], rgb)
 
 # ---- paving, walls, the road with its kerbs ----
+STONE_ = (0.135, 0.128, 0.118)
 for r_, z0_, z1_ in LEVELS:
-    inner_ = 0.0 if r_ == 30 else r_ - 8
-    add("paving", strip_of(r_ - 0.14, z1_, max(inner_, 0.01), z1_, 0, TAU, 1440)[0], (0.175, 0.165, 0.150))
-    add("ringwall", strip_of(r_, z0_, r_, z1_ - 0.05, 0, TAU, 1440)[0], (0.120, 0.118, 0.115))
+    if r_ == 30: add("paving", ring_cut(r_ - 0.14, z1_, 27.0, z1_), STONE_); add("paving", strip_of(27.0, z1_, 0.01, z1_, 0, TAU, 1440)[0], STONE_)
+    else: add("paving", ring_cut(r_ - 0.14, z1_, r_ - 8, z1_), STONE_)
+    add("ringwall", ring_cut(r_, z0_, r_, z1_ - 0.05), (0.120, 0.118, 0.115)); under_water("ringwall", r_, z0_ + BED, z1_ + WEIR, (0.07, 0.07, 0.07))
     for a_, b__ in [((r_ + 0.05, z1_ - 0.05), (r_ + 0.05, z1_ + 0.035)), ((r_ + 0.05, z1_ + 0.035), (r_ - 0.14, z1_ + 0.035)), ((r_ - 0.14, z1_ + 0.035), (r_ - 0.14, z1_)), ((r_, z1_ - 0.05), (r_ + 0.05, z1_ - 0.05))]:  # the coping
-        add("stone", strip_of(*a_, *b__, 0, TAU, 1440)[0], (0.24, 0.235, 0.225))
-    add("stone", strip_of(r_ + 0.03, z0_, r_ + 0.03, z0_ + 0.12, 0, TAU, 1440)[0], (0.10, 0.10, 0.10)); add("stone", strip_of(r_ + 0.03, z0_ + 0.12, r_, z0_ + 0.12, 0, TAU, 1440)[0], (0.10, 0.10, 0.10))
-add("paving", strip_of(86.52, 0.0, 86.0, 0.0, 0, TAU, 1440)[0], (0.175, 0.165, 0.150)); add("paving", strip_of(100.0, 0.0, 94.32, 0.0, 0, TAU, 1440)[0], (0.175, 0.165, 0.150))
+        add("stone", ring_cut(*a_, *b__), (0.24, 0.235, 0.225))
+    add("stone", ring_cut(r_ + 0.03, z0_, r_ + 0.03, z0_ + 0.12), (0.10, 0.10, 0.10)); add("stone", ring_cut(r_ + 0.03, z0_ + 0.12, r_, z0_ + 0.12), (0.10, 0.10, 0.10))
+add("paving", ring_cut(86.52, 0.0, 86.0, 0.0), STONE_); add("paving", ring_cut(100.0, 0.0, 94.32, 0.0), STONE_)
 add("asphalt", strip_of(94.25, ROAD_Z, 86.57, ROAD_Z, 0, TAU, 1440)[0], (0.047, 0.047, 0.050))
 for ra_, rb_ in [(86.52, 86.57), (94.25, 94.32)]: add("stone", strip_of(rb_, 0.006, ra_, 0.006, 0, TAU, 1440)[0], (0.28, 0.275, 0.26))
 add("stone", strip_of(86.57, ROAD_Z, 86.57, 0.006, 0, TAU, 1440)[0], (0.26, 0.255, 0.24)); add("stone", strip_of(94.25, 0.006, 94.25, ROAD_Z, 0, TAU, 1440)[0], (0.26, 0.255, 0.24))
-add("ringwall", strip_of(100.0, -5.0, 100.0, 0.0, 0, TAU, 1440)[0], (0.085, 0.087, 0.092)); add("hull", strip_of(90.0, -5.0, 100.0, -5.0, 0, TAU, 720)[0], (0.10, 0.10, 0.105))
+add("ringwall", ring_cut(100.0, -5.0, 100.0, 0.0), (0.085, 0.087, 0.092)); under_water("ringwall", 100.0, -5.0, WEIR, (0.05, 0.05, 0.055)); add("hull", strip_of(90.0, -5.0, 100.0, -5.0, 0, TAU, 720)[0], (0.10, 0.10, 0.105))
 for k_ in range(7):  # lanes: a line on each side, strokes between
     c_, a_ = strip_of(86.70 + 1.243 * k_, ROAD_Z + 0.003, 86.655 + 1.243 * k_, ROAD_Z + 0.003, 0, TAU, 900); add("line", c_ if k_ in (0, 6) else c_[::3] if k_ != 3 else c_, (0.62, 0.62, 0.59) if k_ != 3 else (0.55, 0.42, 0.10))
 a_ = own.random(150) * TAU; r_ = 86.7 + 1.243 * (own.integers(6, size=150) + 0.5) + 0.1 * own.standard_normal(150)
