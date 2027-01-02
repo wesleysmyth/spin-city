@@ -139,6 +139,9 @@ for is_bus, shape in [(False, SEDAN), (True, BUS)]:
 
 # ---- ships: a smooth trunk with a glass nose, short wings, two fans in rings, fins, and the lights that every flying thing must show ----
 b_ = np.flatnonzero(BODY); n_ = len(b_); k_ = (A["HY"][b_] / 0.8)[:, None]; base_ = A["Z"][b_][:, None] - 0.9 * k_
+# those on the landing places stand there: in the plan they hang at one height over places of different heights
+home_pad = np.flatnonzero(kind == PAD); over_ = np.hypot(A["X"][b_][:, None] - A["X"][home_pad], A["Y"][b_][:, None] - A["Y"][home_pad]) < 1.0; PARKED = over_.any(1) & (np.abs(base_[:, 0] + 1.6) < 0.05)
+if PARKED.any(): base_[PARKED, 0] = (A["Z"] + A["HZ"])[home_pad[over_[PARKED].argmax(1)]] + 0.02 * k_[PARKED, 0]
 def freight_(b_, lx, ly, z0, z1, hx, hy, rgb):
     """a container: a frame of posts and rails, sides in folds, doors with four bars at one end"""
     put = lambda a, c, z: world(b_, lx + a * hx, ly + c * hy, z0 + (z1 - z0) * z); many = 26; deep = 0.05
@@ -187,7 +190,7 @@ def build_ships(b_, k_, ship_at, LIVERY, base_=None, stands=None):
             for y_ in (-0.80, 0.0, 0.80): block("steel", v_, 0 * kk, y_ * kk, low_ + 0.50 * kk, low_ + 0.55 * kk, 2.04 * kk, 0.030 * kk, grey_)
 LIVERY = np.array([(0.50, 0.50, 0.49), (0.16, 0.17, 0.18), (0.035, 0.04, 0.05), (0.32, 0.30, 0.27), (0.42, 0.13, 0.03), (0.05, 0.10, 0.17)])[own.choice(6, n_, p=[0.34, 0.22, 0.16, 0.14, 0.07, 0.07])] if n_ else np.zeros((0, 3))
 ship_at = lambda x_, y_, z_: world(b_[:, None], np.asarray(x_, float).ravel()[None] * k_, np.asarray(y_, float).ravel()[None] * k_, base_ + np.asarray(z_, float).ravel()[None] * k_)
-build_ships(b_, k_, ship_at, LIVERY, base_, (np.hypot(A["X"][b_], A["Y"][b_]) < 109) & (np.abs(base_[:, 0] + 1.6) < 0.05))  # those on the landing places stand, all others fly
+build_ships(b_, k_, ship_at, LIVERY, base_, PARKED)  # all others fly
 # ---- hedges along the foot of the walls, with gaps where one can walk up to the stone ----
 for k_, (r_, z0_, _) in enumerate(LEVELS):
     n_ = int(TAU * r_ * 46); a_ = own.random(n_) * TAU; there = np.sin(a_ * (9 + k_) + k_) + 0.5 * np.sin(a_ * 31 + 2 * k_) > -0.25; a_ = a_[there & dry(r_, a_, 1.7)]; n_ = len(a_)

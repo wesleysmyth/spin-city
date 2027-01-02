@@ -96,10 +96,10 @@ static float cloud(V p, int fine) {
   d = clamp(d / (cover + .02f), 0, 1);
   if (!fine) return d * .82f;
   // small heaps bite into the edge, and smaller ones into them
-  float a = 1 - read3(rough, SMALL, p.x / 37, p.y / 37, p.z / 37 + .2f), edge = 1 - step_(.0f, .75f, d);
-  d -= edge * .46f * a;
-  if (d > 0 && fine > 1) d -= edge * .22f * (1 - read3(rough, SMALL, p.x / 8.3f + .4f, p.y / 8.3f, p.z / 8.3f));
-  return d > 0 ? clamp(d * 1.25f, 0, 1) : 0;
+  float a = 1 - read3(rough, SMALL, p.x / 37, p.y / 37, p.z / 37 + .2f), edge = 1 - step_(.06f, .90f, d);
+  a = .64f * a + .36f * (1 - read3(rough, SMALL, p.x / 91 + .7f, p.y / 91 + .1f, p.z / 91)); d -= edge * 0.52f * a;
+  if (d > 0 && fine > 1) d -= edge * .26f * (1 - read3(rough, SMALL, p.x / 9.7f + .4f, p.y / 9.7f, p.z / 9.7f));
+  return d > 0 ? clamp(d * 3.2f, 0, 1) : 0; // the border of a heap is sharp
 }
 #define THICK .30f // of the light a cloud takes on the way of 1
 
@@ -133,7 +133,9 @@ static void belts(float lat, float lon, float *g, float *warm) {
 
 // everything behind the clouds: air, stars, rings, planet. The planet hangs behind the air, so its dark side can never be darker than the sky next to it
 static V beyond(V d, int star) {
-  if (d.z < 0) { V low = mul(add(mul(zenith_, .30f), mul(air_, .22f)), 1); return mix(air(d), low, step_(0, .10f, -d.z)); }
+  if (d.z < 0) { // through the gaps one sees the next floor of clouds, far below and already in the shadow of the world
+    V low = mul(add(mul(zenith_, .30f), mul(air_, .22f)), 1); float t = (-760 - eye.z) / (d.z - 1e-6f); V p = add(eye, mul(d, t)); float n = .56f * read3(form, BIG, p.x / 1900 + .2f, p.y / 1900, .21f) + .28f * read3(form, BIG, p.x / 560, p.y / 560 + .6f, .55f) + .16f * read3(form, BIG, p.x / 170, p.y / 170, .8f), m = step_(.26f, .62f, n) * expf(-t / 5200);
+    low = mix(low, add(mul(low, 1.9f), mul(belt, .16f)), m); return mix(air(d), low, step_(0, .10f, -d.z)); }
   V c = air(d); float e = clamp(d.z, 0, 1), clear = .80f * (1 - expf(-e * 9)) , c0 = dot(d, home), open = 1; V far = v3(0, 0, 0);
   float q = c0 * c0 - 1 + R * R, t = c0 > 0 && q > 0 ? c0 - sqrtf(q) : 9, n = dot(d, pole), s = dot(home, pole) / (fabsf(n) > 1e-9f ? n : 1e-9f), sp = dot(sun, pole);
   if (s > 0 && s < 4) {
@@ -173,7 +175,7 @@ static V march(V o, V d, float t1, float luck, float *left) {
   // veil_: far away a cloud takes the colour of the sky right above the horizon, so there is no line between them
   V above = air(v3(0, 0, 1)), low_ = air(unit(v3(d.x, d.y, .06f))), veil_ = air(unit(v3(d.x, d.y, .002f))); float t = t0; int empty = 9; t += (1.2f + t * .004f) * luck;
   for (int n = 0; n < 900 && t < t1 && *left > .012f; n++) {
-    float st = .85f + t * .0042f; V p = add(o, mul(d, t)); int fine = t < 420 ? 2 : t < 1500 ? 1 : 0;
+    float st = .85f + t * .0042f; V p = add(o, mul(d, t)); int fine = t < 800 ? 2 : t < 2400 ? 1 : 0;
     if (empty > 4) { if (cloud(p, 0) <= 0) { t += st * 3; continue; } t -= st * 2; if (t < t0) t = t0 + .01f; empty = 0; p = add(o, mul(d, t)); }
     float den = cloud(p, fine);
     if (den <= .003f) { empty++; t += st; continue; } empty = 0;
@@ -182,7 +184,9 @@ static V march(V o, V d, float t1, float luck, float *left) {
     float tu = (cloud(add(p, v3(0, 0, 3)), 0) * 6 + cloud(add(p, v3(1, 1, 11)), 0) * 12) * THICK, r = sqrtf(p.x * p.x + p.y * p.y) + .01f;
     float direct = 0, e = 1, f = 1; for (int i = 0; i < 5; i++, e *= .55f, f *= .42f) direct += e * ph[i] * expf(-ts * f);
     float sky_ = .72f * expf(-tu * .62f) + .26f * expf(-tu * .15f) + .03f;
-    V light = add(mul(dusk, direct * 3.6f), mul(above, sky_ * 1.25f));
+    // the heads of the small heaps stand in the light, the furrows between them see little of the sky
+    float head = t < 2600 ? (.66f * read3(rough, SMALL, p.x / 37, p.y / 37, p.z / 37 + .2f) + .34f * read3(rough, SMALL, p.x / 9.7f + .4f, p.y / 9.7f, p.z / 9.7f)) : .5f, furrow = 0.395f + 1.1f * head; sky_ *= furrow; direct *= furrow;
+    V light = add(mul(dusk, direct * 5.2f), mul(above, sky_ * 1.25f));
     light = add(light, mul(low_, .16f * expf(-tu * .2f)));
     if (r < 620) { // the city: lamps around its edge; the disc hides them from what lies under it
       V in = unit(v3(-p.x, -p.y, clamp(-p.z, 0, 60) + r * .22f)); float tc = (cloud(add(p, mul(in, 3)), 0) * 5 + cloud(add(p, mul(in, 10)), 0) * 9 + cloud(add(p, mul(in, 26)), 0) * 18) * THICK, pass = .55f * expf(-tc * .8f) + .28f * expf(-tc * .25f) + .05f; V c = v3(0, 0, 0);

@@ -808,7 +808,7 @@ def drape(a, z, w, rgb):
         wide_ = of(a[1], group) - of(a[0], group); x_ = of(a[0], group) + wide_ * s_ + 0.012 * open_ * np.sin(2 * turn_)
         y_ = of(rh, group) + 0.05 - t_ * (of(rh, group) + 0.02 - of(low, group)); z_ = z + open_ * (0.042 * np.sin(turn_) + 0.010 * np.sin(2.7 * turn_ + w2)) + 0.018 * np.sin(s_ * k * 0.47 + w2)
         skin_of("curtain", in_room(group, x_, y_, z_), grid(rows_, cols_, closed=False), rgb[which[group]], luck(group, of(a[0], group), z))
-tint = np.array([(0.62, 0.58, 0.50), (0.60, 0.60, 0.60), (0.45, 0.30, 0.24), (0.30, 0.36, 0.40), (0.55, 0.48, 0.36)])[dice.choice(5, n)]
+tint = np.array([(0.66, 0.62, 0.54), (0.64, 0.64, 0.64), (0.56, 0.38, 0.30), (0.42, 0.49, 0.54), (0.60, 0.53, 0.41)])[dice.choice(5, n)]  # seen from the side light comes through three folds of it, so the cloth is light and thin: a curtain in a lit window has to glow
 full, part = (r >= 0.3) & (r < 0.4), (r >= 0.4) & (r < 0.62)
 drape((np.full(n, -0.1), rw + 0.1), 0.14, full, tint[full])
 drape((np.full(n, -0.15), rw * (0.10 + 0.16 * dice.random(n))), 0.14, part, tint[part]); drape((rw * (0.9 - 0.16 * dice.random(n)), rw + 0.15), 0.14, part, tint[part])
@@ -1017,12 +1017,12 @@ for c in np.unique(which):
     v_, t_, front_, back2 = shape_of(SIGNS[c]); m_ = which == c; f_ = field[m_]
     s_, h_ = ((v_[:, 0] - (v_[:, 0].min() + v_[:, 0].max()) / 2) * 42 / CAP / 48 + 0.5)[None, :, None], ((9 + v_[:, 1] * 42 / CAP) / 60)[None, :, None]; cell = np.linalg.norm(f_[:, 1] - f_[:, 0], axis=1)[:, None, None]
     p_ = (f_[:, None, 0] * (1 - s_) + f_[:, None, 1] * s_) * (1 - h_) + (f_[:, None, 3] * (1 - s_) + f_[:, None, 2] * s_) * h_ + far_l[m_][:, None] * (0.03 + 0.11 * v_[None, :, 2:]) * cell
-    for name_, w_ in [("signface", front_), ("signside", ~front_ & ~back2)]: add(name_, p_[:, t_[w_]].reshape(-1, 3, 3), np.repeat(rgb_l[m_], int(w_.sum()), 0))
+    for name_, w_ in [("signface", front_), ("signside", ~front_ & ~back2)]: add(name_, p_[:, t_[w_]].reshape(-1, 3, 3), np.repeat(rgb_l[m_], int(w_.sum()), 0), np.repeat(cell[:, 0, 0] * 1.17 / FIXED / 10, int(w_.sum())))
 for text, middle, foot_, size_ in [(plan["login"].upper(), -math.pi / 2 + 0.34, 1.05, 2.9), (f"{plan['total']:,} CONTRIBUTION" + ("" if plan["total"] == 1 else "S"), 0.2, 1.3, 2.3)]:
     v_, t_, front_, back2 = shape_of(text); x_ = (v_[:, 0] - (v_[:, 0].min() + v_[:, 0].max()) / 2) * size_ / CAP
     for turn_ in (0, math.pi):
         a_ = middle + turn_ + x_ / 100.0; p_ = at_ring(100.07 + 0.16 * v_[:, 2], a_, -4.9 + foot_ + v_[:, 1] * size_ / CAP)
-        for name_, w_ in [("signface", front_), ("signside", ~front_ & ~back2)]: add(name_, p_[t_[w_]], (0.8, 0.95, 1.0))
+        for name_, w_ in [("signface", front_), ("signside", ~front_ & ~back2)]: add(name_, p_[t_[w_]], (0.8, 0.95, 1.0), size_ / FIXED / 10)
 say("letters:", len(which))
 WORDS = {}; UNIT = FIXED  # every painted word stands on a thing that was built in this metre
 for text, size_, rgb_, put_, finer, *on_ in PAINTED:  # words in paint: on tanks and containers; finer: how often each triangle is cut in four, for round things
@@ -1088,7 +1088,7 @@ def cloth(through):
 def blind(node, math_, mat):
     z = node("SeparateXYZ", in_Vector=node("NewGeometry").outputs["Position"]).outputs[2]
     gap = math_("GREATER_THAN", math_("FRACT", math_("DIVIDE", z, 0.05 * M)), 0.86)
-    return node("MixShader", in_0=gap, in_1=cloth(0.3)(node, math_, mat), in_2=node("BsdfTransparent").outputs[0]).outputs[0]
+    return node("MixShader", in_0=gap, in_1=cloth(0.48)(node, math_, mat), in_2=node("BsdfTransparent").outputs[0]).outputs[0]
 def glowcloth(node, math_, mat):
     uv_ = node("SeparateXYZ", in_Vector=node("UVMap").outputs[0])
     dx_, dy_ = math_("SUBTRACT", uv_.outputs[0], attr(node, "tone", "Fac")), math_("SUBTRACT", uv_.outputs[1], 0.72)
@@ -1253,9 +1253,16 @@ def carpaint(node, math_, mat):
     dust = node("TexNoise", in_Vector=node("NewGeometry").outputs["Position"], in_Scale=6.0, in_Detail=6.0).outputs["Fac"]
     return node("BsdfPrincipled", in_Base_Color=attr(node, "rgb"), in_Metallic=0.25, in_Roughness=0.38, in_Coat_Weight=1.0, in_Coat_Roughness=math_("ADD", 0.02, math_("MULTIPLY", dust, 0.10))).outputs[0]
 def lit_letter(share):
-    """letters of milky plastic with lamps inside: bright at the front, a shimmer at the sides"""
+    """letters of milky plastic with lamps inside: bright at the front, a shimmer at the sides. tone is how high a letter is, in tens of metres: behind the large ones one guesses the rows of lamps, their fronts are made of several sheets, and rain leaves its traces below the upper edge"""
     def build(node, math_, mat):
-        return node("AddShader", in_0=node("Emission", in_Color=attr(node, "rgb"), in_Strength=3.0 * share).outputs[0], in_1=node("BsdfDiffuse", in_Color=(0.12, 0.12, 0.12, 1)).outputs[0]).outputs[0]
+        r_, turn_, z_ = round_place(node, math_); along = math_("MULTIPLY", turn_, math_("MULTIPLY", r_, TAU)); large = smooth_step(node, attr(node, "tone", "Fac"), 0.30, 0.55)
+        row = lambda v_: math_("COSINE", math_("MULTIPLY", v_, TAU / 0.34)); spots = math_("MULTIPLY", math_("ADD", row(along), row(z_)), 0.055)
+        old = node("TexWhiteNoise", in_Vector=node("CombineXYZ", in_0=math_("FLOOR", math_("DIVIDE", along, 1.02)), in_1=math_("FLOOR", math_("DIVIDE", z_, 1.02)), in_2=7.0).outputs[0]).outputs["Value"]
+        seam_ = seams(node, math_, math_("DIVIDE", along, 2.04), math_("DIVIDE", z_, 3.06), 2.04, 3.06, 0.008)[0]
+        run = node("TexNoise", in_Vector=node("CombineXYZ", in_0=math_("MULTIPLY", along, 2.3), in_1=math_("MULTIPLY", z_, 0.16)).outputs[0], in_Scale=1.0, in_Detail=6.0, in_Roughness=0.65).outputs["Fac"]
+        worn = math_("MULTIPLY", math_("MULTIPLY", math_("ADD", math_("ADD", 0.86, spots), math_("MULTIPLY", old, 0.16)), math_("SUBTRACT", 1.0, math_("MULTIPLY", smooth_step(node, run, 0.50, 0.78), 0.34))), math_("ADD", 0.45, math_("MULTIPLY", seam_, 0.55)))
+        k_ = math_("ADD", math_("SUBTRACT", 1.0, large), math_("MULTIPLY", math_("MULTIPLY", large, 0.62), worn))
+        return node("AddShader", in_0=node("Emission", in_Color=attr(node, "rgb"), in_Strength=math_("MULTIPLY", 3.0 * share, k_)).outputs[0], in_1=node("BsdfPrincipled", in_Base_Color=(0.12, 0.12, 0.12, 1), in_Roughness=0.28).outputs[0]).outputs[0]
     return build
 def timber(node, math_, mat):
     where = node("VectorMath", operation="SCALE", in_0=node("NewGeometry").outputs["Position"], in_Scale=1 / M).outputs[0]
@@ -1314,7 +1321,7 @@ made = {
     "street": solid(0.55, grain=0.6, dirt=0.6, bump=0.05, wet=True), "paint": round_edge(0.7, grain=4.0, dirt=0.14), "floor": boards, "wood": timber, "dark": round_edge(0.4, grain=5.0, dirt=0.3, edge=0.004),
     "cloth": fabric, "canvas": canvas, "grass": solid(0.9, grain=9.0, dirt=1.2, bump=0.5), "water": solid(0.04, dirt=0.1), "line": solid(0.7, grain=5.0, dirt=1.2), "stencil": solid(0.6, grain=7.0, dirt=0.8), "dusk": solid(0.9, dirt=0.3),
     "paving": paving, "plates": plates, "welded": welded, "crate": crate, "ringwall": ringwall, "asphalt": asphalt, "stone": solid(0.6, grain=5.0, dirt=0.55, bump=0.15), "pane": pane, "buspane": buspane, "carpaint": carpaint, "carglass": solid(0.03, dirt=0.05), "tire": solid(0.8, dirt=0.3), "signface": lit_letter(1.0), "signside": lit_letter(0.22),
-    "glass": glass, "glowcloth": glowcloth, "leaf": leaf, "curtain": cloth(0.33), "blind": blind, "books": books,
+    "glass": glass, "glowcloth": glowcloth, "leaf": leaf, "curtain": cloth(0.55), "blind": blind, "books": books,
     "months": picture("months", plan["strips"]["months"]["wide"], plan["strips"]["months"]["high"], 0.10),
 }
 scene = bpy.context.scene

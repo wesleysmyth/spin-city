@@ -8,7 +8,7 @@ def places(a, r, z):
     for k, v in (("X", np.cos(a) * r), ("Y", np.sin(a) * r), ("Z", z), ("HX", 0 * r), ("HY", 0 * r), ("HZ", 0 * r), ("CA", np.cos(a)), ("SA", np.sin(a))): A[k] = np.concatenate([A[k], v])
     return np.arange(at0, at0 + n)
 def put_back(): A.update(PLAN_)
-DECK, R0, R1 = -6.245, 95.1, 98.95  # its floor, its wall and its edge
+DECK, R0, R1 = -6.194, 95.1, 98.95  # its floor, its wall and its edge. The first cone of the hull ends at -6.2 with a lid: everything of ours has to lie above it
 def deck_():
     d = np.random.default_rng(9071); turn = lambda n, o=0.5: (np.arange(n) + o) / n * TAU; flat3 = np.zeros
     add("plates", strip_of(R1, DECK + 0.004, 94.0, DECK + 0.004, 0, TAU, 1440)[0], (0.15, 0.148, 0.142)); add("welded", strip_of(R1 + 0.02, DECK - 0.05, R1 + 0.02, DECK + 0.05, 0, TAU, 1440)[0], STEEL_); add("welded", strip_of(R1 + 0.02, DECK + 0.05, R1 - 0.03, DECK + 0.05, 0, TAU, 1440)[0], STEEL_)
@@ -28,14 +28,14 @@ def deck_():
     for h, r in ((1.10, 0.024), (0.74, 0.016), (0.40, 0.016)): p = at_ring(np.full(1080, R1 - 0.03), turn(1080), DECK + h * UNIT); rods("steel", p, np.roll(p, -1, 0), r * UNIT, rgb=GALVA, n=6)
     add("steel", strip_of(R1 - 0.025, DECK + 0.01, R1 - 0.025, DECK + 0.055, 0, TAU, 1080)[0], (0.45, 0.30, 0.03))
     # columns that carry the walk above, with plates at both ends and stripes where something could run into them; beams across the ceiling
-    b = places(turn(144, 0.25), 98.1, DECK); f = A["Z"][b]; top = 1.245 / UNIT
+    b = places(turn(144, 0.25), 98.1, DECK); f = A["Z"][b]; top = (-5.0 - DECK) / UNIT
     for x, hx, hy in ((0, 0.012, 0.15), (-0.15, 0.012, 0.15), (0.15, 0.012, 0.15)): slab_("welded", b, x, 0, top / 2, hx if x else 0.15, hy if x else 0.010, top / 2, STEEL_, f)
     for z in (0.015, top - 0.02): slab_("welded", b, 0, 0, z, 0.27, 0.27, 0.018, STEEL_, f)
     for k in range(6): slab_("paint", b, 0, 0, 0.14 + 0.2 * k, 0.166, 0.156, 0.1, (0.50, 0.34, 0.03) if k % 2 == 0 else (0.02, 0.02, 0.02), f)
     slab_("welded", b, 0, -4.1, top - 0.24, 0.09, 4.6, 0.2, STEEL_, f); [slab_("welded", b, 0, -4.1, top - 0.24 + e * 0.2, 0.16, 4.6, 0.012, STEEL_, f) for e in (-1, 1)]
     # lamps under the ceiling: long, hooded, some of them broken
     b = places(turn(216, 0.3), 97.0, DECK); w = d.random(216) < 0.93; kinds = d.random(216) < 0.8
-    for k, t in ((kinds, 3), (~kinds, 2)): v = b[w & k]; flood_(v, 0, 0, top - 0.52, A["Z"][v], 105, KELVIN[t], (0.62, 0.05), hood=0.06)
+    for k, t in ((kinds, 3), (~kinds, 2)): v = b[w & k]; flood_(v, 0, 0, top - 0.52, A["Z"][v], 85, KELVIN[t], (0.62, 0.05), hood=0.06)
     # pipes and trays that follow the wall
     t = np.arange(900) / 900 * TAU
     for r, z, size, rgb, mat in ((95.38, -5.22, 0.17, GALVA, "steel"), (95.62, -5.20, 0.11, (0.30, 0.03, 0.02), "welded"), (95.84, -5.21, 0.13, (0.10, 0.17, 0.12), "welded"), (96.02, -5.19, 0.075, (0.42, 0.28, 0.03), "welded")): sweep_(mat, at_ring(np.full(900, r), t, z)[None], size, np.array([[0.0, 0.0, 1.0]]), rgb, 12, True)
