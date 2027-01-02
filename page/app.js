@@ -680,28 +680,47 @@ function land() {
   Object.assign(want, eye, { far: max(130, far) });
 }
 
-// ---- a picture to keep: 3840 x 2160, drawn by the card in one go, with the words on it ----
-async function keep() {
+// ---- what the eye sees now as a picture, drawn by the card in one go, with the words on it ----
+async function pictureOf(wide, high, times, type, quality) {
   const { width, height } = canvas,
-    ratio = 16 / 9,
-    sheet = new OffscreenCanvas(3840, 2160),
+    sheet = Object.assign(document.createElement("canvas"), { width: wide, height: high }),
     pen = sheet.getContext("2d"),
     scene = city.scene,
-    most = city.gl.getParameter(city.gl.MAX_TEXTURE_SIZE),
-    k = min(1, most / 3840);
-  canvas.width = 3840 * k;
-  canvas.height = 2160 * k;
-  for (let i = 1; i <= 24; i++) city.show(viewOf(ratio), { time: clock, samples: 4, steps: 110, keep: 1 - 1 / i });
-  pen.drawImage(canvas, 0, 0, 3840, 2160);
-  canvas.width = width;
-  canvas.height = height;
+    tall = high > wide, // seen small, in a chat: the small print is larger there and has two lines
+    unit = wide / (tall ? 1080 : 1920),
+    right = wide / unit - 74,
+    low = high / unit - 48,
+    k = min(1, city.gl.getParameter(city.gl.MAX_TEXTURE_SIZE) / max(wide, high));
+  canvas.width = wide * k;
+  canvas.height = high * k;
+  for (let i = 1; i <= times; i++)
+    city.show(viewOf(wide / high), { time: clock, samples: 4, steps: 110, keep: 1 - 1 / i });
+  pen.drawImage(canvas, 0, 0, wide, high);
+  if (hypot(...viewOf(wide / high).eye) < 146) {
+    // down between the towers there are lit windows behind the words, so it gets darker there: a round shade in the corner, a flat one below
+    const foot = low - (tall ? 150 : 60),
+      shades = [
+        [pen.createRadialGradient(200, 160, 0, 200, 160, 720), 0, 880],
+        [pen.createLinearGradient(0, high / unit, 0, foot), foot, high / unit],
+      ];
+    pen.save();
+    pen.scale(unit, unit);
+    for (const [shade, top, end] of shades) {
+      shade.addColorStop(0, "rgb(11 8 32 / 0.85)");
+      shade.addColorStop(0.55, "rgb(11 8 32 / 0.66)");
+      shade.addColorStop(1, "rgb(11 8 32 / 0)");
+      pen.fillStyle = shade;
+      pen.fillRect(0, top, wide / unit, end - top);
+    }
+    pen.restore();
+  }
   pen.lineCap = "round";
   pen.lineJoin = "round";
-  const put = (text, x, y, high, thick, colour) => {
-    const l = lettering(text, high, thick);
+  const put = (text, x, y, size, thick, colour) => {
+    const l = lettering(text, size * min(1, (right - 74) / widthOf(text, size)), thick);
     pen.save();
-    pen.scale(2, 2);
-    pen.translate(x, y - high);
+    pen.scale(unit, unit);
+    pen.translate(x, y - l.high);
     pen.strokeStyle = colour;
     pen.shadowColor = "#6fdcff";
     pen.shadowBlur = 24;
@@ -714,17 +733,25 @@ async function keep() {
   put(
     `contribution${scene.total === 1 ? "" : "s"} in ${scene.days} day${scene.days === 1 ? "" : "s"}`,
     74,
-    274,
-    17,
+    tall ? 284 : 274,
+    tall ? 26 : 17,
     0.1,
     "#bfefff",
   );
-  put(`${scene.span.first} - ${scene.span.end}`, 74, 1032, 11, 0.11, "#a9dcf0");
-  put(PLACE, 1846 - widthOf(PLACE, 11), 1032, 11, 0.11, "#a9dcf0");
-  const url = URL.createObjectURL(await sheet.convertToBlob({ type: "image/png" })),
+  put(`${scene.span.first} - ${scene.span.end}`, 74, tall ? low - 46 : low, tall ? 20 : 11, 0.11, "#a9dcf0");
+  put(PLACE, tall ? 74 : right - widthOf(PLACE, 11), low, tall ? 24 : 11, 0.11, "#a9dcf0");
+  const blob = await new Promise((r) => sheet.toBlob(r, type, quality));
+  if (!blob) throw new Error("no picture");
+  return new File([blob], `spin-city-${scene.login}${year ? "-" + year : ""}.${type === "image/png" ? "png" : "jpg"}`, {
+    type,
+  });
+}
+async function keep() {
+  const file = await pictureOf(3840, 2160, 24, "image/png"),
+    url = URL.createObjectURL(file),
     a = document.createElement("a");
   a.href = url;
-  a.download = `spin-city-${scene.login}${year ? "-" + year : ""}.png`;
+  a.download = file.name;
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 30000);
 }
@@ -896,17 +923,43 @@ $("keep").onclick = async () => {
     say("This browser can't make the picture.", true);
   }
 };
+// A phone sends the picture of this city along with the link. Browsers only allow that for a few seconds after a press, and a slow
+// phone may need longer for the picture. Then the picture waits for a second press. Who refuses it even then gets only the link from now on
+let packed = null,
+  plain = false;
+async function pack() {
+  const scene = city.scene;
+  if (plain || !scene || !navigator.canShare?.({ files: [new File(["-"], "city.jpg", { type: "image/jpeg" })] }))
+    return [];
+  if (packed?.scene === scene) return packed.files;
+  say("Taking a picture …");
+  await new Promise((r) => setTimeout(r, 60));
+  const files = [await pictureOf(1080, 1350, 8, "image/jpeg", 0.9)];
+  packed = { scene, files };
+  return files;
+}
 $("share").onclick = async () => {
+  const link = { title: document.title, url: location.href };
   try {
-    if (navigator.share && matchMedia("(pointer: coarse)").matches)
-      await navigator.share({ title: document.title, url: location.href });
-    else {
-      await navigator.clipboard.writeText(location.href);
-      say("The link is copied.");
-      setTimeout(() => say(""), 2500);
+    if (navigator.share && matchMedia("(pointer: coarse)").matches) {
+      const files = await pack().catch((error) => (console.error(error), []));
+      say("");
+      await navigator.share(files.length ? { ...link, files } : link);
+    } else {
+      await navigator.clipboard.writeText(link.url);
+      brief("The link is copied.");
     }
-  } catch {
-    /* closed again */
+    packed = null;
+  } catch (error) {
+    if (error.name === "NotAllowedError" && packed && !packed.waits) {
+      packed.waits = true;
+      return brief("The picture is ready. Press Share again.");
+    }
+    if (error.name !== "AbortError") {
+      plain ||= Boolean(packed);
+      say(link.url, true);
+    } // AbortError: closed again
+    packed = null;
   }
 };
 
