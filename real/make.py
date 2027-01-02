@@ -89,7 +89,7 @@ def prisms(b, mat, rgb, tone=None, caps=True, walls=None, size=(1, 1, 1)):
     rgb = np.broadcast_to(np.asarray(rgb, np.float32), (len(b), 3))
     tone = dice.random(len(b)) if tone is None else np.broadcast_to(tone, len(b))
     size = [np.broadcast_to(s, len(b)) for s in size]
-    round_ = np.where(A["HX"][b] > 20, 256, np.where(A["HX"][b] > 1, 48, np.where(A["HX"][b] > 0.2, 20, 8)))
+    round_ = np.where(A["HX"][b] > 20, 256, np.where(A["HX"][b] > 1, 48, np.where(A["HX"][b] > 0.2, 40, 10)))
     sides = np.where(A["SIDES"][b] == 0, -round_, A["SIDES"][b])
     for s in np.unique(sides):
         w = sides == s
@@ -864,6 +864,7 @@ say("rooms")
 # ---- everything else that stands in the city ----
 exec(compile(open(f"{HERE}/ground.py").read(), "ground.py", "exec"))
 exec(compile(open(f"{HERE}/street.py").read(), "street.py", "exec"))
+exec(compile(open(f"{HERE}/rim.py").read(), "rim.py", "exec"))
 size = np.maximum(np.maximum(A["HX"], A["HY"]), A["HZ"])
 q = np.flatnonzero((kind == METAL) & ~SLIM & ~OURS)
 tone = dice.random(len(q))
@@ -871,12 +872,13 @@ grey = np.array([(0.07, 0.072, 0.08), (0.16, 0.16, 0.165), (0.30, 0.29, 0.275), 
 thin = np.minimum(np.minimum(A["HX"], A["HY"]), A["HZ"])[q] < 0.05
 on_tower = (day[q] >= 0) & (size[q] > 0.5)
 grey[on_tower] = skin(q[on_tower]) * 1.1
-prisms(q[thin], "steel", grey[thin], tone[thin]); prisms(q[~thin], "clad", grey[~thin], tone[~thin])
+prisms(q[thin], "steel", grey[thin], tone[thin]); plant_ = ~thin & (day[q] < 0) & (size[q] < 12)  # tanks, ducts and boxes of the works below are welded, not built from slabs
+prisms(q[plant_], "welded", grey[plant_], tone[plant_]); prisms(q[~thin & ~plant_], "clad", grey[~thin & ~plant_], tone[~thin & ~plant_])
 for k, name, rgb in [(PAD, "clad", (0.13, 0.13, 0.135)), (LAWN, "grass", (0.03, 0.06, 0.02)), (WATER, "water", (0.01, 0.015, 0.018))]:
     prisms(np.flatnonzero(kind == k), name, rgb)
-q = np.flatnonzero((kind == HULL) & (A["LEVEL"] > 0)); prisms(q, "hull", (0.10, 0.10, 0.105))
+q = np.flatnonzero((kind == HULL) & (A["LEVEL"] > 0) & ~OURS); prisms(q, "hull", (0.10, 0.10, 0.105))
 streets_with_people()
-q = np.flatnonzero((kind == FOLK) & ~(WHOLE & (FIGURES is not None))); prisms(q, "cloth", np.clip(HUE[q] * 0.45 + 0.03, 0.02, 0.5))
+q = np.flatnonzero((kind == FOLK) & ~OURS & ~(WHOLE & (FIGURES is not None))); prisms(q, "cloth", np.clip(HUE[q] * 0.45 + 0.03, 0.02, 0.5))
 # strips of light are thinner than in the drawing and brighter for it
 q = np.flatnonzero((kind == LIGHT) & ~OURS | ((kind == HULL) & (A["LEVEL"] == 0)))
 flat_ = (A["HZ"][q] < 0.16) & (A["HX"][q] > 0.5)
@@ -891,17 +893,21 @@ for w, group, sz, gain in [(flat_ & ~small, "neon", (1, 1, 0.28), 2.6), (~flat_ 
     for k, v in bags.items(): keep.setdefault(k, []).extend(v)
     bags = keep
 prisms(q[flat_ & ~small], "clad", (0.10, 0.10, 0.105), size=(0.985, 0.985, 0.9))  # the light runs around the edge, the plate itself is dark
-# the lips of the terraces and the rim: short lamps in a row, not one even line
+# the lips of the terraces and the rim: under the edge runs a channel with short lamps in it. One sees a thin line; most of the light goes down along the wall
+def washed(r, z, n, on, colour, power):
+    a = TAU * np.arange(n + 1) / n; gap_ = TAU / n * 0.03; a0, a1 = a[:-1] + gap_, a[1:] - gap_; q_ = lambda *c_: np.stack([at_ring(np.full(n, r_), a_, z_) for r_, a_, z_ in c_], 1)[on]
+    glow(q_((r + 0.049, a0, z - 0.066), (r + 0.049, a1, z - 0.066), (r + 0.049, a1, z - 0.052), (r + 0.049, a0, z - 0.052)), "neon", colour, power * 1.1)
+    glow(q_((r + 0.012, a0, z - 0.067), (r + 0.012, a1, z - 0.067), (r + 0.046, a1, z - 0.067), (r + 0.046, a0, z - 0.067)), "neon", colour, power * 1.5)
+    add("steel", strip_of(r + 0.0485, z - 0.070, r + 0.0485, z - 0.030, 0, TAU, 720)[0][dry(r, (np.arange(720) + 0.5) / 720 * TAU, 1.3)], (0.10, 0.10, 0.105)); add("steel", strip_of(r, z - 0.050, r + 0.0485, z - 0.050, 0, TAU, 720)[0][dry(r, (np.arange(720) + 0.5) / 720 * TAU, 1.3)], (0.30, 0.30, 0.30))
 turnover = A["around"].reshape(720, 7)
 for q in np.flatnonzero(kind == TERRACE):
     r, z, m = A["HX"][q] + 0.02, A["Z"][q] + A["HZ"][q], int(A["HX"][q] * TAU / 1.1)
-    c, a = strip_of(r, z - 0.16, r, z - 0.10, 0, TAU, m)
-    c = c * 0.94 + c.mean(1, keepdims=True) * 0.06
+    a = (np.arange(m) + 0.5) / m * TAU
     h = turnover[(a / TAU * 720).astype(int) % 720]
     on = (dice.random(m) > 0.06) & dry(r, a, 1.3)
-    glow(c[on], "neon", h[on, :3] * 0.85 + 0.15, 7 * (0.7 + 0.5 * dice.random(on.sum())))
-c, a = strip_of(100.02, -0.16, 100.02, -0.06, 0, TAU, 560); on = (dice.random(560) > 0.05) & dry(100.0, a, 1.3)
-glow((c * 0.94 + c.mean(1, keepdims=True) * 0.06)[on], "neon", (0.45, 0.88, 1.0), 6 * (0.7 + 0.5 * dice.random(on.sum())))
+    washed(A["HX"][q], z, m, on, h[on, :3] * 0.85 + 0.15, 7 * (0.7 + 0.5 * dice.random(on.sum())))
+a = (np.arange(560) + 0.5) / 560 * TAU; on = (dice.random(560) > 0.05) & dry(100.0, a, 1.3)
+washed(100.0, 0.0, 560, on, np.broadcast_to((0.45, 0.88, 1.0), (int(on.sum()), 3)), 8 * (0.7 + 0.5 * dice.random(on.sum())))
 c, a = strip_of(100.02, -4.97, 100.02, -4.92, 0, TAU, 560); glow(c[::2], "neon", (1.0, 0.35, 0.15), 3)
 for r0, r1, s in [(27.5, 27.7, 5), (16.3, 16.5, 5), (0.01, 2.2, 7)]: glow(strip_of(r1, 24.03, r0, 24.03, 0, TAU, 240)[0], "neon", (0.4, 0.88, 1.0), s)
 for q in np.flatnonzero(kind == PAD):
@@ -1080,7 +1086,7 @@ def joints(rough, wide_, high_, gap_, kind_, grain=2.2, dirt=0.5, metal=0.0):
         g_ = node("NewGeometry"); where, nrm = g_.outputs["Position"], g_.outputs["True Normal"]
         along = node("VectorMath", operation="DOT_PRODUCT", in_0=where, in_1=node("VectorMath", operation="NORMALIZE", in_0=node("VectorMath", operation="CROSS_PRODUCT", in_0=(0, 0, 1), in_1=nrm).outputs[0]).outputs[0]).outputs["Value"]
         z = node("SeparateXYZ", in_Vector=where).outputs[2]; sheet = node("CombineXYZ", in_0=math_("DIVIDE", along, M), in_1=math_("DIVIDE", z, M)).outputs[0]
-        br = node("TexBrick", in_Vector=sheet, in_Scale=1.0, in_Mortar_Size=gap_, in_Mortar_Smooth=0.25, in_Brick_Width=wide_, in_Row_Height=high_, in_Color1=(0.72, 0.72, 0.72, 1), in_Color2=(1.18, 1.18, 1.18, 1), in_Mortar=(0.55, 0.53, 0.50, 1) if kind_ == "brick" else (0.28, 0.28, 0.28, 1), offset=0.5 if kind_ == "brick" else 0.0, squash=1.0)
+        br = node("TexBrick", in_Vector=sheet, in_Scale=1.0, in_Mortar_Size=gap_, in_Mortar_Smooth=0.25, in_Brick_Width=wide_, in_Row_Height=high_, in_Color1=(0.84, 0.84, 0.84, 1) if kind_ == "plate" else (0.72, 0.72, 0.72, 1), in_Color2=(1.07, 1.07, 1.07, 1) if kind_ == "plate" else (1.18, 1.18, 1.18, 1), in_Mortar=(0.55, 0.53, 0.50, 1) if kind_ == "brick" else (0.28, 0.28, 0.28, 1), offset=0.5 if kind_ == "brick" else 0.0, squash=1.0)
         big = node("TexNoise", in_Vector=where, in_Scale=grain, in_Detail=6.0, in_Roughness=0.62).outputs["Fac"]
         run = node("TexNoise", in_Vector=node("CombineXYZ", in_0=math_("DIVIDE", along, M * 0.85), in_1=math_("DIVIDE", z, M * 9.0)).outputs[0], in_Scale=1.0, in_Detail=6.0, in_Roughness=0.66).outputs["Fac"]
         here_ = smooth_step(node, node("TexNoise", in_Vector=where, in_Scale=0.55, in_Detail=3.0).outputs["Fac"], 0.42, 0.62)  # the weather side has more of them
@@ -1146,13 +1152,23 @@ def paving(node, math_, mat):
     damp = smooth_step(node, wide1, 0.50, 0.70); r2 = math_("SUBTRACT", math_("ADD", math_("ADD", 0.34, math_("MULTIPLY", blot, 0.20)), math_("MULTIPLY", rnd, 0.12)), math_("MULTIPLY", damp, 0.30))
     b__ = node("Bump", in_Strength=0.5, in_Distance=0.004 * M, in_Height=math_("ADD", inside, math_("MULTIPLY", fine1, 0.25))).outputs[0]
     return node("BsdfPrincipled", in_Base_Color=col, in_Roughness=r2, in_Specular_IOR_Level=0.45, in_Normal=b__).outputs[0]
+def welded(node, math_, mat):
+    """painted steel of a works: rings welded to each other, paint that went dull, rust that runs down from the seams"""
+    where = node("NewGeometry").outputs["Position"]; z_ = math_("DIVIDE", node("SeparateXYZ", in_Vector=where).outputs[2], M)
+    seam_ = smooth_step(node, math_("ABSOLUTE", math_("SUBTRACT", math_("FRACT", math_("DIVIDE", z_, 1.5)), 0.5)), 0.486, 0.497)
+    big = node("TexNoise", in_Vector=where, in_Scale=2.4, in_Detail=6.0, in_Roughness=0.62).outputs["Fac"]
+    run = node("TexNoise", in_Vector=node("Mapping", in_Vector=where, in_Scale=(9.0, 9.0, 0.5)).outputs[0], in_Scale=1.0, in_Detail=6.0, in_Roughness=0.66).outputs["Fac"]
+    rust = math_("MULTIPLY", smooth_step(node, math_("ADD", run, math_("MULTIPLY", seam_, 0.06)), 0.56, 0.74), smooth_step(node, big, 0.40, 0.62, 0.15, 0.85))
+    k_ = math_("MULTIPLY", math_("SUBTRACT", 1.0, rust), math_("MULTIPLY", math_("ADD", 0.62, math_("MULTIPLY", big, 0.7)), math_("SUBTRACT", 1.0, math_("MULTIPLY", seam_, 0.35))))
+    colour = node("VectorMath", operation="ADD", in_0=node("VectorMath", operation="SCALE", in_0=attr(node, "rgb"), in_Scale=k_).outputs[0], in_1=node("VectorMath", operation="SCALE", in_0=(0.115, 0.042, 0.016), in_Scale=rust).outputs[0]).outputs[0]
+    return node("BsdfPrincipled", in_Base_Color=colour, in_Roughness=math_("ADD", 0.38, math_("MULTIPLY", math_("ADD", rust, big), 0.28)), in_Normal=node("Bump", in_Strength=0.5, in_Distance=0.012 * M, in_Height=math_("ADD", seam_, math_("MULTIPLY", big, 0.3))).outputs[0]).outputs[0]
 def ringwall(node, math_, mat):
     """a round wall of large plates, with the traces that rain leaves below every seam"""
     r_, turn_, z_ = round_place(node, math_); along = math_("MULTIPLY", turn_, math_("ROUND", math_("MULTIPLY", r_, TAU / 1.8)))
     inside, rnd = seams(node, math_, along, math_("DIVIDE", z_, 1.08), 1.8, 1.08, 0.006); metre_ = math_("MULTIPLY", turn_, math_("MULTIPLY", r_, TAU))
     run = node("TexNoise", in_Vector=node("CombineXYZ", in_0=math_("MULTIPLY", metre_, 1.1), in_1=math_("MULTIPLY", z_, 0.10)).outputs[0], in_Scale=1.0, in_Detail=6.0, in_Roughness=0.65).outputs["Fac"]
     fine1 = node("TexNoise", in_Vector=node("CombineXYZ", in_0=metre_, in_1=z_).outputs[0], in_Scale=22.0, in_Detail=5.0).outputs["Fac"]
-    k_ = math_("MULTIPLY", math_("ADD", 0.78, math_("MULTIPLY", rnd, 0.40)), math_("MULTIPLY", math_("ADD", 0.50, math_("MULTIPLY", run, 1.0)), math_("MULTIPLY", math_("ADD", 0.8, math_("MULTIPLY", fine1, 0.4)), math_("ADD", 0.25, math_("MULTIPLY", inside, 0.75)))))
+    k_ = math_("MULTIPLY", math_("ADD", 0.89, math_("MULTIPLY", rnd, 0.18)), math_("MULTIPLY", math_("ADD", 0.50, math_("MULTIPLY", run, 1.0)), math_("MULTIPLY", math_("ADD", 0.8, math_("MULTIPLY", fine1, 0.4)), math_("ADD", 0.25, math_("MULTIPLY", inside, 0.75)))))
     return node("BsdfPrincipled", in_Base_Color=node("VectorMath", operation="SCALE", in_0=attr(node, "rgb"), in_Scale=k_).outputs[0], in_Roughness=math_("ADD", 0.42, math_("MULTIPLY", run, 0.3)), in_Normal=node("Bump", in_Strength=0.6, in_Distance=0.008 * M, in_Height=inside).outputs[0]).outputs[0]
 def asphalt(node, math_, mat):
     """stones in tar: smooth where the wheels run, oil in the middle of each lane, patches, and cracks that were filled"""
@@ -1231,8 +1247,8 @@ def picture(name, wide_, high_, strength):
 made = {
     "clad": joints(0.42, 1.25, 0.85, 0.006, "plate", dirt=0.5, metal=0.35), "brick": joints(0.9, 0.25, 0.075, 0.007, "brick", dirt=0.7), "concrete": joints(0.85, 2.4, 1.2, 0.008, "board", dirt=0.95), "gloss": solid(0.07, grain=0.8, dirt=0.25), "cover": round_edge(0.5, dirt=0.35, edge=0.002), "screen": screen_, "print": print_, "drops": drops, "veil": veil, "rapid": rapid, "trim": solid(0.35, 0.6, grain=3.0, dirt=0.4), "steel": solid(0.4, 0.7, dirt=0.5), "hull": solid(0.55, grain=0.8, dirt=0.8, bump=0.1),
     "street": solid(0.55, grain=0.6, dirt=0.6, bump=0.05, wet=True), "paint": round_edge(0.7, grain=4.0, dirt=0.14), "floor": boards, "wood": timber, "dark": round_edge(0.4, grain=5.0, dirt=0.3, edge=0.004),
-    "cloth": fabric, "grass": solid(0.9, grain=9.0, dirt=1.2, bump=0.5), "water": solid(0.04, dirt=0.1), "line": solid(0.7, grain=5.0, dirt=1.2), "dusk": solid(0.9, dirt=0.3),
-    "paving": paving, "ringwall": ringwall, "asphalt": asphalt, "stone": solid(0.6, grain=5.0, dirt=0.55, bump=0.15), "pane": pane, "carpaint": carpaint, "carglass": solid(0.03, dirt=0.05), "tire": solid(0.8, dirt=0.3), "signface": lit_letter(1.0), "signside": lit_letter(0.22),
+    "cloth": fabric, "grass": solid(0.9, grain=9.0, dirt=1.2, bump=0.5), "water": solid(0.04, dirt=0.1), "line": solid(0.7, grain=5.0, dirt=1.2), "stencil": solid(0.6, grain=7.0, dirt=0.8), "dusk": solid(0.9, dirt=0.3),
+    "paving": paving, "welded": welded, "ringwall": ringwall, "asphalt": asphalt, "stone": solid(0.6, grain=5.0, dirt=0.55, bump=0.15), "pane": pane, "carpaint": carpaint, "carglass": solid(0.03, dirt=0.05), "tire": solid(0.8, dirt=0.3), "signface": lit_letter(1.0), "signside": lit_letter(0.22),
     "glass": glass, "glowcloth": glowcloth, "leaf": leaf, "curtain": cloth(0.33), "blind": blind, "books": books,
     "months": picture("months", plan["strips"]["months"]["wide"], plan["strips"]["months"]["high"], 0.10),
 }
@@ -1261,6 +1277,11 @@ for text, middle, foot_, size_ in [(plan["login"].upper(), -math.pi / 2 + 0.34, 
         a_ = middle + turn_ + x_ / 100.0; p_ = at_ring(100.07 + 0.16 * v_[:, 2], a_, -4.9 + foot_ + v_[:, 1] * size_ / CAP)
         for name_, w_ in [("signface", front_), ("signside", ~front_ & ~back2)]: add(name_, p_[t_[w_]], (0.8, 0.95, 1.0))
 say("letters:", len(which))
+WORDS = {}
+for text, size_, rgb_, put_ in PAINTED:  # words in paint: on tanks and containers
+    if text not in WORDS: v_, t_, front_, _ = shape_of(text); WORDS[text] = ((v_[:, 0] - (v_[:, 0].min() + v_[:, 0].max()) / 2) / CAP, v_[:, 1] / CAP, t_[front_])
+    x_, y_, t_ = WORDS[text]; add("stencil", put_(x_ * size_, y_ * size_)[t_], rgb_)
+say("painted words:", len(PAINTED))
 GROUPS = ["rooms", "neon", "lamps", "signs", "key", "sky"]
 view = scene.view_layers[0]
 for g in GROUPS: view.lightgroups.add(name=g)
