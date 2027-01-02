@@ -103,7 +103,7 @@ def tanks_(b):
     # its name, painted around it, and the lamp above
     for i, q in enumerate(b):
         word = lambda z0, q=q, f=foot[i]: lambda x, y: spot_(np.full(len(x), q), np.sin(x / R) * (R + 0.006), np.cos(x / R) * (R + 0.006), z0 + y, f)
-        PAINTED.append((["LH2", "LOX", "N2", "H2O"][group[i] % 4], 0.52, (0.035, 0.037, 0.04) if group[i] % 4 != 1 else (0.60, 0.60, 0.58), word(4.02), 2)); PAINTED.append((f"T{group[i] + 1:02d}-{i % 4 + 1}", 0.17, (0.035, 0.037, 0.04) if group[i] % 4 != 1 else (0.60, 0.60, 0.58), word(3.66), 1))
+        PAINTED.append((["LH2", "LOX", "N2", "H2O"][group[i] % 4], 0.52, (0.035, 0.037, 0.04), word(4.02), 2)); PAINTED.append((f"T{group[i] + 1:02d}-{i % 4 + 1}", 0.17, (0.035, 0.037, 0.04), word(3.66), 1))
     pipe_("steel", b, [(0, R - 0.02, 5.42), (0, R + 0.52, 5.62), (0, R + 0.58, 5.52)], 0.022, DARK_, foot, 8, 0.04); p = spot_(b, 0, R + 0.58, 5.50, foot); turned_("dark", p, [(0.0, 0.03), (0.05, 0.03), (0.16, -0.05), (0.19, -0.10), (0.18, -0.10), (0.05, 0.0)], DARK_, 20); turned_(light("lamps", KELVIN[2], 150), p, [(0.045, -0.02), (0.060, -0.07), (0.035, -0.11), (0.0, -0.12)], n=12)
 
 def under_tanks_(b):

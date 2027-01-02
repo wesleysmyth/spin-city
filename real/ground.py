@@ -139,6 +139,17 @@ for is_bus, shape in [(False, SEDAN), (True, BUS)]:
 
 # ---- ships: a smooth trunk with a glass nose, short wings, two fans in rings, fins, and the lights that every flying thing must show ----
 b_ = np.flatnonzero(BODY); n_ = len(b_); k_ = (A["HY"][b_] / 0.8)[:, None]; base_ = A["Z"][b_][:, None] - 0.9 * k_
+def freight_(b_, lx, ly, z0, z1, hx, hy, rgb):
+    """a container: a frame of posts and rails, sides in folds, doors with four bars at one end"""
+    put = lambda a, c, z: world(b_, lx + a * hx, ly + c * hy, z0 + (z1 - z0) * z); many = 26; deep = 0.05
+    line = [(-0.95 + 1.90 * (i + t) / many, d) for i in range(many) for t, d in ((0.0, 0.0), (0.34, 0.0), (0.50, 1.0), (0.84, 1.0))] + [(0.95, 0.0)]
+    for s_ in (-1, 1):
+        for (xa, da), (xb, db) in zip(line[:-1], line[1:]): add("welded", np.stack([put(xa, s_ * (0.985 - deep * da), 0.06), put(xb, s_ * (0.985 - deep * db), 0.06), put(xb, s_ * (0.985 - deep * db), 0.95), put(xa, s_ * (0.985 - deep * da), 0.95)], 1), rgb)
+        add("welded", np.stack([put(0.975 * s_, -0.95, 0.06), put(0.975 * s_, 0.95, 0.06), put(0.975 * s_, 0.95, 0.95), put(0.975 * s_, -0.95, 0.95)], 1), rgb * 0.95)
+        for y_ in (-0.62, -0.24, 0.24, 0.62): rods("steel", put(0.995 * s_, y_, 0.05), put(0.995 * s_, y_, 0.96), 0.014 * hy, rgb=(0.32, 0.325, 0.33), n=6)
+        for e in (-1, 1): block("welded", b_, lx + e * 0.965 * hx, ly + s_ * 0.965 * hy, z0, z1, 0.035 * hx, 0.045 * hy, rgb * 0.85); [block("steel", b_, lx + e * 0.965 * hx, ly + s_ * 0.965 * hy, z0 + (z1 - z0) * z - 0.03 * hy, z0 + (z1 - z0) * z + 0.03 * hy, 0.042 * hx, 0.06 * hy, (0.15, 0.145, 0.14)) for z in (0.03, 0.97)]
+        for z in (0.03, 0.975): block("welded", b_, lx, ly + s_ * 0.97 * hy, z0 + (z1 - z0) * (z - 0.025), z0 + (z1 - z0) * (z + 0.025), 0.95 * hx, 0.03 * hy, rgb * 0.85)
+    for z in (0.05, 0.955): add("welded", np.stack([put(-0.96, -0.96, z), put(0.96, -0.96, z), put(0.96, 0.96, z), put(-0.96, 0.96, z)], 1), rgb * 0.8)
 def build_ships(b_, k_, ship_at, LIVERY, base_=None):
     """b_: which; k_: how large; ship_at: where a point of a ship is in the world, x to its nose; LIVERY: its colours"""
     def hull_(stations, n=24, square=0.82, side=0.0, parts=None, rgb=None, mat="carpaint"):
@@ -168,7 +179,11 @@ def build_ships(b_, k_, ship_at, LIVERY, base_=None):
         for x_ in (-1.35, 0.0, 1.35):  # the large ones carry boxes under their trunk
             for e in (-1, 1):
                 c_ = np.array([(0.45, 0.10, 0.03), (0.05, 0.12, 0.22), (0.30, 0.30, 0.29), (0.10, 0.20, 0.10), (0.45, 0.30, 0.06)])[own.integers(5, size=len(b_))]; v_ = b_[big]; kk = k_[big, 0]
-                if big.any(): block("clad", v_, x_ * kk, 0.42 * e * kk, base_[big, 0] + 0.02 * kk, base_[big, 0] + 0.50 * kk, 0.62 * kk, 0.38 * kk, c_[big])
+                if big.any(): freight_(v_, x_ * kk, 0.42 * e * kk, base_[big, 0] + 0.02 * kk, base_[big, 0] + 0.50 * kk, 0.62 * kk, 0.38 * kk, c_[big] * (0.7 + 0.5 * own.random(len(v_)))[:, None])
+        if big.any():  # the cradle they hang in
+            v_, kk, low_ = b_[big], k_[big, 0], base_[big, 0]; grey_ = (0.10, 0.105, 0.11)
+            for x_ in (-2.0, -0.675, 0.675, 2.0): block("steel", v_, x_ * kk, 0 * kk, low_ + 0.50 * kk, low_ + 0.56 * kk, 0.035 * kk, 0.84 * kk, grey_); [block("steel", v_, x_ * kk, e * 0.82 * kk, low_ - 0.02 * kk, low_ + 0.56 * kk, 0.022 * kk, 0.018 * kk, grey_) for e in (-1, 1)]
+            for y_ in (-0.80, 0.0, 0.80): block("steel", v_, 0 * kk, y_ * kk, low_ + 0.50 * kk, low_ + 0.55 * kk, 2.04 * kk, 0.030 * kk, grey_)
 LIVERY = np.array([(0.50, 0.50, 0.49), (0.16, 0.17, 0.18), (0.035, 0.04, 0.05), (0.32, 0.30, 0.27), (0.42, 0.13, 0.03), (0.05, 0.10, 0.17)])[own.choice(6, n_, p=[0.34, 0.22, 0.16, 0.14, 0.07, 0.07])] if n_ else np.zeros((0, 3))
 ship_at = lambda x_, y_, z_: world(b_[:, None], np.asarray(x_, float).ravel()[None] * k_, np.asarray(y_, float).ravel()[None] * k_, base_ + np.asarray(z_, float).ravel()[None] * k_)
 build_ships(b_, k_, ship_at, LIVERY, base_)

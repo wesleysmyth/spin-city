@@ -53,7 +53,7 @@ def portals_(b):
         f = x + s * 0.002; board = lambda a, c, d, e, o: [(f + s * o, a, d), (f + s * o, c, d), (f + s * o, c, e), (f + s * o, a, e)]
         sheet_("paint", b, [board(y0 - hy, y0 + hy, z0, z1, 0.0)], GREEN_, foot)
         for a, c, d, e in ((-hy + 0.07, hy - 0.07, z0 + 0.07, z0 + 0.12), (-hy + 0.07, hy - 0.07, z1 - 0.12, z1 - 0.07), (-hy + 0.07, -hy + 0.12, z0 + 0.12, z1 - 0.12), (hy - 0.12, hy - 0.07, z0 + 0.12, z1 - 0.12)): sheet_("paint", b, [board(y0 + a, y0 + c, d, e, 0.003)], WHITE_, foot)
-        for y in (-1.9, 1.9): rods("steel", spot_(b, s * W, y0 + y, H1 + 0.02, foot), spot_(b, x + s * 1.15, y0 + y, z1 + 0.35, foot), 0.025 * UNIT, rgb=GALVA, n=7); flood_(b, x + s * 1.15, y0 + y, z1 + 0.28, foot, 230, KELVIN[3], (0.09, 0.55), hood=0.06)
+        for y in (-1.9, 1.9): rods("steel", spot_(b, s * W, y0 + y, H1 + 0.02, foot), spot_(b, x + s * 1.15, y0 + y, z1 + 0.35, foot), 0.025 * UNIT, rgb=GALVA, n=7); flood_(b, x + s * 1.15, y0 + y, z1 + 0.28, foot, 70, KELVIN[3], (0.09, 0.55), hood=0.06)
         for i, q in enumerate(b):
             put = lambda across, low, q=q, f=f, s=s, y0=y0: lambda u, v: spot_(np.full(len(u), q), f + s * 0.005, y0 + (-s) * (across + u), low + v, 0.0)  # to the right for the one who drives towards it; the words are painted later, so it keeps the values of now
             if inner:
@@ -65,10 +65,5 @@ def portals_(b):
         add("paint", np.stack([u(-0.075, -0.80), u(0.075, -0.80), u(0.075, 0.45), u(-0.075, 0.45)], 1), WHITE_); add("paint", np.stack([u(-0.36, 0.28), u(0.36, 0.28), u(0.0, 0.88)], 1), WHITE_)
     return words
 words_ = portals_(GIRDER)
-# work lamps under the walk of the rim: they look down and inwards at the hull, which would be black without them
-a_ = (np.arange(216) + 0.5) / 216 * TAU; a_ = a_[np.random.default_rng(9062).random(216) < 0.86]; out3, side3 = np.stack([np.cos(a_), np.sin(a_), 0 * a_], -1), np.stack([-np.sin(a_), np.cos(a_), 0 * a_], -1)
-at3 = lambda r, z: out3 * r + up * z; look3 = -out3 * 0.62 - up * 0.78; lift3 = np.cross(look3, side3); mid3 = at3(99.35, -5.32); half_ = lambda o, x, v: mid3 + look3 * o * UNIT + side3 * x * UNIT + lift3 * v * UNIT
-ring3 = lambda o, x, v: [half_(o, i * x, j * v) for i, j in ((-1, -1), (1, -1), (1, 1), (-1, 1))]; back_, lip_ = ring3(-0.10, 0.26, 0.12), ring3(0.10, 0.34, 0.20)
-add("dark", np.stack(back_, 1), DARK_); [add("dark", np.stack([back_[i], back_[(i + 1) % 4], lip_[(i + 1) % 4], lip_[i]], 1), DARK_) for i in range(4)]; add(light("lamps", KELVIN[2], 170), np.stack(ring3(0.05, 0.27, 0.13), 1)); rods("steel", mid3 - look3 * 0.1 * UNIT, mid3 - look3 * 0.1 * UNIT + up * 0.3, 0.03 * UNIT, rgb=DARK_, n=6)
-say("the portals:", len(GIRDER), "with", words_, "words on their signs;", len(a_), "work lamps under the rim")
+say("the portals:", len(GIRDER), "with", words_, "words on their signs")
 UNIT = M
