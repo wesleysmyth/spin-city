@@ -8,7 +8,10 @@ CAR = (kind == METAL) & same(A["HY"], 0.9 * M) & same(A["TAPER"], 0.06)
 CABIN = (kind == METAL) & same(A["TAPER"], 0.35) & same(A["HY"], 0.765 * M)
 BEAM = (kind == LIGHT) & same(A["HX"], 0.03) & same(A["HY"], 0.774 * M)
 UNDER = (kind == LIGHT) & same(A["HY"], 0.81 * M) & same(A["HZ"], 0.025 * M)
-OURS = HEAD | POST | ARM | CAR | CABIN | BEAM | UNDER  # the plain shapes of the plan that are built anew here
+BODY = (kind == METAL) & (A["SIDES"] == 8) & same(A["CUT"], 1.15) & same(A["HX"] / np.maximum(A["HY"], 1e-9), 3.75) & same(A["HZ"] / np.maximum(A["HY"], 1e-9), 0.5)  # the trunk of every ship; its 35 other parts follow right after it
+SHIP = np.zeros(N, bool)
+for q_ in np.flatnonzero(BODY): SHIP[q_ : q_ + 36] = True
+OURS = HEAD | POST | ARM | CAR | CABIN | BEAM | UNDER | SHIP  # the plain shapes of the plan that are built anew here
 GATE = -math.pi / 2 - 3 * TAU / 54 / 7
 LEVELS = [(86.0 - 8 * k_, 3.0 * k_, 3.0 * (k_ + 1)) for k_ in range(7)] + [(30.0, 21.0, 24.0)]  # radius, foot and top of each wall
 ROAD_Z = -0.035
@@ -100,6 +103,38 @@ for is_bus, shape in [(False, SEDAN), (True, BUS)]:
     for e_ in (-1, 1): add(light("lamps", (0.92, 0.97, 1.05), 130), plate(1.0, 0.42 * e_, 0.70 * e_, 0.50, 0.56) if not is_bus else plate(1.0, 0.45 * e_, 0.72 * e_, 0.62, 0.70))
     add(light("lamps", (0.85, 0.95, 1.1), 14), plate(1.0, -0.70, 0.70, 0.585, 0.60) if not is_bus else plate(1.0, -0.74, 0.74, 0.86, 0.88)); add(light("lamps", (1.0, 0.03, 0.012), 11), plate(-1.0, -0.74, 0.74, 0.66, 0.69) if not is_bus else plate(-1.0, -0.80, 0.80, 1.2, 1.24))
 
+# ---- ships: a smooth trunk with a glass nose, short wings, two fans in rings, fins, and the lights that every flying thing must show ----
+b_ = np.flatnonzero(BODY); n_ = len(b_); k_ = (A["HY"][b_] / 0.8)[:, None]; base_ = A["Z"][b_][:, None] - 0.9 * k_
+LIVERY = np.array([(0.50, 0.50, 0.49), (0.16, 0.17, 0.18), (0.035, 0.04, 0.05), (0.32, 0.30, 0.27), (0.42, 0.13, 0.03), (0.05, 0.10, 0.17)])[own.choice(6, n_, p=[0.34, 0.22, 0.16, 0.14, 0.07, 0.07])] if n_ else np.zeros((0, 3))
+ship_at = lambda x_, y_, z_: world(b_[:, None], np.asarray(x_, float).ravel()[None] * k_, np.asarray(y_, float).ravel()[None] * k_, base_ + np.asarray(z_, float).ravel()[None] * k_)
+def hull_(stations, n=24, square=0.82, side=0.0, parts=None, rgb=LIVERY, mat="carpaint"):
+    """a round skin through stations (x, half width, middle, half height); parts: which faces get another material"""
+    x_, w_, m_, h_ = np.array(stations, float).T; a_ = np.arange(n) / n * TAU; f_ = lambda c_: np.sign(c_) * np.abs(c_) ** square
+    X_, Y_, Z_ = np.repeat(x_, n), np.outer(w_, f_(np.cos(a_))).ravel() + side, (m_[:, None] + np.outer(h_, f_(np.sin(a_)))).ravel(); faces_ = grid(len(x_), n); P_ = ship_at(X_, Y_, Z_)
+    other = np.zeros(len(faces_), bool) if parts is None else parts(X_[faces_].mean(1), np.arctan2(Z_[faces_].mean(1) - np.repeat(m_, n)[faces_].mean(1), Y_[faces_].mean(1) - side))
+    skin_of(mat, P_, faces_[~other], rgb); skin_of("carglass", P_, faces_[other], (0.012, 0.014, 0.016)) if other.any() else None
+def plate_(mat, corners, thick, rgb):
+    """a flat part with a thickness: four corners (x, y, z), thicker at the first two"""
+    c_ = np.array(corners, float); d_ = np.cross(c_[1] - c_[0], c_[3] - c_[0]); d_ /= np.linalg.norm(d_); t_ = np.array([1, 1, 0.45, 0.45])[:, None] * thick * d_; hi, lo = c_ + t_, c_ - t_
+    for f in [hi, lo[::-1]] + [np.array([lo[i], lo[(i + 1) % 4], hi[(i + 1) % 4], hi[i]]) for i in range(4)]: add(mat, ship_at(*f.T), rgb)
+if n_:
+    hull_([(4.15, 0.02, 0.80, 0.02), (4.05, 0.11, 0.80, 0.08), (3.8, 0.22, 0.82, 0.16), (3.4, 0.37, 0.86, 0.26), (2.9, 0.51, 0.92, 0.36), (2.3, 0.64, 0.98, 0.45), (1.6, 0.74, 1.02, 0.50), (0.6, 0.80, 1.03, 0.52), (-0.6, 0.80, 1.03, 0.52), (-1.6, 0.74, 1.04, 0.48), (-2.4, 0.58, 1.06, 0.40), (-3.0, 0.38, 1.08, 0.27), (-3.35, 0.20, 1.09, 0.15), (-3.42, 0.02, 1.09, 0.02)], parts=lambda x_, a_: (x_ > 1.9) & (x_ < 3.5) & (a_ > 0.42) & (a_ < math.pi - 0.42))
+    hull_([(1.3, 0.02, 1.50, 0.02), (1.0, 0.24, 1.52, 0.10), (0.2, 0.34, 1.54, 0.15), (-1.4, 0.32, 1.54, 0.14), (-2.2, 0.16, 1.50, 0.08), (-2.4, 0.02, 1.48, 0.02)], 16, 1.0, rgb=LIVERY * 0.55)  # the machine on its back
+    for e in (-1, 1):
+        plate_("carpaint", [(0.15, 0.70 * e, 1.02), (-1.75, 0.70 * e, 1.02), (-1.85, 2.0 * e, 1.10), (-0.75, 2.0 * e, 1.10)], 0.055, LIVERY * 0.9); plate_("carpaint", [(-1.9, 0.30 * e, 1.42), (-3.0, 0.24 * e, 1.34), (-3.35, 0.72 * e, 2.20), (-2.85, 0.74 * e, 2.22)], 0.03, LIVERY * 0.8)
+        hull_([(-0.15, 0.40, 1.06, 0.40), (-0.05, 0.46, 1.06, 0.46), (-0.5, 0.50, 1.06, 0.50), (-1.6, 0.47, 1.06, 0.47), (-2.6, 0.36, 1.06, 0.36), (-2.62, 0.32, 1.06, 0.32), (-1.9, 0.34, 1.06, 0.34)], 28, 1.0, 2.2 * e)
+        hull_([(-0.15, 0.40, 1.06, 0.40), (-0.55, 0.39, 1.06, 0.39), (-0.56, 0.10, 1.06, 0.10), (-0.30, 0.02, 1.06, 0.02)], 28, 1.0, 2.2 * e, rgb=(0.02, 0.02, 0.022), mat="dark")
+        for j in range(11): a_ = j / 11 * TAU; c_, s_ = math.cos(a_), math.sin(a_); add("steel", ship_at([-0.42, -0.50, -0.46, -0.40], [2.2 * e + 0.10 * c_, 2.2 * e + 0.10 * c_ - 0.05 * s_, 2.2 * e + 0.385 * c_ - 0.07 * s_, 2.2 * e + 0.385 * c_], [1.06 + 0.10 * s_, 1.06 + 0.10 * s_ + 0.05 * c_, 1.06 + 0.385 * s_ + 0.07 * c_, 1.06 + 0.385 * s_]), (0.10, 0.10, 0.11))
+        ring_ = np.arange(20) / 20 * TAU; add(light("neon", (0.45, 0.80, 1.0), 2.6), ship_at(np.full(20, -2.3), 2.2 * e + 0.27 * np.cos(ring_), 1.06 + 0.27 * np.sin(ring_)))
+        for x_ in (1.2, -1.5): rods("steel", ship_at([x_], [0.5 * e], [0.62])[:, 0], ship_at([x_], [0.72 * e], [0.02])[:, 0], 0.035 * k_[:, 0], rgb=(0.14, 0.14, 0.15), n=8); rods("dark", ship_at([x_ - 0.13], [0.72 * e], [0.03])[:, 0], ship_at([x_ + 0.13], [0.72 * e], [0.03])[:, 0], 0.05 * k_[:, 0], rgb=(0.03, 0.03, 0.03), n=8)
+        lathe(light("lamps", (1.0, 0.03, 0.02) if e < 0 else (0.05, 1.0, 0.25), 45), ship_at([-0.5], [2.72 * e], [1.06])[:, 0], [(0.0, 0.05), (0.05, 0.0), (0.0, -0.05)], n=8)  # red on the left, green on the right
+        add(light("lamps", (0.95, 0.97, 1.0), 60), ship_at(np.full(4, 3.30), [0.20 * e, 0.28 * e, 0.28 * e, 0.20 * e], [0.60, 0.60, 0.65, 0.65]))
+    lathe(light("lamps", (1.0, 1.0, 1.0), 45), ship_at([-3.45], [0.0], [1.09])[:, 0], [(0.0, 0.05), (0.05, 0.0), (0.0, -0.05)], n=8); rods("steel", ship_at([0.2], [0.0], [1.66])[:, 0], ship_at([-0.15], [0.0], [2.15])[:, 0], 0.012 * k_[:, 0], rgb=(0.2, 0.2, 0.2), n=6)
+    big = (k_[:, 0] > 1.5)
+    for x_ in (-1.35, 0.0, 1.35):  # the large ones carry boxes under their trunk
+        for e in (-1, 1):
+            c_ = np.array([(0.45, 0.10, 0.03), (0.05, 0.12, 0.22), (0.30, 0.30, 0.29), (0.10, 0.20, 0.10), (0.45, 0.30, 0.06)])[own.integers(5, size=n_)]; v_ = b_[big]; kk = k_[big, 0]
+            if big.any(): block("clad", v_, x_ * kk, 0.42 * e * kk, base_[big, 0] + 0.02 * kk, base_[big, 0] + 0.50 * kk, 0.62 * kk, 0.38 * kk, c_[big])
 # ---- hedges along the foot of the walls, with gaps where one can walk up to the stone ----
 for k_, (r_, z0_, _) in enumerate(LEVELS):
     n_ = int(TAU * r_ * 46); a_ = own.random(n_) * TAU; there = np.sin(a_ * (9 + k_) + k_) + 0.5 * np.sin(a_ * 31 + 2 * k_) > -0.25; a_ = a_[there & dry(r_, a_, 1.7)]; n_ = len(a_)

@@ -631,6 +631,7 @@ stick("dark", sx, low, rd - np.minimum(0.5, rd * 0.4), sx, low + 1.5, rd - np.mi
 lamp(what == 3, lx, ceil_ - 0.05, lz, 0.14, 0.03, 0.14, 0.5, [(0.15, 0.05), (0.16, 0.0), (0.11, -0.035), (0.01, -0.05)]); lamp(what == 3, sx, low + 1.0, rd - np.minimum(0.45, rd * 0.4), 0.09, 0.11, 0.09, 0.5, [(r_ * 0.8, h_ * 0.85) for r_, h_ in shade])
 box("wood", sx, low + 0.42, rd - np.minimum(0.45, rd * 0.4), 0.25, 0.42, 0.2, (what == 3) & see, (0.30, 0.18, 0.09)); turned("paint", sx, low + 0.84, rd - np.minimum(0.45, rd * 0.4), [(0.0, 0.0), (0.06, 0.0), (0.075, 0.05), (0.03, 0.12), (0.012, 0.13)], (what == 3), (0.4, 0.38, 0.34))
 
+exec(compile(open(f"{HERE}/people.py").read(), "people.py", "exec"))
 # ---- what a room is for ----
 sort = np.where(office, dice.choice(5, n, p=[0.92, 0.08, 0, 0, 0]), dice.choice(5, n, p=[0.20, 0.10, 0.34, 0.20, 0.16]))  # a desk, a table, a sofa, a bed, a kitchen
 sort = np.where((sort == 3) & (rd < 1.9) | (sort == 2) & (rd < 1.5) | (sort == 4) & (rd < 1.2), 0, sort)
@@ -677,7 +678,8 @@ def office_chair(x, z, turn_, w, rgb):
         a_ = turn_ + k * TAU / 5; ex_, ez_ = x + np.cos(a_) * 0.29, z + np.sin(a_) * 0.29
         stick("dark", x, low + 0.12, z, ex_, low + 0.075, ez_, 0.016, w & fine_); soft("dark", ex_, low + 0.03, ez_, 0.03, 0.03, 0.02, w & fine_, (0.02, 0.02, 0.02), a_, 0.9, 7, 12)
     for e in (-1, 1): soft("dark", x + c_ * e * 0.27, low + 0.67, z + s_ * e * 0.27, 0.03, 0.014, 0.13, w & fine_, (0.05, 0.05, 0.05), turn_, 0.5, 7, 14); stick("dark", x + c_ * e * 0.27, low + 0.46, z + s_ * e * 0.27, x + c_ * e * 0.27, low + 0.66, z + s_ * e * 0.27, 0.014, w & fine_)
-px, pz = at(0.05 + 0.2 * (dice.random(n) - 0.5), -0.62); office_chair(px, pz, turn + (dice.random(n) - 0.5) * 1.6, desk, np.where((dice.random(n) < 0.75)[:, None], (0.045, 0.045, 0.05), stuff))
+busy = desk & (crowd.random(n) < np.where(office, 0.5, 0.55)) & (FIGURES is not None)  # somebody sits there, so the chair stands straight
+chair_x, chair_z = at(0.05 + 0.2 * (dice.random(n) - 0.5), np.where(busy, -0.66, -0.62)); office_chair(chair_x, chair_z, turn + np.where(busy, 0.06, 1.6) * (dice.random(n) - 0.5), desk, np.where((dice.random(n) < 0.75)[:, None], (0.045, 0.045, 0.05), stuff))
 # a table with chairs
 def chair(x, z, turn_, w, rgb):
     c_, s_ = np.cos(turn_), np.sin(turn_); w = w & see
@@ -755,6 +757,7 @@ box("dark", ax, low + 1.62, rd - 0.015, aw + 0.02, ah + 0.02, 0.014, art); box("
 add("print", R([(ax - aw * 0.8, low + 1.62 - ah * 0.8, rd - 0.0315), (ax + aw * 0.8, low + 1.62 - ah * 0.8, rd - 0.0315), (ax + aw * 0.8, low + 1.62 + ah * 0.8, rd - 0.0315), (ax - aw * 0.8, low + 1.62 + ah * 0.8, rd - 0.0315)], art), (0.15 + 0.6 * dice.random((n, 3)) ** 1.5)[art], dice.random(n)[art], np.stack([np.stack([aw[art] * p[0] * 2, ah[art] * p[1] * 2], -1) for p in cu], 1))
 door = free_ & ~bed & ~sofa & (dice.random(n) < 0.35); ox = np.where(ax > mid_x, x0 + 0.55, x1 - 0.55)
 box("paint", ox, low + 1.04, rd - 0.012, 0.50, 1.07, 0.012, door, (0.55, 0.55, 0.53)); box("wood", ox, low + 1.02, rd - 0.03, 0.43, 1.02, 0.012, door, wood[door]); soft("steel", ox + 0.36, low + 1.0, rd - 0.075, 0.055, 0.01, 0.01, door & fine_, (0.5, 0.5, 0.5), 0.0, 0.6, 7, 12)
+rooms_with_people()
 # plants: a pot, stems, and leaves that bend under their own weight
 green = see & (dice.random(n) < 0.24)
 gx, gz = np.where(dice.random(n) < 0.5, x0 + 0.33, x1 - 0.33), np.minimum(0.4, rd * 0.4) + dice.random(n) * np.maximum(0, rd - 1.1)
@@ -842,7 +845,8 @@ prisms(q[thin], "steel", grey[thin], tone[thin]); prisms(q[~thin], "clad", grey[
 for k, name, rgb in [(PAD, "clad", (0.13, 0.13, 0.135)), (LAWN, "grass", (0.03, 0.06, 0.02)), (WATER, "water", (0.01, 0.015, 0.018))]:
     prisms(np.flatnonzero(kind == k), name, rgb)
 q = np.flatnonzero((kind == HULL) & (A["LEVEL"] > 0)); prisms(q, "hull", (0.10, 0.10, 0.105))
-q = np.flatnonzero(kind == FOLK); prisms(q, "cloth", np.clip(HUE[q] * 0.45 + 0.03, 0.02, 0.5))
+streets_with_people()
+q = np.flatnonzero((kind == FOLK) & ~(WHOLE & (FIGURES is not None))); prisms(q, "cloth", np.clip(HUE[q] * 0.45 + 0.03, 0.02, 0.5))
 # strips of light are thinner than in the drawing and brighter for it
 q = np.flatnonzero((kind == LIGHT) & ~OURS | ((kind == HULL) & (A["LEVEL"] == 0)))
 flat_ = (A["HZ"][q] < 0.16) & (A["HX"][q] > 0.5)
@@ -907,9 +911,17 @@ def falls(r0, z0, deep, many, wide_, blur, spread, seed_):
     r_ = r0 + bv[i_] * 0.75 * t_ * drag + 0.10 * own_.standard_normal(many) * (0.3 + u_ * (1 + spread)); z_ = z0 - 0.5 * GRAVITY * t_**2 * drag ** 0.7
     speed = GRAVITY * t_ * drag + 0.25
     a_ = flow(r_, s_, z_); b__ = a_ + up * (speed * blur * (0.6 + 0.8 * own_.random(many)))[:, None] - along_ * 0.02
-    thick_ = (0.0045 + 0.016 * own_.random(many) ** 4) * (1 + 0.5 * u_)
+    thick_ = (0.0016 + 0.0065 * own_.random(many) ** 4) * (1 + 0.5 * u_)
     keep_ = z_ > z0 - deep - 1
     rods("drops", a_[keep_], b__[keep_], thick_[keep_] * 0.35, thick_[keep_], rgb=(0.86, 0.90, 0.92), n=5, tone=own_.random(int(keep_.sum())))
+def veils(r0, z0, deep, wide_, spread, layers_, seed_):
+    """falling water as a camera sees it: thin sheets one behind the other, each torn into fine streaks by its material"""
+    own_ = np.random.default_rng(seed_); long_ = math.sqrt(2 * deep / GRAVITY); rows_, cols_ = 80, 40; u_, v_ = np.meshgrid(np.linspace(0, 1, rows_), np.linspace(-1, 1, cols_), indexing="ij"); f_ = grid(rows_, cols_, closed=False)
+    for k_ in range(layers_):
+        t_ = u_ * long_; drag = 1 / (1 + 0.16 * t_); a_ = own_.random(4); wave_ = 0.050 * np.sin(v_ * (3 + 4 * a_[0]) + 6 * a_[1]) + 0.028 * np.sin(v_ * (9 + 8 * a_[2]) + 6 * a_[3] + 2 * u_)
+        r_ = r0 + (0.70 + 0.45 * (k_ + own_.random()) / layers_) * 0.75 * t_ * drag + wave_ * (0.25 + 1.5 * u_); s_ = v_ * wide_ * (1 + spread * u_**1.3) * (1 + 0.03 * np.sin(5 * u_ + k_)); z_ = z0 - 0.5 * GRAVITY * t_**2 * drag**0.7
+        p_ = flow(r_, s_, z_).reshape(-1, 3); there_ = (1 - np.abs(v_) ** 5) * (1 - 0.5 * u_ * min(1, spread)); rgb_ = np.repeat(there_.ravel()[f_].mean(1)[:, None], 3, 1)
+        smooth.setdefault("veil", []).append((p_.astype(np.float32), f_.astype(np.int32), rgb_.astype(np.float32), np.full(len(f_), (k_ + 0.5) / layers_ + seed_ * 0.01, np.float32)))
 level_ = lambda r: 0.0 if r >= 86 else math.ceil((86 - r) / 8 - 1e-6) * 3.0
 edges_ = [27.0, *[30.0 + 8 * k_ for k_ in range(8)], 100.0]
 for k_, (ra, rb) in enumerate(zip(edges_[:-1], edges_[1:])):
@@ -922,12 +934,11 @@ for k_, (ra, rb) in enumerate(zip(edges_[:-1], edges_[1:])):
     low_ = level_(rb + 0.01) if rb < 99 else -66.0; deep = z_ - low_
     if deep < 0.5: continue
     last_ = rb > 99
-    falls(rb + 0.12, z_ + 0.12, deep, 70000 if last_ else 9000, 1.05, 0.085, 1.5 if last_ else 0.25, 60 + k_)
-    falls(rb + 0.10, z_ + 0.12, min(deep, 9.0), 26000 if last_ else 5000, 1.08, 0.10, 0.12, 90 + k_)  # close together at the lip
+    veils(rb + 0.10, z_ + 0.12, deep, 1.06, 1.5 if last_ else 0.25, 9 if last_ else 6, 60 + k_); falls(rb + 0.12, z_ + 0.12, deep, 46000 if last_ else 7000, 1.05, 0.05, 1.7 if last_ else 0.35, 60 + k_)
     for g_ in range(5 if last_ else 3):  # lamps in the wall behind it
         for s_ in np.linspace(-0.9, 0.9, 4): z2 = z_ - 0.35 - g_ * (0.85 if last_ else 0.8); p_ = flow(np.full(4, rb + 0.035), s_ + np.array([-0.11, 0.11, 0.11, -0.11]), z2 + np.array([-0.05, -0.05, 0.05, 0.05])); glow(p_[None], "lamps", (0.45, 0.88, 1.0), 34 if last_ else 20)
     if not last_:  # foam where it lands
-        own_ = np.random.default_rng(130 + k_); m_ = 5200; d_ = own_.random(m_); a_ = flow(rb + 0.75 + 0.45 * own_.standard_normal(m_), (own_.random(m_) * 2 - 1) * 1.1, low_ + 0.12 + 0.35 * own_.random(m_) ** 2.5); rods("drops", a_, a_ + own_.standard_normal((m_, 3)) * 0.06 + up * 0.03, 0.006 + 0.016 * d_, 0.004, rgb=(0.86, 0.90, 0.92), n=5)
+        own_ = np.random.default_rng(130 + k_); m_ = 9000; d_ = own_.random(m_); a_ = flow(rb + 0.75 + 0.45 * own_.standard_normal(m_), (own_.random(m_) * 2 - 1) * 1.1, low_ + 0.12 + 0.35 * own_.random(m_) ** 2.5); rods("drops", a_, a_ + own_.standard_normal((m_, 3)) * 0.06 + up * 0.03, 0.0025 + 0.008 * d_, 0.002, rgb=(0.86, 0.90, 0.92), n=5)
 say("the stream")
 # signs: each letter a small lit plate
 at_, all_ = plan["atlas"], plan["atlas"]["all"]
@@ -1058,6 +1069,13 @@ def drops(node, math_, mat):
     c = (0.86, 0.90, 0.92, 1); milk = node("MixShader", in_0=0.5, in_1=node("BsdfDiffuse", in_Color=c).outputs[0], in_2=node("BsdfTranslucent", in_Color=c).outputs[0]).outputs[0]
     thin_ = math_("ADD", 0.25, math_("MULTIPLY", attr(node, "tone", "Fac"), 0.6))
     return node("MixShader", in_0=thin_, in_1=node("BsdfTransparent").outputs[0], in_2=node("MixShader", in_0=0.12, in_1=milk, in_2=node("BsdfGlossy", in_Roughness=0.15).outputs[0]).outputs[0]).outputs[0]
+def veil(node, math_, mat):
+    """a sheet of falling water, torn into streaks: white where there is water, nothing where there is none"""
+    xyz = node("SeparateXYZ", in_Vector=node("Mapping", in_Vector=node("NewGeometry").outputs["Position"], in_Rotation=(0, 0, -GATE)).outputs[0]); across_, z_ = xyz.outputs[1], xyz.outputs[2]; seed = math_("MULTIPLY", attr(node, "tone", "Fac"), 41.0)
+    noise_ = lambda wide_, long_, more, detail_: node("TexNoise", in_Vector=node("CombineXYZ", in_0=math_("MULTIPLY", across_, wide_), in_1=math_("MULTIPLY", z_, long_), in_2=math_("ADD", seed, more)).outputs[0], in_Scale=1.0, in_Detail=detail_, in_Roughness=0.68).outputs["Fac"]
+    torn = math_("ADD", math_("MULTIPLY", noise_(24.0, 0.8, 0.0, 6.0), 0.62), math_("MULTIPLY", noise_(4.5, 0.30, 7.0, 3.0), 0.38)); cover_ = math_("MULTIPLY", smooth_step(node, torn, 0.43, 0.64), math_("MULTIPLY", attr(node, "rgb", "Fac"), 0.72))
+    c = (0.90, 0.935, 0.95, 1); milk = node("MixShader", in_0=0.5, in_1=node("BsdfDiffuse", in_Color=c).outputs[0], in_2=node("BsdfTranslucent", in_Color=c).outputs[0]).outputs[0]
+    return node("MixShader", in_0=cover_, in_1=node("BsdfTransparent").outputs[0], in_2=node("MixShader", in_0=0.10, in_1=milk, in_2=node("BsdfGlossy", in_Roughness=0.2).outputs[0]).outputs[0]).outputs[0]
 def rapid(node, math_, mat):
     """water that runs fast: dark where it is smooth, white where it breaks"""
     where = node("NewGeometry").outputs["Position"]; turn_ = node("Mapping", in_Vector=where, in_Rotation=(0, 0, -GATE), in_Scale=(0.55, 2.2, 1.0)).outputs[0]
@@ -1170,7 +1188,7 @@ def picture(name, wide_, high_, strength):
         return node("MixShader", in_0=bw, in_1=back, in_2=node("Emission", in_Color=attr(node, "rgb"), in_Strength=strength).outputs[0]).outputs[0]
     return build
 made = {
-    "clad": joints(0.42, 1.25, 0.85, 0.006, "plate", dirt=0.5, metal=0.35), "brick": joints(0.9, 0.25, 0.075, 0.007, "brick", dirt=0.7), "concrete": joints(0.85, 2.4, 1.2, 0.008, "board", dirt=0.95), "gloss": solid(0.07, grain=0.8, dirt=0.25), "cover": round_edge(0.5, dirt=0.35, edge=0.002), "screen": screen_, "print": print_, "drops": drops, "rapid": rapid, "trim": solid(0.35, 0.6, grain=3.0, dirt=0.4), "steel": solid(0.4, 0.7, dirt=0.5), "hull": solid(0.55, grain=0.8, dirt=0.8, bump=0.1),
+    "clad": joints(0.42, 1.25, 0.85, 0.006, "plate", dirt=0.5, metal=0.35), "brick": joints(0.9, 0.25, 0.075, 0.007, "brick", dirt=0.7), "concrete": joints(0.85, 2.4, 1.2, 0.008, "board", dirt=0.95), "gloss": solid(0.07, grain=0.8, dirt=0.25), "cover": round_edge(0.5, dirt=0.35, edge=0.002), "screen": screen_, "print": print_, "drops": drops, "veil": veil, "rapid": rapid, "trim": solid(0.35, 0.6, grain=3.0, dirt=0.4), "steel": solid(0.4, 0.7, dirt=0.5), "hull": solid(0.55, grain=0.8, dirt=0.8, bump=0.1),
     "street": solid(0.55, grain=0.6, dirt=0.6, bump=0.05, wet=True), "paint": round_edge(0.7, grain=4.0, dirt=0.14), "floor": boards, "wood": timber, "dark": round_edge(0.4, grain=5.0, dirt=0.3, edge=0.004),
     "cloth": fabric, "grass": solid(0.9, grain=9.0, dirt=1.2, bump=0.5), "water": solid(0.04, dirt=0.1), "line": solid(0.7, grain=5.0, dirt=1.2), "dusk": solid(0.9, dirt=0.3),
     "paving": paving, "ringwall": ringwall, "asphalt": asphalt, "stone": solid(0.6, grain=5.0, dirt=0.55, bump=0.15), "pane": pane, "carpaint": carpaint, "carglass": solid(0.03, dirt=0.05), "tire": solid(0.8, dirt=0.3), "signface": lit_letter(1.0), "signside": lit_letter(0.22),
@@ -1241,6 +1259,7 @@ for name, bag in smooth.items():
     mesh.materials.append(mat); o = bpy.data.objects.new("smooth " + str(name), mesh); scene.collection.objects.link(o)
     o.lightgroup = name[0] if isinstance(name, tuple) else "signs"; faces += len(F_)
 smooth.clear()
+figures_in()
 say(faces, "polygons,", len(bpy.data.objects), "objects")
 
 # ---- the light from outside: the sky as we draw it, and the light of the planet ----
