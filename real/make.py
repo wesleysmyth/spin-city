@@ -1006,6 +1006,40 @@ ring = lambda c, a, v0, v1: (c, np.stack([np.stack([a0 / TAU, np.full_like(a0, v
 c, a = strip_of(99.2, 0.015, 95.2, 0.015, 0, TAU); c, uv = ring(c, a, 0.0, 1.0); over_ = dry(97.2, a, 1.75); c, uv, a = c[over_], uv[over_], a[over_]; add("months", c, turnover[(a / TAU * 720).astype(int) % 720, :3] * 0.5 + 0.5, uv=uv)
 say("city,", len(lamps), "kinds of light")
 
+# ---- letters with a depth: Inter (SIL Open Font License), cut into triangles by letters.py, because Blender's own filler loses the lower half of a B ----
+GLYPHS = np.load(f"{HERE}/letters.npz"); CAP = float(GLYPHS["capital"])  # height of a capital in parts of the size
+GLYPH_AT = {chr(c): k for k, c in enumerate(GLYPHS["code"])}; GLYPHS = {k: GLYPHS[k] for k in GLYPHS.files}
+def shape_of(text):
+    """a word as triangles: x to the right, y up from the line, z from 0 (back) to 1 (front); and which triangles look to the front, which to the back"""
+    v_, t_, kind, x_, n_ = [], [], [], 0.0, 0
+    for ch in text:
+        k = GLYPH_AT[ch]; v, t, e = (GLYPHS[a][GLYPHS[a + "0"][k]:GLYPHS[a + "0"][k + 1]] for a in "vte"); k_ = len(v)
+        if k_:
+            flat_v = v + np.array([x_, 0.0]); v_ += [np.c_[flat_v, np.zeros(k_)], np.c_[flat_v, np.ones(k_)]]; t, e = t.astype(int), e.astype(int); a, b = e[:, 0], e[:, 1]
+            t_ += [x + n_ for x in (t + k_, t[:, ::-1], np.stack([a, b, b + k_], 1), np.stack([a, b + k_, a + k_], 1))]; kind += [np.full(len(t), 1), np.full(len(t), 2), np.zeros(2 * len(e), int)]; n_ += 2 * k_
+        x_ += float(GLYPHS["advance"][k])
+    kind = np.concatenate(kind); return np.concatenate(v_), np.concatenate(t_), kind == 1, kind == 2
+SIGNS = " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+which = np.concatenate([x[0] for x in LETTERS]); field, rgb_l, far_l = (np.concatenate([x[i] for x in LETTERS]) for i in (1, 2, 3))
+for c in np.unique(which):
+    if SIGNS[c] == " ": continue
+    v_, t_, front_, back2 = shape_of(SIGNS[c]); m_ = which == c; f_ = field[m_]
+    s_, h_ = ((v_[:, 0] - (v_[:, 0].min() + v_[:, 0].max()) / 2) * 42 / CAP / 48 + 0.5)[None, :, None], ((9 + v_[:, 1] * 42 / CAP) / 60)[None, :, None]; cell = np.linalg.norm(f_[:, 1] - f_[:, 0], axis=1)[:, None, None]
+    p_ = (f_[:, None, 0] * (1 - s_) + f_[:, None, 1] * s_) * (1 - h_) + (f_[:, None, 3] * (1 - s_) + f_[:, None, 2] * s_) * h_ + far_l[m_][:, None] * (0.03 + 0.11 * v_[None, :, 2:]) * cell
+    for name_, w_ in [("signface", front_), ("signside", ~front_ & ~back2)]: add(name_, p_[:, t_[w_]].reshape(-1, 3, 3), np.repeat(rgb_l[m_], int(w_.sum()), 0))
+for text, middle, foot_, size_ in [(plan["login"].upper(), -math.pi / 2 + 0.34, 1.05, 2.9), (f"{plan['total']:,} CONTRIBUTION" + ("" if plan["total"] == 1 else "S"), 0.2, 1.3, 2.3)]:
+    v_, t_, front_, back2 = shape_of(text); x_ = (v_[:, 0] - (v_[:, 0].min() + v_[:, 0].max()) / 2) * size_ / CAP
+    for turn_ in (0, math.pi):
+        a_ = middle + turn_ + x_ / 100.0; p_ = at_ring(100.07 + 0.16 * v_[:, 2], a_, -4.9 + foot_ + v_[:, 1] * size_ / CAP)
+        for name_, w_ in [("signface", front_), ("signside", ~front_ & ~back2)]: add(name_, p_[t_[w_]], (0.8, 0.95, 1.0))
+say("letters:", len(which))
+WORDS = {}
+for text, size_, rgb_, put_, finer in PAINTED:  # words in paint: on tanks and containers; finer: how often each triangle is cut in four, for round things
+    if text not in WORDS: v_, t_, front_, _ = shape_of(text); WORDS[text] = ((v_[:, 0] - (v_[:, 0].min() + v_[:, 0].max()) / 2) / CAP, v_[:, 1] / CAP, t_[front_])
+    x_, y_, t_ = WORDS[text]; flat_t = np.stack([x_, y_], -1)[t_]
+    for _ in range(finer): a_, b__, c_ = flat_t[:, 0], flat_t[:, 1], flat_t[:, 2]; ab, bc, ca_ = (a_ + b__) / 2, (b__ + c_) / 2, (c_ + a_) / 2; flat_t = np.concatenate([np.stack(x, 1) for x in ((a_, ab, ca_), (ab, b__, bc), (ca_, bc, c_), (ab, bc, ca_))])
+    add("stencil", put_(flat_t[..., 0].ravel() * size_, flat_t[..., 1].ravel() * size_).reshape(-1, 3, 3), rgb_)
+say("painted words:", len(PAINTED))
 # ---- materials ----
 def material(name, build):
     mat = bpy.data.materials.new(name if isinstance(name, str) else "light")
@@ -1260,38 +1294,6 @@ made = {
 }
 scene = bpy.context.scene
 for o in list(bpy.data.objects): bpy.data.objects.remove(o)
-# ---- letters with a depth: Inter (SIL Open Font License), which comes with Blender ----
-type_ = bpy.data.fonts.load(os.path.join(bpy.utils.resource_path("LOCAL"), "datafiles", "fonts", "Inter.woff2")); CAP = 0.727  # height of a capital in parts of the size
-def shape_of(text):
-    """a word as triangles: x to the right, y up from the line, z from 0 (back) to 1 (front); and which triangles look to the front"""
-    cu = bpy.data.curves.new("word", "FONT"); cu.body, cu.font, cu.size, cu.extrude, cu.offset, cu.resolution_u = text, type_, 1.0, 0.5, 0.0 if "B" in text else 0.012, 5
-    o_ = bpy.data.objects.new("word", cu); scene.collection.objects.link(o_); got = o_.evaluated_get(bpy.context.evaluated_depsgraph_get()); me = got.to_mesh(); me.calc_loop_triangles()
-    v_ = np.empty(len(me.vertices) * 3, np.float32); me.vertices.foreach_get("co", v_); t_ = np.empty(len(me.loop_triangles) * 3, np.int32); me.loop_triangles.foreach_get("vertices", t_)
-    v_, t_ = v_.reshape(-1, 3) + (0, 0, 0.5), t_.reshape(-1, 3); got.to_mesh_clear(); bpy.data.objects.remove(o_); assert len(t_) > 3, text
-    z_ = v_[t_][..., 2]; return v_, t_, (z_ > 0.999).all(1), (z_ < 0.001).all(1)
-SIGNS = " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
-which = np.concatenate([x[0] for x in LETTERS]); field, rgb_l, far_l = (np.concatenate([x[i] for x in LETTERS]) for i in (1, 2, 3))
-for c in np.unique(which):
-    if SIGNS[c] == " ": continue
-    v_, t_, front_, back2 = shape_of(SIGNS[c]); m_ = which == c; f_ = field[m_]
-    s_, h_ = ((v_[:, 0] - (v_[:, 0].min() + v_[:, 0].max()) / 2) * 42 / CAP / 48 + 0.5)[None, :, None], ((9 + v_[:, 1] * 42 / CAP) / 60)[None, :, None]; cell = np.linalg.norm(f_[:, 1] - f_[:, 0], axis=1)[:, None, None]
-    p_ = (f_[:, None, 0] * (1 - s_) + f_[:, None, 1] * s_) * (1 - h_) + (f_[:, None, 3] * (1 - s_) + f_[:, None, 2] * s_) * h_ + far_l[m_][:, None] * (0.03 + 0.11 * v_[None, :, 2:]) * cell
-    for name_, w_ in [("signface", front_), ("signside", ~front_ & ~back2)]: add(name_, p_[:, t_[w_]].reshape(-1, 3, 3), np.repeat(rgb_l[m_], int(w_.sum()), 0))
-for text, middle, foot_, size_ in [(plan["login"].upper(), -math.pi / 2 + 0.34, 1.05, 2.9), (f"{plan['total']:,} CONTRIBUTION" + ("" if plan["total"] == 1 else "S"), 0.2, 1.3, 2.3)]:
-    v_, t_, front_, back2 = shape_of(text); x_ = (v_[:, 0] - (v_[:, 0].min() + v_[:, 0].max()) / 2) * size_ / CAP
-    for turn_ in (0, math.pi):
-        a_ = middle + turn_ + x_ / 100.0; p_ = at_ring(100.07 + 0.16 * v_[:, 2], a_, -4.9 + foot_ + v_[:, 1] * size_ / CAP)
-        for name_, w_ in [("signface", front_), ("signside", ~front_ & ~back2)]: add(name_, p_[t_[w_]], (0.8, 0.95, 1.0))
-say("letters:", len(which))
-def front_area(c): v_, t_, front_, _ = shape_of(c); q_ = v_[t_[front_]][..., :2]; e1, e2 = q_[:, 1] - q_[:, 0], q_[:, 2] - q_[:, 0]; return float(np.abs(e1[:, 0] * e2[:, 1] - e1[:, 1] * e2[:, 0]).sum() / 2)
-say("ink of B, P, R, 8:", *[round(front_area(c), 4) for c in "BPR8"]); assert front_area("B") > 1.15 * front_area("P"), "the B has lost its lower half"
-WORDS = {}
-for text, size_, rgb_, put_, finer in PAINTED:  # words in paint: on tanks and containers; finer: how often each triangle is cut in four, for round things
-    if text not in WORDS: v_, t_, front_, _ = shape_of(text); WORDS[text] = ((v_[:, 0] - (v_[:, 0].min() + v_[:, 0].max()) / 2) / CAP, v_[:, 1] / CAP, t_[front_])
-    x_, y_, t_ = WORDS[text]; flat_t = np.stack([x_, y_], -1)[t_]
-    for _ in range(finer): a_, b__, c_ = flat_t[:, 0], flat_t[:, 1], flat_t[:, 2]; ab, bc, ca_ = (a_ + b__) / 2, (b__ + c_) / 2, (c_ + a_) / 2; flat_t = np.concatenate([np.stack(x, 1) for x in ((a_, ab, ca_), (ab, b__, bc), (ca_, bc, c_), (ab, bc, ca_))])
-    add("stencil", put_(flat_t[..., 0].ravel() * size_, flat_t[..., 1].ravel() * size_).reshape(-1, 3, 3), rgb_)
-say("painted words:", len(PAINTED))
 GROUPS = ["rooms", "neon", "lamps", "signs", "key", "sky"]
 view = scene.view_layers[0]
 for g in GROUPS: view.lightgroups.add(name=g)
